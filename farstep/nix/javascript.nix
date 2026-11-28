@@ -7,31 +7,56 @@
 let
   metadata = lib.trivial.importJSON ../package.json;
   source = import ../../tools/nix/source/source.nix { inherit lib; };
-  modules = (callPackage ../../tools/nix/javascript/modules.nix { }) {
-    pname = "farstep-modules";
-    inherit (metadata) version;
-    projects = [ "farstep" ];
-    paths = [
-      ../package.json
-      ../vite.config.ts
-      ../tsconfig.json
-      ../farstep.ts
-      ../installation.ts
-      ../client
-      ../protocol
-      ../transport
-      ../runtime
-      ../remote
-      ../skylight
-      ../integration
-      (lib.fileset.difference ../packaging (
-        lib.fileset.unions [
-          ../packaging/install
-          ../packaging/swift
-        ]
-      ))
+  parts = {
+    wire = [
+      "installation.ts"
+      "protocol"
+      "transport"
+    ];
+    client = [
+      "farstep.ts"
+      "client"
+      "remote"
+      "skylight"
+      "integration"
+    ];
+    runtime = [
+      "runtime"
+      "packaging"
     ];
   };
+  components = lib.mapAttrs (
+    name: roots:
+    (callPackage ../../tools/nix/javascript/modules.nix { }) {
+      pname = "farstep-modules-${name}";
+      inherit (metadata) version;
+      projects = [ "farstep" ];
+      paths = [
+        ../package.json
+        ../vite.config.ts
+        ../tsconfig.json
+        (lib.fileset.difference (lib.fileset.unions (map (root: ../. + "/${root}") roots)) (
+          lib.fileset.unions [
+            ../packaging/install
+            ../packaging/swift
+          ]
+        ))
+      ];
+      moduleRoots = map (root: "farstep/${root}") roots;
+    }
+  ) parts;
+  modules =
+    runCommand "farstep-modules-${metadata.version}"
+      {
+        passthru = { inherit components; };
+        inherit (components.wire) meta;
+      }
+      ''
+        mkdir -p "$out"
+        for component in ${lib.escapeShellArgs (lib.attrValues components)}; do
+          cp -R --no-preserve=mode "$component"/. "$out/"
+        done
+      '';
   skyTypes = source [ ../sky ];
   dependencies = (callPackage ../../tools/nix/javascript/locked-dependencies.nix { }) ../dependencies;
 in

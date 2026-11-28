@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { mergeConfig, type Plugin, type UserConfig } from "vite";
 import { modes } from "./options.ts";
 import { files, type Project, projects, repo } from "./projects.ts";
@@ -32,16 +32,53 @@ function resources(project: Project, selected: Project[]): Plugin {
   };
 }
 
-export function runtimeConfig(directory = "."): UserConfig {
+function componentImports(directory: string, owns: (file: string) => boolean): Plugin {
+  const prefix = `#${directory}/`;
+  return {
+    name: "runtime-component-imports",
+    enforce: "pre",
+    resolveId(id, importer) {
+      if (!importer || !relative(repo, importer).startsWith(`${directory}/`)) return;
+      const file = id.startsWith(prefix)
+        ? `${directory}/${id.slice(prefix.length)}`
+        : id.startsWith(".")
+          ? relative(repo, resolve(dirname(importer), id))
+          : undefined;
+      if (!file?.startsWith(`${directory}/`) || owns(file)) return;
+      // The assembled package maps its private imports to the compiled siblings
+      return {
+        id: prefix + file.slice(directory.length + 1).replace(/\.ts$/, ""),
+        external: true,
+      };
+    },
+  };
+}
+
+export function runtimeConfig(directory = ".", moduleRoots: string[] = []): UserConfig {
   const selected = projects();
   const project = selected.find((project) => project.directory === directory);
   if (!project) throw new Error(`Unknown Vite project: ${directory}`);
-  const entries = files(project.entries);
+  const component = moduleRoots.length > 0;
+  const owns = (file: string) =>
+    moduleRoots.some(
+      (root) => file === root || `${file}.ts` === root || file.startsWith(`${root}/`),
+    );
+  const entries = component
+    ? files({
+        include: moduleRoots.flatMap((root) =>
+          root.endsWith(".ts") ? [root] : [`${root}/**/*.ts`],
+        ),
+        exclude: project.entries.exclude,
+      })
+    : files(project.entries);
   if (!entries.length) throw new Error(`No Vite entries for ${directory}`);
   const config: UserConfig = {
     root: repo,
     publicDir: false,
-    plugins: [resources(project, selected)],
+    plugins: [
+      ...(component ? [componentImports(directory, owns)] : []),
+      resources(project, selected),
+    ],
     build: {
       ssr: true,
       target: "esnext",

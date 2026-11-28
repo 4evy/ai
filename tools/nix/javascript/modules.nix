@@ -9,6 +9,7 @@
   version,
   projects,
   paths,
+  moduleRoots ? [ ],
 }:
 let
   source = import ../source/source.nix { inherit lib; };
@@ -34,7 +35,12 @@ stdenvNoCC.mkDerivation {
   strictDeps = true;
   dontConfigure = true;
   dontStrip = true;
-  env.AI_BUILD_PROJECTS = lib.strings.concatStringsSep "," projects;
+  env = {
+    AI_BUILD_PROJECTS = lib.strings.concatStringsSep "," projects;
+  }
+  // lib.optionalAttrs (moduleRoots != [ ]) {
+    AI_BUILD_MODULE_ROOTS = builtins.toJSON moduleRoots;
+  };
   buildPhase = ''
     runHook preBuild
     bash ${./link-dependencies.sh} ${ai-module-compiler-dependencies} node_modules

@@ -74,6 +74,11 @@ across workspaces, and relative imports or workspace aliases within them. Check
 Register new subprocess entry points in
 [vite.config.ts](../farstep/vite.config.ts).
 
+[Farstep's Nix JavaScript package](../farstep/nix/javascript.nix) compiles the
+wire, client and machine runtime sources separately, then assembles one
+package so imports and resource paths stay the same. The app bundle and the
+helper both reuse those compiled modules.
+
 Keep workflow scheduling and child lifetimes in the
 [`worker`](../farstep/runtime/jobs/workflow/worker.ts). The
 [`ledger`](../farstep/runtime/jobs/workflow/ledger.ts) owns execution claiming,
