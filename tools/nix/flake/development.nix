@@ -10,22 +10,25 @@ in
       ...
     }:
     {
-      devShells.default = pkgs.callPackage ../dev/dev.nix {
-        rustToolchain = (rustFor pkgs).minimal.override {
-          extensions = [
-            "clippy"
-            "rust-src"
-            "rustfmt"
-          ];
+      devShells = {
+        default = pkgs.callPackage ../dev/dev.nix {
+          rustToolchain = (rustFor pkgs).minimal.override {
+            extensions = [
+              "clippy"
+              "rust-src"
+              "rustfmt"
+            ];
+          };
+          inherit (config.packages)
+            bun
+            bun2nix
+            farstep
+            ai-javascript
+            ;
         };
-        inherit (config.packages)
-          bun
-          bun2nix
-          farstep
-          ai-javascript
-          ;
-      };
-      devShells.native = config.devShells.default.override { nativeOnly = true; };
+        native = config.devShells.default.override { nativeOnly = true; };
+      }
+      // import ../../../farstep/nix/blaze.nix { inherit pkgs; };
 
       treefmt = {
         imports = [ ../fmt/fmt.nix ];
