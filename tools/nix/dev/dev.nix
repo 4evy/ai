@@ -85,5 +85,7 @@ pkgs.mkShell {
   };
   shellHook = ''
     export PATH="$PWD/node_modules/.bin:${dirOf cargo}:${rustToolchain}/bin:$PATH"
+    # Cargo searches its home bin first unless it is already on PATH
+    export PATH="$PATH:''${CARGO_HOME:-$HOME/.cargo}/bin"
   '';
 }
