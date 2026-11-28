@@ -25,12 +25,20 @@ For native-only work, use `nix develop .#native`. On Darwin, it inherits the
 [desktop package's toolchain](../farstep/nix/native.nix) and linker settings.
 This includes SwiftPM and SDK Swift overlays required by the Rust bridge crates.
 
-For an experimental Rust edit loop on Apple silicon and ARM64 Linux, use
-`nix develop .#blaze` and run `blaze check` from the repository root. The shell
-provides the pinned [Blaze release][blaze-release] and adds its missing
-toolchain records to `~/.blaze/v2/toolchain`. This release has no x86-64
-binary. Blaze uses its own compiler; use Cargo for authoritative checks and
-Nix for release packages.
+For experimental Rust development on Apple silicon and ARM64 Linux, use the
+pinned [Blaze release][blaze-release] in `nix develop .#blaze`. The shell adds
+missing toolchain records to `~/.blaze/v2/toolchain`. This release has no
+x86-64 binary.
+
+From the repository root, check the Rust protocol crate with:
+
+```sh
+nix develop .#blaze -c blaze test -p farstep-protocol --workers 2
+```
+
+Blaze uses its own compiler. The full workspace check on macOS fails on
+Swift bridge build scripts and `rmcp` macro expansions in this release. Use
+Cargo for authoritative checks and Nix for release packages.
 
 [blaze-release]: https://redirect.github.com/indexable-inc/blaze/releases/tag/v0.20261127.0
 
