@@ -21,11 +21,13 @@ export { JOB_ACTIONS, MAX_SEQUENCE_STEPS } from "farstep/remote/jobs/actions";
 export type JobInput = v.InferOutput<typeof remoteDefinitions.job.parameters>;
 
 export interface RemoteJobDetails extends BashToolDetails {
+  rpcDisplay?: string | undefined;
   workflow?: WorkflowResult | undefined;
   notices?: string[] | undefined;
   job?: string | undefined;
   connectionId?: string | undefined;
   remoteExitCode?: number | undefined;
+  exitReason?: string | undefined;
   remoteState?: "running" | "completed" | "unknown" | undefined;
   state?: JobSnapshot["state"] | undefined;
   executionOutcome?: "running" | "succeeded" | "failed" | "unknown" | undefined;

@@ -6,6 +6,7 @@ import { compileTool, registerCompiledTool } from "#apps/omp/lib/schema/tool";
 import type { Connections } from "../connections/state";
 import type { RemoteJobs } from "../jobs/jobs";
 import { jobPresentation } from "../jobs/presentation";
+import { presentJobResult } from "../jobs/render";
 import type { Result } from "../jobs/types";
 
 function operationTitle(args: unknown, fallback: string): string {
@@ -70,6 +71,7 @@ export function registerJobTools(
       cwd: scriptArguments.resolveCwd,
       title: (args) => operationTitle(args, "Run"),
     }),
+    presentJobResult,
   );
   registerCompiledTool(
     api,
@@ -87,13 +89,17 @@ export function registerJobTools(
       cwd: scriptArguments.resolveCwd,
       title: (args) => operationTitle(args, "Batch plan"),
     }),
+    presentJobResult,
   );
   registerCompiledTool(
     api,
     compileTool({
       ...remoteDefinitions.job,
       async execute(input, { signal, context: ctx }): Promise<Result> {
-        return jobs.control(input, ctx, signal);
+        return presentJobResult(
+          await jobs.control(input, ctx, signal),
+          input.step !== undefined,
+        );
       },
     }),
     jobPresentation(),

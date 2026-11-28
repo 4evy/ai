@@ -36,10 +36,11 @@ import type {
   WorkflowOutput,
   WorkflowStepResult,
 } from "farstep/protocol/workflow/workflow";
+import { superChat } from "#apps/omp/lib/presentation/super-chat";
 import { farstepPresentation } from "../tools/presentation";
 import { completionSummary } from "./completion/summary";
 import { workflowFailed } from "./output/workflow";
-import type { RemoteJobDetails } from "./types";
+import type { RemoteJobDetails, Result } from "./types";
 
 interface Section {
   label: string;
@@ -124,7 +125,7 @@ function stepSummary(step: WorkflowStepResult): string {
 
 function jobView(
   result: ToolResult<RemoteJobDetails>,
-  options: ToolViewState,
+  options: Pick<ToolViewState, "expanded" | "isPartial"> & { plainText?: true },
   title: string,
 ): JobView {
   const details = result.details ?? {};
@@ -182,7 +183,9 @@ function jobView(
   }
   const screen =
     details.rawOutput === undefined
-      ? (details.terminalStyleRows ?? details.terminalRows)
+      ? options.plainText
+        ? details.terminalRows
+        : (details.terminalStyleRows ?? details.terminalRows)
       : undefined;
   if (screen)
     sections.push({
@@ -200,13 +203,20 @@ function jobView(
             ? outputSections(
                 step.output,
                 workflow.kind === "batch" ? `${step.id} · ` : "",
-                options.expanded,
+                options.expanded ||
+                  (options.plainText === true &&
+                    (step.output.inlineOmitted === true ||
+                      step.output.previewState === "truncated")),
               )
             : [],
         ) ?? []);
   sections.push(...outputs);
   if (
     !screen &&
+    (!options.plainText ||
+      details.rawOutput !== undefined ||
+      details.replay ||
+      !workflow?.steps.some((step) => step.output)) &&
     !outputs.some((section) => !section.label.endsWith("Output details"))
   ) {
     const output =
@@ -218,7 +228,14 @@ function jobView(
   }
   const notices = details.notices ?? [];
   if (notices.length) sections.push({ label: "Notices", output: notices.join("\n") });
-  if (unknown && !completion && !workflow && !notices.length && !details.receipt)
+  if (
+    !options.plainText &&
+    unknown &&
+    !completion &&
+    !workflow &&
+    !notices.length &&
+    !details.receipt
+  )
     sections.push({ label: "Unavailable output", output: resultText(result) });
   if (details.receipt && !notices.length)
     sections.push({
@@ -252,6 +269,50 @@ function jobView(
     completion,
     sections,
   };
+}
+
+// Project after control receipts and input sequences have been attached
+export function presentJobResult(result: Result, inspectStep = false): Result {
+  const { details } = result;
+  if (!superChat || !details?.job) return result;
+  const noun = details.workflow?.kind === "batch" ? "Batch" : "Job";
+  const view = jobView(
+    result,
+    {
+      expanded: inspectStep,
+      isPartial: details.remoteState === "running",
+      plainText: true,
+    },
+    noun,
+  );
+  const lines = [[`${noun} ${view.state}`, view.target, ...view.meta].join(" · ")];
+  if (details.exitReason) lines.push(`Exit reason: ${details.exitReason}`);
+  if (details.outputRange?.responseTruncated) lines.push("Output preview clipped");
+  if (details.workflow?.observation?.reason)
+    lines.push(details.workflow.observation.reason);
+  const recovery = details.outputRecovery;
+  if (recovery) {
+    if (recovery.lostBeforeCursor !== undefined)
+      lines.push(
+        `Output before cursor ${recovery.lostBeforeCursor} is no longer retained`,
+      );
+    lines.push(`Log recovery: job → logs · cursor ${recovery.logs.arguments.cursor}`);
+  }
+  for (const { label, output } of view.sections)
+    lines.push("", `${label}:`, Bun.stripANSI(output));
+  if (
+    !inspectStep &&
+    !details.replay &&
+    details.workflow?.steps.some((step) => step.output?.stdout || step.output?.stderr)
+  ) {
+    const step =
+      details.workflow.kind === "job" ? details.workflow.steps[0]?.id : undefined;
+    lines.push(
+      "",
+      `Retained streams: job → status · ${step ? `step ${step}` : "select a step"}`,
+    );
+  }
+  return { ...result, details: { ...details, rpcDisplay: lines.join("\n") } };
 }
 
 interface JobTerm extends JobView {

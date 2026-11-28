@@ -450,6 +450,7 @@ function jobDetails(
             ? "unknown"
             : "running",
     state: snapshot.state,
+    ...optionalFields({ exitReason: snapshot.exitReason }),
     lifetime: snapshot.persist ? "persist" : "session",
     timeoutSeconds: job.timeoutSeconds,
     timeoutDisabled: job.timeoutSeconds === 0,

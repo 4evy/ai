@@ -1,4 +1,5 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
+import { superChat } from "#apps/omp/lib/presentation/super-chat";
 
 export default function mcp(api: ExtensionAPI) {
   const parameters = api.arktype({
@@ -59,7 +60,22 @@ export default function mcp(api: ExtensionAPI) {
       const servers = [...serversByName.values()];
       return {
         content: [{ type: "text", text: JSON.stringify({ servers }) }],
-        details: { servers },
+        details: superChat
+          ? {
+              servers,
+              rpcDisplay: servers.length
+                ? servers
+                    .map(({ name, enabled, status, startup, shutdown, tools }) =>
+                      [
+                        `${name} · ${enabled ? status : `disabled (${status})`}`,
+                        `  Startup: ${startup === "auto" ? "automatic" : "manual"} · Stop: ${shutdown === "agent_end" ? "after agent finishes" : "when session closes"}`,
+                        `  Tools (${tools.length}): ${tools.join(", ") || "none"}`,
+                      ].join("\n"),
+                    )
+                    .join("\n\n")
+                : "No MCP servers configured",
+            }
+          : { servers },
       };
     },
   });

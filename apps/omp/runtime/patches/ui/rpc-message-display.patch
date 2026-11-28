@@ -1,13 +1,30 @@
 diff --git a/packages/coding-agent/src/modes/rpc/rpc-compat.ts b/packages/coding-agent/src/modes/rpc/rpc-compat.ts
 --- a/packages/coding-agent/src/modes/rpc/rpc-compat.ts
 +++ b/packages/coding-agent/src/modes/rpc/rpc-compat.ts
-@@ -1,4 +1,20 @@
+@@ -1,4 +1,37 @@
 +import type { AgentMessage } from "@oh-my-pi/pi-agent-core";
 +import { isRecord } from "@oh-my-pi/pi-utils";
  import type { SessionEntry } from "../../session/session-entries";
  
++const superChat = process.env.SUPER_ENGINEERING_MANAGED_AGENT === "1";
++
++/** Replace only an opted-in text-only result, leaving side channels intact */
++export function presentRpcToolResult<T>(result: T): T {
++	if (!superChat || !isRecord(result) || !isRecord(result.details)) return result;
++	const { content } = result;
++	if (!Array.isArray(content) || !content.length || content.some(block => block?.type !== "text")) return result;
++	if (typeof result.details.rpcDisplay !== "string") return result;
++	const { rpcDisplay, ...details } = result.details;
++	return { ...result, details, content: [{ type: "text", text: rpcDisplay }] };
++}
++
 +/** Project an extension's opt-in text for RPC hosts that cannot run its renderer */
 +export function presentRpcMessage<T extends AgentMessage | SessionEntry>(message: T): T {
++	if ("type" in message && message.type === "message" && message.message.role === "toolResult") {
++		const result = presentRpcToolResult(message.message);
++		return result === message.message ? message : { ...message, message: result };
++	}
++	if ("role" in message && message.role === "toolResult") return presentRpcToolResult(message);
 +	if (
 +		(("role" in message && message.role === "custom") ||
 +			("type" in message && message.type === "custom_message")) &&
@@ -22,11 +39,11 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-compat.ts b/packages/coding
 +
  /**
   * Slice canonical append-history for the Pi-compatible `get_entries` command.
-@@ -9,15 +25,16 @@
+@@ -9,15 +42,16 @@
   * - no `since` → all entries in append order;
   * - `since` → entries strictly after the matching durable entry;
   * - unknown `since` → throws; the caller maps it to an explicit RPC failure;
-+ * - renders opted-in custom messages without modifying the stored entries;
++ * - renders opted-in custom messages and tool results without modifying the stored entries;
   * - always passes through the current `leafId` unchanged.
   */
  export function selectRpcEntries(
@@ -88,11 +105,11 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts b/package
  import type { AssistantMessage, AssistantMessageEvent } from "@oh-my-pi/pi-ai";
  import type { AgentSessionEvent } from "../../session/agent-session";
  import { toWireEvent, type WireSessionEvent } from "../../session/loop-end-wire";
-+import { presentRpcMessage } from "./rpc-compat";
++import { presentRpcMessage, presentRpcToolResult } from "./rpc-compat";
  import type {
  	RpcAgentSessionEventFrame,
  	RpcDeltaAssistantMessageEvent,
-@@ -110,6 +111,15 @@
+@@ -110,6 +111,29 @@
  			});
  			return;
  		}
@@ -103,6 +120,20 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts b/package
 +		}
 +		if (frame.type === "agent_end") {
 +			this.#output({ ...frame, messages: frame.messages.map(presentRpcMessage) });
++			return;
++		}
++		if (frame.type === "tool_execution_update") {
++			const partialResult = presentRpcToolResult(frame.partialResult);
++			this.#output(partialResult === frame.partialResult ? frame : { ...frame, partialResult });
++			return;
++		}
++		if (frame.type === "tool_execution_end") {
++			const result = presentRpcToolResult(frame.result);
++			this.#output(result === frame.result ? frame : { ...frame, result });
++			return;
++		}
++		if (frame.type === "turn_end" && frame.toolResults.length) {
++			this.#output({ ...frame, toolResults: frame.toolResults.map(presentRpcToolResult) });
 +			return;
 +		}
  		this.#output(frame);

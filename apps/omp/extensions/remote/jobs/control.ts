@@ -8,6 +8,7 @@ import {
   DEFAULT_LINES,
   validateLogPattern,
 } from "farstep/remote/jobs/validation/validation";
+import { superChat } from "#apps/omp/lib/presentation/super-chat";
 import { ACTION_HANDLERS, type ControlContext, type ControlEffects } from "./actions";
 import { publicReceipt } from "./output";
 import { receiptStatus } from "./presentation";
@@ -53,7 +54,28 @@ async function listJobs(
   }
   return {
     content: [{ type: "text", text: JSON.stringify({ jobs }) }],
-    details: {},
+    details: superChat
+      ? {
+          rpcDisplay: jobs.length
+            ? jobs
+                .map(({ job, state, exitCode, connection, lifetime, error }) =>
+                  [
+                    job,
+                    state,
+                    exitCode == null ? undefined : `exit ${exitCode}`,
+                    connection === "local"
+                      ? "Local"
+                      : connection && `SSH ${connection}`,
+                    lifetime === "persist" ? "persistent" : undefined,
+                    error,
+                  ]
+                    .filter((part) => part !== undefined)
+                    .join(" · "),
+                )
+                .join("\n")
+            : "No jobs on the current branch",
+        }
+      : {},
     isError: false,
   };
 }
