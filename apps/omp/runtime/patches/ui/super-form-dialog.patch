@@ -1,0 +1,14 @@
+diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
+--- a/packages/coding-agent/src/modes/rpc/rpc-mode.ts
++++ b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
+@@ -1722,6 +1722,10 @@
+ 		}
+ 
+ 		get formDialog(): ExtensionUIContext["formDialog"] {
++			// super.engineering handles the individual RPC question prompts, not HTML forms
++			// Leave the form surface absent so AskTool walks the named fields itself
++			if (process.env.SUPER_ENGINEERING_MANAGED_AGENT === "1") return undefined;
++
+ 			return (html, dialogOptions) =>
+ 				requestRpcFormDialog(
+ 					this.pendingRequests,

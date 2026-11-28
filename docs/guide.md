@@ -573,6 +573,12 @@ continuation, add `rpc` to `goal.continuationModes` in a host-specific
 `--config` overlay. Keep `interactive` in the list to retain terminal
 continuation, and avoid enabling it globally for unrelated RPC clients.
 
+In super.engineering Chat UI, OMP shows `ask` forms as native prompts, one field
+at a time. The [compatibility patch] does not change the named form values OMP
+returns.
+
+[compatibility patch]: ../apps/omp/runtime/patches/ui/super-form-dialog.patch
+
 Build Farstep on its target platform. On nix-darwin, system activation selects
 the Farstep job runner, ahead of any older per-user installation. Update it
 through the system configuration rather than the standalone installer.

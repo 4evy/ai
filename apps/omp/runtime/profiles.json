@@ -15,6 +15,7 @@
       "ui/keybinding-tips.patch",
       "ui/goal.patch",
       "ui/rpc-message-display.patch",
+      "ui/super-form-dialog.patch",
       "ui/session-model.patch",
       "ui/ribbon.patch",
       "ui/extension-views.patch"
