@@ -3,6 +3,7 @@ import {
   sourcePreview,
 } from "@oh-my-pi/pi-coding-agent/ui/styles/tools/code-cell";
 import {
+  expandHint,
   frameInner,
   frameRows,
   statusIcon,
@@ -29,12 +30,14 @@ import { type JSXNode, jsx, type UiNode } from "@oh-my-pi/pi-tui";
 import type { Block, PaintContext } from "@oh-my-pi/pi-tui/term/paint";
 import { ansiLines } from "@oh-my-pi/pi-tui/term/painters/ansi";
 import { highlightCode } from "@oh-my-pi/pi-tui/text/highlight";
+import { truncate, visibleWidth } from "@oh-my-pi/pi-tui/text/width";
 import { formatDuration, sanitizeText } from "@oh-my-pi/pi-utils";
 import type {
   WorkflowOutput,
   WorkflowStepResult,
 } from "farstep/protocol/workflow/workflow";
 import { farstepPresentation } from "../tools/presentation";
+import { completionSummary } from "./completion/summary";
 import { workflowFailed } from "./output/workflow";
 import type { RemoteJobDetails } from "./types";
 
@@ -50,6 +53,7 @@ interface JobView {
   state: string;
   phase: "error" | "warning" | "running" | "success";
   meta: string[];
+  completion: boolean;
   sections: Section[];
 }
 
@@ -124,6 +128,7 @@ function jobView(
   title: string,
 ): JobView {
   const details = result.details ?? {};
+  const completion = details.completionId !== undefined;
   const workflow = details.workflow;
   const running = details.remoteState === "running";
   const failed =
@@ -213,7 +218,7 @@ function jobView(
   }
   const notices = details.notices ?? [];
   if (notices.length) sections.push({ label: "Notices", output: notices.join("\n") });
-  if (unknown && !workflow && !notices.length && !details.receipt)
+  if (unknown && !completion && !workflow && !notices.length && !details.receipt)
     sections.push({ label: "Unavailable output", output: resultText(result) });
   if (details.receipt && !notices.length)
     sections.push({
@@ -240,7 +245,13 @@ function jobView(
       label: "Output",
       output: running ? "Waiting for output…" : "(no new output)",
     });
-  return { title, target: details.job ?? "", state, phase, meta, sections };
+  return {
+    ...(completion ? completionSummary(details) : { title, phase, meta }),
+    target: details.job ?? "",
+    state,
+    completion,
+    sections,
+  };
 }
 
 interface JobTerm extends JobView {
@@ -258,6 +269,16 @@ function paintJob(node: UiNode, cx: PaintContext): Block {
   const theme = cx.theme;
   const expanded = isExpanded(props);
   const width = frameInner(cx.width);
+  const head = statusLine(theme, {
+    glyph: statusIcon(cx, job.phase),
+    title: job.title,
+    description: job.completion ? job.target : job.state,
+    meta: job.meta,
+  });
+  if (job.completion && !expanded) {
+    const row = `${head} ${expandHint(theme)}`;
+    return { rows: [visibleWidth(row) <= cx.width ? row : truncate(head, cx.width)] };
+  }
   const sections = job.sections.map((section) => {
     const limit = sectionLimit(section);
     const lines = section.language
@@ -274,12 +295,7 @@ function paintJob(node: UiNode, cx: PaintContext): Block {
   });
   return {
     rows: frameRows(theme, cx.width, {
-      head: statusLine(theme, {
-        glyph: statusIcon(cx, job.phase),
-        title: job.title,
-        description: job.state,
-        meta: job.meta,
-      }),
+      head,
       sections,
       border:
         job.phase === "success"
@@ -337,7 +353,9 @@ export function createJobPresenter(
       const term: JobTerm = {
         ...view,
         look: "remote-job",
-        sections: [{ label: "Job", output: view.target }, ...view.sections],
+        sections: view.completion
+          ? view.sections
+          : [{ label: "Job", output: view.target }, ...view.sections],
         ...(state.isPartial && state.elapsedMs !== undefined
           ? { elapsedMs: state.elapsedMs }
           : {}),
@@ -347,13 +365,14 @@ export function createJobPresenter(
           title: view.title,
           target: view.target,
           meta: view.meta,
-          note: view.state,
+          ...(view.completion ? { targetKind: "text" } : { note: view.state }),
           ...(command ? { command } : {}),
-          ...(exit ? { exit } : {}),
+          ...(exit && !view.completion ? { exit } : {}),
         },
         tone: view.phase === "running" ? "pending" : view.phase,
         body: view.sections.map(sectionNode),
-        preview: "children",
+        preview: view.completion ? "none" : "children",
+        ...(view.completion ? { inline: true } : {}),
         term: { ...term },
       };
     },

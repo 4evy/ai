@@ -1,0 +1,110 @@
+diff --git a/packages/coding-agent/src/modes/rpc/rpc-compat.ts b/packages/coding-agent/src/modes/rpc/rpc-compat.ts
+--- a/packages/coding-agent/src/modes/rpc/rpc-compat.ts
++++ b/packages/coding-agent/src/modes/rpc/rpc-compat.ts
+@@ -1,4 +1,20 @@
++import type { AgentMessage } from "@oh-my-pi/pi-agent-core";
++import { isRecord } from "@oh-my-pi/pi-utils";
+ import type { SessionEntry } from "../../session/session-entries";
+ 
++/** Project an extension's opt-in text for RPC hosts that cannot run its renderer */
++export function presentRpcMessage<T extends AgentMessage | SessionEntry>(message: T): T {
++	if (
++		(("role" in message && message.role === "custom") ||
++			("type" in message && message.type === "custom_message")) &&
++		message.display &&
++		isRecord(message.details) &&
++		typeof message.details.rpcDisplay === "string"
++	) {
++		return { ...message, content: message.details.rpcDisplay };
++	}
++	return message;
++}
++
+ /**
+  * Slice canonical append-history for the Pi-compatible `get_entries` command.
+@@ -9,15 +25,16 @@
+  * - no `since` → all entries in append order;
+  * - `since` → entries strictly after the matching durable entry;
+  * - unknown `since` → throws; the caller maps it to an explicit RPC failure;
++ * - renders opted-in custom messages without modifying the stored entries;
+  * - always passes through the current `leafId` unchanged.
+  */
+ export function selectRpcEntries(
+ 	entries: readonly SessionEntry[],
+ 	leafId: string | null,
+ 	since?: string,
+ ): { entries: SessionEntry[]; leafId: string | null } {
+-	if (since === undefined) return { entries: [...entries], leafId };
++	if (since === undefined) return { entries: entries.map(presentRpcMessage), leafId };
+ 	const index = entries.findIndex(entry => entry.id === since);
+ 	if (index === -1) throw new Error(`Unknown entries cursor: ${since}`);
+-	return { entries: entries.slice(index + 1), leafId };
++	return { entries: entries.slice(index + 1).map(presentRpcMessage), leafId };
+ }
+diff --git a/packages/coding-agent/src/modes/rpc/rpc-messages.ts b/packages/coding-agent/src/modes/rpc/rpc-messages.ts
+--- a/packages/coding-agent/src/modes/rpc/rpc-messages.ts
++++ b/packages/coding-agent/src/modes/rpc/rpc-messages.ts
+@@ -1,5 +1,6 @@
+ import type { AgentMessage } from "@oh-my-pi/pi-agent-core";
+ import { isRecord } from "@oh-my-pi/pi-utils";
++import { presentRpcMessage } from "./rpc-compat";
+ 
+ const DEFAULT_RPC_MESSAGE_PAGE_LIMIT = 100;
+ const MAX_RPC_MESSAGE_PAGE_LIMIT = 256;
+@@ -111,7 +112,7 @@
+ 	const page: AgentMessage[] = [];
+ 	let pageBytes = 2;
+ 	while (offset + page.length < messages.length && page.length < limit) {
+-		const message = messages[offset + page.length];
++		const message = presentRpcMessage(messages[offset + page.length]);
+ 		const messageBytes = Buffer.byteLength(JSON.stringify(message), "utf8") + (page.length === 0 ? 0 : 1);
+ 		if (page.length > 0 && pageBytes + messageBytes > MAX_RPC_MESSAGE_PAGE_BYTES) break;
+ 		page.push(message);
+diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
+--- a/packages/coding-agent/src/modes/rpc/rpc-mode.ts
++++ b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
+@@ -73,7 +73,7 @@
+ import { cfgSttEnabled } from "../../stt/settings";
+ import { defaultLoadModeForToolName } from "../../tools/essential-tools";
+ import type { EventBus } from "../../utils/event-bus";
+-import { selectRpcEntries } from "./rpc-compat";
++import { presentRpcMessage, selectRpcEntries } from "./rpc-compat";
+ import { calculateTokensPerSecond } from "../../utils/token-rate";
+ import {
+ 	formatPersistenceDurabilityFailure,
+@@ -2942,7 +2942,7 @@
+ 			// =================================================================
+ 
+ 			case "get_messages": {
+-				return success(id, "get_messages", { messages: session.messages });
++				return success(id, "get_messages", { messages: session.messages.map(presentRpcMessage) });
+ 			}
+ 
+ 			case "get_messages_page": {
+diff --git a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts b/packages/coding-agent/src/modes/rpc/rpc-session-events.ts
+--- a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts
++++ b/packages/coding-agent/src/modes/rpc/rpc-session-events.ts
+@@ -5,6 +5,7 @@
+ import type { AssistantMessage, AssistantMessageEvent } from "@oh-my-pi/pi-ai";
+ import type { AgentSessionEvent } from "../../session/agent-session";
+ import { toWireEvent, type WireSessionEvent } from "../../session/loop-end-wire";
++import { presentRpcMessage } from "./rpc-compat";
+ import type {
+ 	RpcAgentSessionEventFrame,
+ 	RpcDeltaAssistantMessageEvent,
+@@ -110,6 +111,15 @@
+ 			});
+ 			return;
+ 		}
++		if (frame.type === "message_start" || frame.type === "message_end") {
++			const message = presentRpcMessage(frame.message);
++			this.#output(message === frame.message ? frame : { ...frame, message });
++			return;
++		}
++		if (frame.type === "agent_end") {
++			this.#output({ ...frame, messages: frame.messages.map(presentRpcMessage) });
++			return;
++		}
+ 		this.#output(frame);
+ 	}
+ 

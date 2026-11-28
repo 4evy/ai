@@ -9,6 +9,7 @@ import type {
   JobSnapshot,
 } from "farstep/protocol/jobs/protocol";
 import { REMOTE_TOOLS } from "farstep/remote/tools/names";
+import { completionSummary } from "./completion/summary";
 import { COMPLETION_TYPE, ENTRY_TYPE, JOB_RECORD_VERSION, nativeKey } from "./records";
 import type { JobSession } from "./session";
 import type { DeliveryRecord, JobRecord, JobView, Result, Scope } from "./types";
@@ -51,14 +52,16 @@ export async function deliverCompletion(
   } else {
     result = unavailableResult(scope, client, notification, unavailable, deliveredAt);
   }
+  const details = { ...result.details, completionId: notification.completionId };
+  const { title, meta } = completionSummary(details);
+  const rpcDisplay = [title, completed.name, ...meta].join(" · ");
 
   api.sendMessage(
     {
       customType: COMPLETION_TYPE,
       content: result.content,
-      // The custom renderer separates completion status from retained output
       display: true,
-      details: { ...result.details, completionId: notification.completionId },
+      details: { ...details, rpcDisplay },
     },
     // Aside reaches the next step boundary without interrupting an in-flight tool
     { deliverAs: "aside", triggerTurn: true },
@@ -177,9 +180,15 @@ function unavailableResult(
       remoteState: code === undefined ? "unknown" : "completed",
       newOutput: "",
       compact: true,
+      completionOutputUnavailable: true,
+      notices: [`Output unavailable: ${unavailable}`],
       deliveredAt,
       ...(finishedAt !== undefined
-        ? { finishedAt, deliveryDelayMs: Math.max(0, deliveredAt - finishedAt) }
+        ? {
+            finishedAt,
+            deliveryDelayMs: Math.max(0, deliveredAt - finishedAt),
+            wallTimeMs: Math.max(0, finishedAt - completed.startedAt),
+          }
         : {}),
       ...(code !== undefined ? { remoteExitCode: code, exitCode: code } : {}),
       lifetime: completed.persist ? "persist" : "session",

@@ -45,6 +45,7 @@ export interface RemoteJobDetails extends BashToolDetails {
   waitTimedOut?: boolean | undefined;
   matched?: string | undefined;
   completionId?: string | undefined;
+  completionOutputUnavailable?: boolean | undefined;
   owner?: string | undefined;
   nativeId?: string | undefined;
   installationId?: string | undefined;

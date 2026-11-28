@@ -238,8 +238,8 @@ outcome on recovery rather than adopting surviving processes or replaying work.
 
 Farstep job cards show lifecycle status, exit code, duration, and batch step
 results separately from command output. Foreground observation refreshes the
-card without consuming the final output. Background completion appears as a
-separate card when the job finishes.
+card without consuming the final output. Background completion shows one line
+with the outcome, job name, exit code, and elapsed time when available.
 
 The [model-facing result](../apps/omp/extensions/remote/jobs/output.ts) starts
 with a JSON metadata line for job identity, lifecycle, observation, readiness,
@@ -261,11 +261,16 @@ readiness probe failure, incomplete output, and unknown process state remain
 distinct. Background completions include their stable completion ID. Processed
 input receipts establish broker acceptance, not application acknowledgement.
 
-Use **Ctrl+O** to expand output and inspect retained-file paths and job
-metadata. Parse errors, truncated capture, readiness failures, and uncertain
-process state stay visible without expansion. The
+Use the tool's **Expand** shortcut (**Ctrl+O** by default) to inspect retained
+files and job metadata. Parse errors, truncated capture, readiness failures,
+and uncertain process state stay visible without expansion. The
 [tool presenters](../apps/omp/extensions/remote/jobs/render.ts) feed the same
 view to ordinary and native terminals without changing model-facing output.
+
+Expand a completion in the terminal for output and metadata. In
+super.engineering's Chat UI, use the `job` tool to inspect the named job. The
+chat notice does not contain logs or recovery metadata; the agent still
+receives the structured completion.
 
 Farstep management tools and Skylight retain their full arguments in the
 result card. Expand **Args** in native terminals, or expand the result in an

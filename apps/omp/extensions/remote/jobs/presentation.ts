@@ -38,22 +38,19 @@ export function jobPresentation(config?: ShellConfig<unknown>): {
 
 export function registerJobPresentation(api: ExtensionAPI): void {
   const presenter = createJobPresenter({
-    title: () => "Job completed",
+    title: () => "Job",
     command: () => undefined,
     header: true,
   });
   api.registerMessageRenderer<RemoteJobDetails>(COMPLETION_TYPE, (message, options) => {
-    const isError =
-      message.details?.remoteState === "unknown" ||
-      (message.details?.exitCode !== undefined && message.details.exitCode !== 0);
+    const { details } = message;
     const view = presenter.result?.(
       {
         content:
           typeof message.content === "string"
             ? [{ type: "text", text: message.content }]
             : message.content,
-        ...(message.details ? { details: message.details } : {}),
-        isError,
+        ...(details ? { details } : {}),
       },
       { ...options, isPartial: false, argsComplete: true, executionStarted: true },
     );
@@ -61,10 +58,10 @@ export function registerJobPresentation(api: ExtensionAPI): void {
     return jsx("tool", {
       ...view.head,
       name: "remote-job",
-      title: view.head?.title ?? "Job completed",
-      status: isError ? "error" : "success",
+      title: view.head?.title ?? "Job",
+      status: view.tone === "error" ? "error" : "success",
       role: "omp.tool.remote-job",
-      frame: "card",
+      frame: view.inline ? "inline" : "card",
       tone: view.tone,
       collapsed: !options.expanded,
       preview: view.preview,
