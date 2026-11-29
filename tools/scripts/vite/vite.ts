@@ -65,10 +65,10 @@ export function runtimeConfig(directory = ".", moduleRoots: string[] = []): User
     );
   const entries = component
     ? files({
+        ...project.entries,
         include: moduleRoots.flatMap((root) =>
           root.endsWith(".ts") ? [root] : [`${root}/**/*.ts`],
         ),
-        exclude: project.entries.exclude,
       })
     : files(project.entries);
   if (!entries.length) throw new Error(`No Vite entries for ${directory}`);

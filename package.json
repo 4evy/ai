@@ -2,7 +2,6 @@
   "name": "ai-tools",
   "dependencies": {
     "@optique/core": "1.4.0",
-    "@nodelib/fs.walk": "3.0.1",
     "@optique/valibot": "1.4.0",
     "valibot": "1.5.0",
     "vscode-jsonrpc": "10.0.2",
