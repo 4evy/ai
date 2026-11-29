@@ -17,10 +17,6 @@ let
       maintainers = [ pkgs.lib.maintainers._4evy ];
     };
   });
-  chatgptSource =
-    pkgs.lib.lists.findFirst (artifact: artifact.platform == "darwin" && artifact.arch == "arm64")
-      (throw "The ChatGPT macOS archive is missing")
-      (pkgs.lib.trivial.importJSON ../../../farstep/runtime/sky/runtime/pins.json).artifacts;
   scope = pkgs.lib.makeScope pkgs.newScope (
     self:
     {
@@ -65,41 +61,10 @@ let
       inherit chatgpt;
     }
   );
-  chatgpt = pkgs.chatgpt.overrideAttrs (old: {
-    version = pkgs.lib.strings.removeSuffix ".zip" (
-      pkgs.lib.strings.removePrefix "https://persistent.oaistatic.com/codex-app-prod/ChatGPT-darwin-arm64-" chatgptSource.url
-    );
-    src = pkgs.fetchurl {
-      inherit (chatgptSource) url;
-      sha256 = chatgptSource.sha256;
-    };
-    passthru = old.passthru // {
-      updateScript = scope.aiUpdateScript {
-        attrPath = "chatgpt";
-        extraArgs = [
-          "--system=aarch64-darwin"
-          "--override-filename=farstep/runtime/sky/runtime/pins.json"
-        ];
-        runtimeInputs = [
-          scope.bun
-          pkgs.jq
-          pkgs.curl
-          pkgs.unzip
-          pkgs.gnutar
-        ];
-        beforeUpdate = builtins.readFile ../update/chatgpt.sh;
-        afterUpdate = ''
-          bun install --ignore-scripts
-          bun tools/scripts/sky/update.ts
-        '';
-      };
-    };
-    meta = old.meta // {
-      maintainers = [ pkgs.lib.maintainers._4evy ];
-      platforms = [ "aarch64-darwin" ];
-      mainDarwinApp = "ChatGPT.app";
-    };
-  });
+  chatgpt = pkgs.callPackage ./chatgpt.nix {
+    inherit (pkgs) chatgpt;
+    inherit (scope) aiUpdateScript bun;
+  };
 in
 # Keep the public package set limited to derivations, without scope helpers
 removeAttrs (scope.packages scope) [
