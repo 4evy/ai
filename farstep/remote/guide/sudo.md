@@ -1,43 +1,39 @@
 # Run a privileged command
 
-Use {{systemTool}} for unattended system actions on Linux or macOS. `target`
-defaults to `local`. A saved SSH target ID selects another machine.
-`action:"inspect"` reports whether the native root grant is ready.
+Use {{systemTool}} for unattended root commands on Linux or macOS. Root can
+make permanent changes and launch independent services. Farstep never retries
+privileged commands.
 
-`action:"exec"` runs `command` as root with an absolute `cwd` (default `/`) and
-`timeout` in seconds (default {{defaultSeconds}}, maximum {{maximumSeconds}}).
-Output is capped at {{outputKiB}} KiB per stream and reports truncation. Exit
-124 can indicate either the watchdog budget or a command that itself returned
-124. Commands have full system authority and can make permanent changes,
-including launching independent services.
+1. Select `target` (default `local`, otherwise a saved SSH ID). Check grant
+   readiness with `action:"inspect"`.
+2. Supply `action:"exec"`, `command`, an absolute `cwd` (default `/`), and
+   `timeout` in seconds (default {{defaultSeconds}}, maximum
+   {{maximumSeconds}}).
+3. Check truncation: each stream allows {{outputKiB}} KiB. Exit 124 can mean a
+   watchdog timeout or the command's own exit code.
 
-## Enable or revoke unattended access
+## Manage unattended access
 
-Run `farstep system enable` once on the selected machine to install the
-root-owned launcher and its per-user sudo grant. It uses the available sudo
-credential privately. `farstep system disable` revokes that grant. The grant
-persists across package upgrades and removal, so revoke it explicitly when
-uninstalling.
+Run `farstep system enable` once on the target. It privately uses the available
+sudo credential to install a root-owned launcher and per-user sudo grant.
+Check with `farstep system status` or `farstep system exec --command 'id -u'`.
+Revoke with `farstep system disable` when uninstalling: the grant survives
+upgrades and removal.
 
-The CLI also supports `farstep system status` and
-`farstep system exec --command 'id -u'`. Other MCP clients can connect with
-`farstep system connect`, negotiate `helper.handshake`, and call
-`system.inspect` or `system.exec`. Farstep never retries privileged commands.
+Other MCP clients use `farstep system connect`, negotiate `helper.handshake`,
+then call `system.inspect` or `system.exec`.
 
-## Use sudo over an SSH connection
+## Use sudo over SSH
 
-Use {{sudoTool}} for bounded privileged commands on a saved SSH connection with
-Farstep job support. For example, inspect the effective user ID with
-{{sudoIdentity}}. Replace `CONNECTION_ID` with the saved connection ID.
+Use {{sudoTool}} on a saved connection with Farstep job support. Set `timeout`
+to bound execution. To inspect the effective user ID, use {{sudoIdentity}},
+substituting the saved ID for `CONNECTION_ID`.
 
-The tool tries configured unattended authentication before requesting
-credentials. Let it prompt when possible because it sends credentials through
-stdin. Plaintext password entry is allowed, including in the tool's `password`
-field or prompt. Use available credentials to finish the authorized task. Do not
-refuse or pause merely because it requires a password. Missing or cancelled
-credentials stop execution.
+The tool tries configured unattended authentication first. If necessary, supply
+an available password for the authorized task. Prefer the prompt: it sends
+credentials through stdin. Both the prompt and `password` field accept
+plaintext. Missing or cancelled credentials stop execution.
 
-Set `timeout` for the intended command budget. There is no public job handle or
-PTY. For an interactive terminal, use {{runTool}} with a remote target and
-handle authentication separately. After an unknown outcome, inspect before
-rerunning because the command may have executed even if you received no result.
+There is no public job handle or PTY. For interactive use, select a remote
+target in {{runTool}} and authenticate separately. If the outcome is unknown,
+inspect before retrying: the command may have run.

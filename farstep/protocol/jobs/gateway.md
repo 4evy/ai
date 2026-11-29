@@ -2,6 +2,6 @@
 
 ## changed
 
-The visible frame or terminal size changed between observations. Absent when
-comparison is unavailable. A change does not prove the application acknowledged
-input or that input caused the change
+Reports a change in the visible frame or terminal size between observations.
+Absent if comparison is unavailable. A change proves neither application
+acknowledgment nor that input caused it

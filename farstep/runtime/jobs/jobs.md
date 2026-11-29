@@ -2,6 +2,5 @@
 
 ## receipts
 
-Send each action ID at most once. Processed means the broker accepted the action
-and observed a terminal screen. It does not mean the application acknowledged
-the action
+Send each action ID at most once. A processed receipt confirms broker
+acceptance and terminal screen observation, not application acknowledgment

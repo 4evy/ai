@@ -1,11 +1,9 @@
 # Capture before pointer input
 
-Call {{screenshotTool}} with {{captureFrame}} using the saved connection and
-authorized session IDs. It captures the user-selected monitor or window and
-returns an image with session and frame geometry. Save `streamId` and `frameId`
-with the image for pointer input. Capture alone does not authorize control.
-
-Use the latest frame. `logicalGeometry:null` means no pointer mapping is
-available. Resize, rotation, hotplug, session closure or disconnection
-invalidates coordinates, so recapture before acting. Input requires capture and
-control authorization.
+1. Call {{screenshotTool}} with {{captureFrame}}, the saved connection ID, and
+   the authorized session ID to capture the user-selected monitor or window.
+2. Inspect the image and session/frame geometry. `logicalGeometry:null` means
+   no pointer mapping. Keep `streamId` and `frameId` with the latest image.
+3. Obtain control authorization before input; capture alone never grants it.
+   Recapture after resize, rotation, hotplug, session closure, or disconnection:
+   previous coordinates no longer apply.

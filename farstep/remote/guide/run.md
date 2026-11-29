@@ -1,408 +1,317 @@
-# Run a TypeScript script
+# Run TypeScript on a local or SSH target
 
-Call {{runTool}} without `target` locally or with a saved {{connectTool}} ID for
-SSH. Set `cwd` when switching projects and confirm the target's shell and
-toolchain. Observe with {{jobTool}} and the returned handle. Read the schema for
-supported options, limits and defaults.
+Use {{runTool}} for one script, {{batchTool}} for dependent steps, and
+{{jobTool}} to observe the returned handle. Commands run on the target; files,
+environment variables, and executable paths belong to that machine.
 
-`waitSeconds` accepts 0–{{runWaitMaximum}} seconds and limits observation, while
-`timeout` limits execution. Choose `pty:true` for interactive terminals or
-`pty:false` for separate stdout and stderr and machine-readable output. Read
-"interactive" before terminal input.
+## Run one command
 
-## Choose the environment
+1. Omit `target` for local work; for SSH, supply a saved {{connectTool}} ID.
+   Set `cwd` to the project directory and use the project's environment and task
+   runner.
+2. Pass TypeScript in `script` and external values in `params`. Call `cmd.run`
+   with an array of literal arguments, not a shell string. Await each command.
+3. Use `pty:false` for separate stdout and stderr or parsed output. Set
+   `timeout` for the execution deadline; `waitSeconds` (0–{{runWaitMaximum}})
+   limits only the initial observation. Save the returned job handle.
 
-Prefer the project's task runner and development environment.
-`environment:"shared"` loads the target's shared shell setup and stops if it is
-unavailable or fails. `environment:"inherit"` preserves permitted caller
-variables locally, including activated toolchains. Over SSH, it uses the remote
-gateway environment.
-
-`login:true` loads startup files first. `envFiles` scripts then load in order
-with auto-export, followed by explicit `env`. `envFiles` paths use the target's
-saved `cwd` and must name shell scripts. `env` values are literal strings.
-`null` unsets a variable. Launch arguments retain `env`, so load secrets through
-target `envFiles`. Check executable paths and versions after host or environment
-changes.
-
-Changing the job `cwd` does not change the base for `envFiles`. For example,
-with scripts under a `trials` directory in the saved workspace:
-
-{{environmentPaths}}
-
-Replace those paths with your scripts, or use absolute paths.
-
-## Compose commands with cmd
-
-Pass TypeScript source in `script` and JSON values in `params`. The entire
-script executes once on the target in Farstep's bundled Bun. `cmd`, `Env`,
-`Config`, `ConfigProvider`, `Redacted`, `Query`, `Effect`, `Stream`, `Schema`,
-`CommandError`, `$`, `zx` and `params` are available without imports. Commands
-run there without another SSH round trip.
-
-Prefer `cmd` for commands expressed as an executable and literal arguments.
-Its async functions use Effect internally for failure and cancellation
-handling, and zx for the existing shell, quoting and process tracking. Use
-top-level await, ordinary TypeScript functions, conditions and loops. Bun
-transpiles TypeScript without typechecking it.
-
-Built-in imports and absolute target module paths work. Bare `effect` and
-`effect/*` imports resolve to the pinned Effect package, just as `zx` resolves
-to pinned zx. Relative imports resolve from a private temporary script
-directory, not the job `cwd`. Other packages must already be present on the
-target and use absolute paths. Farstep installs no dependencies during
-execution.
-
-### Scoped environments and typed configuration
-
-`cmd` starts with a snapshot of the target's inherited environment and cwd.
-`cmd.with({ cwd, env, ... })` returns an independent context without mutating
-`process.env` or the script's cwd. Relative context and per-call `cwd` paths
-resolve against the current context's cwd. Readonly `cmd.cwd` and `cmd.env`
-expose that context's absolute cwd and immutable environment plan.
-
-An `env` record patches the current plan, with `null` unsetting a name. An
-`Env` plan replaces it. Start from `Env.inherit()`, `Env.clean()` or
-`Env.only(['PATH', 'HOME'])`. Chain `set({ NAME: 'value' })`, `unset('NAME')`,
-`prependPath(directory)`, `appendPath(directory)` and `dotenv(path)` in the
-order they should apply. Plans snapshot supplied values, and methods return
-new plans. A clean environment is not a sandbox, and the command shell may
-synthesize variables of its own.
-
-`dotenv` reads target files fresh for each command or configuration resolution.
-Relative paths use the effective context or command cwd. It parses literal
-dotenv data with no shell evaluation, command substitution or variable
-expansion. This differs from top-level `envFiles`, which sources shell startup
-scripts and retains the saved-cwd base described above.
-
-Use native Effect Config to validate values from the same scoped environment:
-
-{{environmentConfig}}
-
-Replace `./service` with a target directory containing `.env` entries for
-`SERVICE_NAME`, numeric `PORT`, boolean `DEBUG` and `API_TOKEN`. The token
-remains a native `Redacted` value and is deliberately not printed.
-`Config.String`, `Config.Number`, `Config.Boolean` and `Config.Redacted` are
-the native constructors. `cmd.config(Config.all(...))` returns a Promise,
-while `cmd.effect.config(...)` returns an Effect. `cmd.execute(effect)`
-provides the context's ConfigProvider for native Config composition too.
-
-Plan inspection and JSON serialization do not reveal environment values.
-This does not hide values placed in source or `params`, which remain launch
-arguments. Keep secrets in target files instead of source, params or explicit
-launch `env` values. Use literal `dotenv` for data or top-level `envFiles`
-only when shell execution is intended.
-
-### Typed data queries
-
-Use `cmd.query.json(argv, { schema })` for a JSON array, or
-`cmd.query.jsonl(argv, { schema })` for live JSONL rows. `schema` describes one
-row and infers its TypeScript type. No schema means `unknown`, not a caller
-assertion. JSONL ignores blank lines. Schema failures identify invalid fields.
-`cmd.query.lines(argv)` reads live LF/CRLF stdout lines for custom parsing.
-
-Queries are lazy. Constructing and composing a query launches no command.
-`collect()` executes it, and returns an array. Each consumption is a new
-execution, not a cache or an automatic retry. Collect once and use `Query.from`
-to analyze the same captured data repeatedly without rerunning its producer.
-
-This example validates rows, filters them, groups and aggregates, left-joins
-owner data, sorts, and projects an exact set of columns:
-
-{{typedQuery}}
-
-Use `where` with a type guard to narrow a union, `select` to transform a row,
-and `pick(...keys)` for compile-time-checked column selection. `distinctBy`
-deduplicates by a key, `flatMap` expands a row into another Query, and `decode`
-applies an Effect Schema to existing rows. `Query.from(iterable)`,
-`Query.fromEffect(effectOfIterable)` and `Query.fromStream(stream)` also work.
-
-`groupBy` yields `{ key, rows }` in first-key order. `join` is an inner hash
-join, and `leftJoin` passes `undefined` for an unmatched right row. Both
-preserve left order and expand duplicate right keys. Keys use native Map
-equality without string coercion. `orderBy` accepts a comparator.
-
-`reduce(() => initialState, fold)` aggregates incrementally. `sum(selector)`
-uses `Math.sumPrecise`. Grouping, sorting and accurate sums buffer their
-inputs, joins buffer the right input, and `distinctBy` retains distinct keys.
-Use `take` before a materializing operator when its input must be bounded.
-
-For a live producer, `take` closes the owned process when enough rows arrive:
-
-{{liveQuery}}
-
-Early termination deliberately does not establish the producer's eventual exit
-status. Fully consumed command queries check the exit status after stdout EOF.
-Streaming still respects the per-command `captureBytes` limit, including rows
-filtered out by the query.
-
-### Native Effect and Stream composition
-
-`cmd.effect.run`, `text`, `bytes`, `json`, `lines`, `pipe` and `config` return
-lazy native Effects, not Promises. Use `Effect.gen`, named or tuple
-`Effect.all`, timeouts, service provision and error recovery directly.
-`cmd.execute(effect, { signal })` runs an Effect with the scoped ConfigProvider
-while preserving native failures:
-
-{{effectQueries}}
-
-`query.stream` is a native `Stream<A, E, R>`, and `query.effect` is its native
-`Effect<A[], E, R>` collection terminal. `query.mapEffect(row => effect,
-{ concurrency: 4 })` enriches rows with bounded parallel effects, preserving
-order unless `unordered: true`. Native Stream operators remain available
-through `.stream`, including operators not wrapped by Query.
-
-Command failures are tagged `CommandError`, with `phase`, `argv`, `exitCode`,
-`signal`, `stdout`, `stderr` and `cause`. Use `Effect.catchTag('CommandError',
-handler)` to recover a specific command outcome. Schema failures remain
-`SchemaError`, not command failures. Service-requiring schemas retain their
-requirements in Effects and Queries and need explicit service provision before
-execution. Promise `cmd.json` accepts schemas with no required services.
-
-Types preserve schema inference, type-guard narrowing, const-key projections,
-join-key constraints, and Effect error/service requirements. The query
-implementation uses the ES2026 `Map.getOrInsertComputed` and
-`Math.sumPrecise` APIs supported by bundled Bun. New TypeScript library
-declarations alone do not make a proposed runtime API available.
-
-### Literal arguments, stdin and stdout
-
-Pass an argv array to `cmd.run`, never a joined shell string. It returns a
-`CommandResult` with separate `stdout` and `stderr` text, exact `stdoutBytes`
-and `stderrBytes`, `exitCode`, `signal` and `duration`, not zx parser methods.
-Exit 0 is accepted by default. List expected statuses in `okExitCodes`:
+For example, search for literal text in a file:
 
 {{literalSearch}}
 
-Replace the search text and path. `rg` returns 1 for no matches and 2 for
-errors. Only the expected no-match status is accepted here. Signals, launch
-failures and capture overflows still fail.
+Replace the text and path. `rg` exits 0 for a match, 1 for no match, and 2 for
+an error. `cmd.run` accepts only 0 unless you specify `okExitCodes`. Accepting
+1 here doesn't mask signals, launch failures, or capture overflow.
 
-Use `cmd.text` to return stdout exactly, without trimming:
+`cmd.run` returns `stdout`, `stderr`, exact `stdoutBytes` and `stderrBytes`,
+`exitCode`, `signal`, and `duration`. Use `cmd.text` for untrimmed stdout:
 
 {{argumentVector}}
 
-Every array element is a literal argument, including spaces, quotes, dollar
-signs and shell operators. An element containing `|` is not a pipeline.
+Each array element is one argument. Spaces, quotes, `$`, and `|` are literal.
+Protect paths starting with `-` with the program's `--` convention or a `./`
+prefix. Interpolated `~` doesn't expand; use `process.env.HOME` or an absolute
+target path.
 
-Feed text with `{ stdin: { text: params.text } }` or exact binary data with
-`{ stdin: { bytes: uint8Array } }`. `cmd.lines` reads stdout only, handles LF
-and CRLF, preserves interior blank lines, and removes one final record
-terminator. Empty stdout returns `[]`. Use `{ delimiter: "\0" }` for
-NUL-delimited paths:
+### Choose the shell environment
+
+- **`environment:"shared"` (default):** load the target's shared shell setup;
+  fail if it's missing or fails.
+- **`environment:"inherit"`:** preserve permitted caller variables locally
+  (including an activated toolchain), or the gateway environment over SSH.
+
+`login:true` loads startup files first. Farstep then sources `envFiles` in
+order with auto-export and applies literal `env` overrides (`null` unsets).
+`envFiles` paths use the **saved target cwd**, even if the job changes `cwd`:
+
+{{environmentPaths}}
+
+Replace the example paths with yours. Check executable paths and versions
+after changing environment or host. Launch arguments retain source, `params`,
+and `env`; load secrets from target files instead.
+
+### Write the script
+
+Farstep runs the script once with bundled Bun. Use top-level `await`, loops,
+and functions. Bun transpiles TypeScript without typechecking. `cmd`, `Env`,
+`Config`, `ConfigProvider`, `Redacted`, `Query`, `Effect`, `Stream`, `Schema`,
+`CommandError`, `$`, `zx`, and `params` are available without imports. Helpers
+run on the target without another SSH round trip.
+
+Built-ins, absolute target module paths, and the pinned `effect`, `effect/*`,
+and `zx` imports work. Relative imports resolve from a private temporary script
+directory, not the job `cwd`. Farstep doesn't install dependencies.
+
+Prefer `cmd` for literal commands. For shell syntax, use zx `$` and
+interpolate values instead of quoting them yourself. The launch shell loads
+the environment once. Each zx command uses verified Bash (`--noprofile
+--norc`) or Zsh (`-f`) with `set -euo pipefail`. Exports carry over; aliases,
+shell-local functions, and options don't. Unawaited zx commands fail the
+script and stop those commands. Use `try/finally` for normal cleanup, not to
+guarantee cleanup after hard termination.
+
+If the harness exposes only a JSON device, build one argument object and use
+`JSON.stringify` once. Don't nest quoted JSON, TypeScript, and shell commands
+or launch a second wrapper process. The execution target stays the same.
+
+## Read input and capture results
+
+Choose a helper for the result you need:
+
+- `cmd.text` returns stdout unchanged; `cmd.bytes` returns a `Uint8Array`.
+- `cmd.json` parses stdout, not stderr. For a raw zx result, use
+  `JSON.parse(result.stdout)`; zx `.json()` and `.lines()` mix both channels.
+- `cmd.lines` handles LF/CRLF, preserves interior blank lines, and removes
+  one final terminator. Empty stdout yields `[]`. Use `{ delimiter: "\0" }`
+  for NUL-delimited paths.
+
+Feed text or exact bytes through `stdin`, for example:
 
 {{commandInput}}
 
-`cmd.json` parses stdout only, so stderr warnings do not corrupt JSON:
+Put multiline text, regular expressions, SQL, and nested source in `params`.
+For example, `cmd.run(['python3', '-'], { stdin: { text: params.source } })`
+sends source through stdin. Keep progress on stderr (`console.error`) and
+results on stdout (`console.log`):
 
 {{stdoutJson}}
 
-Keep multiline text, regular expressions, SQL and nested interpreter source in
-`params`, not quoted inside `script`. For example,
-`cmd.run(['python3', '-'], { stdin: { text: params.source } })` sends Python
-source via stdin. Never put secrets in source or params.
+The helpers return data without printing it. `verbose:true` streams command
+stdout and diagnostics; keep it out of parsed JSON/JSONL results. `quiet:true`
+suppresses diagnostics without removing captured stderr.
 
-`stdin` defaults to `"ignore"` and also accepts `"inherit"`, `{ file: path }`
-or `{ stream: readable }`. `stdout` and `stderr` each default to `"capture"`.
-They also accept `"ignore"`, `"inherit"`, `{ file: path, append?: boolean }`
-or `{ stream: writable }`. Files resolve against the effective command cwd,
-with output overwriting unless `append: true`. Streams may be Node streams or
-Web byte streams. Caller streams are borrowed, not closed or destroyed, and
-writes drain before completion or cancellation settles.
-A caller writer that never settles can delay cancellation. Broker deadlines
-remain the hard execution boundary.
-Byte input views are borrowed until the command settles, not copied.
+### Redirect streams or use a terminal
 
-Only `"capture"` populates the corresponding result text and byte fields.
-Redirected channels return empty text and bytes rather than pretending to be
-captured. `cmd.bytes` returns exact captured stdout as a `Uint8Array`, without
-text decoding. `text`, `bytes`, `json`, `lines` and query helpers require
-captured stdout and reject redirection before opening files or spawning.
+| Channel            | Default     | Other destinations or sources                                                 |
+| ------------------ | ----------- | ----------------------------------------------------------------------------- |
+| `stdin`            | `"ignore"`  | `"inherit"`, `{ text }`, `{ bytes }`, `{ file }`, `{ stream: readable }`      |
+| `stdout`, `stderr` | `"capture"` | `"ignore"`, `"inherit"`, `{ file, append?: boolean }`, `{ stream: writable }` |
 
-### Pipelines and scoped defaults
+File paths use the effective command cwd. Output files overwrite unless
+`append: true`. Farstep borrows Node or Web byte streams and input byte views
+until the command settles; it doesn't close caller streams. Writes drain
+before completion or cancellation; a stalled writer can delay cancellation
+until the broker deadline.
 
-`cmd.pipe` connects stdout between stages, waits for every stage and returns
-the last stage's `CommandResult`. It checks each stage's exit status, so a
-successful consumer cannot hide a failed producer. A stage is an argv array
-or `{ argv, options }` with independent cwd, environment, timeout and accepted
-exit statuses:
+Only captured channels populate result text and byte fields. Helpers that
+read stdout (`text`, `bytes`, `json`, `lines`, and queries) reject redirection
+before opening files or spawning the command.
+
+For a terminal, set `pty:true` and inherit all three channels with `cmd.run`
+or `await $({ stdio: "inherit" })`. Inherited output goes directly to the
+terminal, not zx capture. Read "interactive" before sending input. The
+deadline, cancellation, and lifetime (`session` or `persist`) cover the
+script and its children. Hard termination may leave the temporary directory.
+
+### Set capture limits
+
+`captureBytes` limits combined stdout and stderr **per command** (default
+{{captureMiB}} MiB). Overflow stops the command and fails the job even with
+`nothrow` or a caught error. Direct file descriptors and inherited stdio
+bypass memory capture; generic pipes still count. Retaining many results can
+still exhaust script memory.
+
+Job `output.maxBytes` limits the preview (up to 64 KiB);
+`output.maxCaptureBytes` limits the retained artifact (up to 16 MiB).
+Neither limits script memory. See the schema for source and parameter limits.
+
+## Configure a group of commands
+
+`cmd` starts with a snapshot of the target's environment and cwd. Use
+`cmd.with({ cwd, env, ... })` for an independent context; it doesn't change
+global cwd or `process.env`. Relative paths resolve against the context cwd.
+`cmd.cwd` and `cmd.env` expose the absolute cwd and immutable environment plan.
+
+An `env` record patches the plan (`null` unsets); an `Env` replaces it.
+Start with `Env.inherit()`, `Env.clean()`, or `Env.only(names)`. Chain `set`,
+`unset`, `prependPath`, `appendPath`, and `dotenv` in the intended order.
+The plan snapshots its inputs; each method returns a new plan. A clean
+environment is not a sandbox: the shell can create variables.
+
+Use scoped `dotenv` to read literal data on each resolution. Paths use the
+effective command cwd. Unlike launch `envFiles`, it neither executes shell
+code nor expands variables. Plan inspection and serialization hide values but
+can't hide secrets supplied in launch arguments.
+
+Validate values against the same environment with Effect Config:
+
+{{environmentConfig}}
+
+Use a target directory with `.env` entries for `SERVICE_NAME`, numeric
+`PORT`, boolean `DEBUG`, and `API_TOKEN`. The native `Config.String`,
+`Config.Number`, `Config.Boolean`, and `Config.Redacted` constructors preserve
+types; the example never prints the token. `cmd.config(...)` returns a
+Promise; `cmd.effect.config(...)` returns an Effect. `cmd.execute(effect)`
+provides the context's ConfigProvider.
+
+## Pipe commands or limit concurrency
+
+`cmd.pipe` connects stages, waits for all of them, and returns the last
+`CommandResult`. It checks every exit status, including broken-pipe status
+when a consumer exits early. List expected statuses explicitly.
 
 {{pipeline}}
 
-This example requires `cat`, `gzip` and a target `./input.bin`. It overwrites
-`./input.bin.gz` and appends diagnostics to `./compression.log`. The pipeline
-writes its archive directly to a file, then the byte helper reads it for a
-binary stdin integrity check.
+The example needs `cat`, `gzip`, and a target `./input.bin`. It overwrites
+`./input.bin.gz`, appends diagnostics to `./compression.log`, and checks the
+archive using binary stdin.
 
-Context defaults, common pipeline options and stage options apply in that
-order. Common `stdin` applies only to the first stage, common `stdout` only to
-the last, and common `stderr` to every stage. Explicit downstream `stdin` and
-redirected nonterminal `stdout` are rejected before spawning. Intermediate
-pipeline output still counts toward each stage's capture limit.
-An early consumer closes its upstream pipe, but a broken-pipe producer status
-still needs explicit acceptance.
+Each stage is an argv array or `{ argv, options }`. Precedence is context
+defaults, common options, then stage options. Options include `cwd`, `env`,
+`stdin`, `stdout`, `stderr`, `signal`, zx `timeout` (such as `"5s"`),
+`verbose`, `quiet`, and `okExitCodes`.
 
-Per-call options override `cmd.with` defaults. Options are `cwd`, `env`,
-`stdin`, `stdout`, `stderr`, `signal`, zx `timeout` (for example `"5s"`),
-`verbose`, `quiet` and `okExitCodes`. Each command uses Farstep's selected
-shell and its resolved scoped environment. Helper timeouts are per process,
-not a pipeline-wide deadline. Use the run or batch timeout for an overall
-deadline.
-Helper signals also interrupt native Effects, including environment loading.
-A common pipeline signal cancels every stage, even with stage-specific signals.
+- Common stdin applies only to the first stage, stdout to the last, and
+  stderr to all. Explicit downstream stdin or redirected intermediate stdout
+  fails before spawning. Intermediate output counts toward stage limits.
+- Helper timeouts apply per process. Use the run or batch timeout for an
+  overall deadline. Signals interrupt native Effects, including environment
+  loading. A common signal cancels every stage despite stage-specific signals.
 
-Use native {{runTool}} and {{batchTool}} when available. If the harness only
-exposes a JSON device, construct its arguments as an object and serialize once
-with `JSON.stringify` in the harness's code tool. Keep external values in
-`params`. Do not hand-escape JSON around TypeScript around shell or add a
-second process wrapper. The fallback does not change where the command executes.
-
-Await every command and helper call. Returning with running zx commands fails
-the script and stops those commands. Use `try/finally` for normal cleanup, but
-do not rely on JavaScript cleanup during hard cancellation.
-
-For paths that may begin with a dash, use the program's `--` convention or a
-`./` prefix. Interpolated strings do not expand `~`. Build paths with
-`process.env.HOME` or use the target's absolute paths.
-
-The launch shell loads the chosen environment once. Each zx command uses the
-verified Bash or Zsh path with `--noprofile --norc` for Bash or `-f` for Zsh,
-and `set -euo pipefail`. Exported variables carry over, but shell-local aliases,
-functions and options do not. Prefer `cmd.with` for command-scoped changes
-rather than mutating global cwd or environment.
-
-### Bounded parallel work
-
-`cmd.map(items, callback, { concurrency })` uses Effect's concurrency control.
-It preserves input order, stops scheduling after a failure, and waits for
-started callbacks to settle before rejecting. The callback receives
-`(item, index, signal)`. Pass that signal into helpers to cancel active commands
-when a peer fails or the map is aborted:
+For independent items, `cmd.map(items, callback, { concurrency })` preserves
+input order. Choose a positive safe integer. Pass the callback's `signal` to
+each command. On failure, the map stops scheduling and waits for started
+callbacks. It accepts a signal or inherits the scoped signal. It never retries
+callbacks or commands:
 
 {{packageLoop}}
 
-Replace the package paths. Neither callbacks nor commands are retried.
-`concurrency` must be a positive safe integer. A map also accepts `signal` and
-inherits a scoped signal. Shared resources still need serialization. Use
-{{batchTool}} for independent broker-owned jobs or dependency steps.
-
-For serial control flow, ordinary loops still work:
+Replace the package paths. Serialize work that shares mutable resources.
+For serial execution, use an ordinary loop:
 
 {{parsedScript}}
 
-### Capture command output without mixing it with progress
+## Query typed or streaming output
 
-`cmd.text`, `cmd.bytes`, `cmd.json` and `cmd.lines` return captured stdout
-without printing it. Use `console.log` for result stdout and `console.error`
-for progress. `verbose:true` streams command stdout to job stdout and
-diagnostics to stderr. Keep verbose output out of parsed JSON or JSONL stdout.
+Use `cmd.query.json` for an array, `cmd.query.jsonl` for live JSONL (blank
+lines ignored), or `cmd.query.lines` to parse LF/CRLF stdout yourself.
+Supply `{ schema }` to validate each row and infer its type. Without a
+schema, rows are `unknown`. Compose first: each `collect()`, `reduce()`, or
+`sum()` starts a new execution. To reuse one result, collect once and pass
+the array to `Query.from`.
 
-Raw `$` tagged templates remain available for shell syntax and advanced zx
-streams. Interpolate external values instead of pre-quoting them. The pinned
-zx `.json()` and `.lines()` parse combined stdout and stderr, unlike the
-`cmd` helpers. Use `JSON.parse(result.stdout)` for raw zx results.
-`quiet:true` suppresses diagnostics, but does not remove captured stderr.
+{{typedQuery}}
 
-`captureBytes` bounds combined stdout and stderr captured by each zx command.
-It defaults to {{captureMiB}} MiB. Exceeding it stops the command and fails the
-job, even with `nothrow` or a caught command error. Direct file descriptors and
-inherited stdio bypass in-memory command capture. Generic piped streams still
-count toward the driver's capture limit. Retaining many command results still
-consumes script memory.
+- **Transform rows:** `where` with a type guard narrows a union; `select` maps
+  a row; `pick(...keys)` checks column names. `flatMap` expands a row into a
+  Query; `decode` applies a schema. Other sources include
+  `Query.from(iterable)`, `Query.fromEffect(effectOfIterable)`, and
+  `Query.fromStream(stream)`.
+- **Group and join:** `groupBy` yields `{ key, rows }` in first-key order.
+  `join` is an inner hash join; `leftJoin` passes `undefined` for a missing
+  right row. Both preserve left order, expand duplicate right keys, and use
+  Map equality without string coercion. `orderBy` accepts a comparator.
+- **Bound memory:** `reduce(() => initialState, fold)` aggregates
+  incrementally. Grouping, sorting, and `sum(selector)` (accurate sums with
+  `Math.sumPrecise`) buffer inputs. Joins buffer the right input; `distinctBy`
+  retains distinct keys. Put `take` before an operator that buffers rows.
 
-Farstep's `output.maxBytes` and `output.maxCaptureBytes` separately bound result
-previews and retained artifacts. They do not limit script memory.
-`output.maxBytes` cannot exceed 64 KiB and `output.maxCaptureBytes` cannot
-exceed 16 MiB. These are not interchangeable with per-command `captureBytes`.
-The schema defines source and parameter limits. Source and params travel as
-data and are retained in launch arguments. Load secrets from target files,
-using scoped literal `dotenv` or top-level shell-sourced `envFiles` as needed.
+With a live producer, `take` releases its process after enough rows arrive:
 
-For a terminal program, use `cmd.run` with `stdin`, `stdout` and `stderr` set
-to `"inherit"` and `pty:true`, or await `$({ stdio: "inherit" })`.
-Inherited stdio routes input and output directly through the Farstep terminal,
-so zx cannot capture that output. Deadline, cancellation and session or persist
-lifetime cover the whole script and its child processes. Hard termination may
-leave the private temporary script directory behind.
+{{liveQuery}}
+
+Early termination doesn't establish the producer's eventual exit status.
+Fully consumed command queries check status after stdout EOF. Even filtered
+rows count toward `captureBytes`.
+
+### Compose native Effects and Streams
+
+`cmd.effect.run`, `text`, `bytes`, `json`, `lines`, `pipe`, and `config`
+return lazy native Effects. Use `Effect.gen`, named or tuple `Effect.all`,
+timeouts, service provision, and error recovery. `cmd.execute(effect,
+{ signal })` supplies the scoped ConfigProvider and preserves native failures:
+
+{{effectQueries}}
+
+`query.stream` exposes a `Stream<A, E, R>` for all native Stream operators.
+`query.effect` collects an `Effect<A[], E, R>`. Use
+`query.mapEffect(row => effect, { concurrency: 4 })` to preserve row order,
+or set `unordered: true`.
+
+Recover command failures with `Effect.catchTag('CommandError', handler)`.
+Inspect `phase`, `argv`, `exitCode`, `signal`, `stdout`, `stderr`, and
+`cause`. Schema failures identify invalid fields and remain `SchemaError`.
+Provide any services required by Effect or Query schemas before execution;
+Promise `cmd.json` accepts only service-free schemas.
+
+Types preserve schema inference, predicate narrowing, const-key projections,
+join-key checks, and error/service requirements. Bundled Bun supports the
+ES2026 `Map.getOrInsertComputed` and `Math.sumPrecise` APIs used by Query.
+TypeScript declarations alone don't provide runtime support.
 
 ## Run dependent steps
 
-Use {{batchTool}} with named steps and `dependsOn`. In this example, `fetch`
-prepares inputs for independent `check` and `build` steps:
+Use {{batchTool}} for broker-owned steps. Here `check` and `build` can run
+independently after `fetch`:
 
 {{dependentBatch}}
 
-Use actual recipes and a new `requestId` per intended workflow. Save the ID and
-arguments for recovery. Step IDs must be unique and dependencies must reference
-existing steps without cycles. Add dependencies for shared outputs or mutable
-resources because concurrency does not prevent conflicting writes.
+1. Assign unique step IDs and set `dependsOn` for shared outputs or mutable
+   resources. Reference only existing steps; cycles aren't allowed. Set
+   a new `requestId` per intended workflow and save it with the arguments.
+2. Use non-PTY steps. Set per-step timeouts if needed; the batch timeout
+   covers the workflow. Choose `lifetime` for the required behavior after
+   disconnect. Step `env` overrides batch `env`; batch `envFiles` load before
+   step `envFiles`. Batch paths use the saved target cwd; step paths use batch
+   cwd before step `cwd` changes. Use absolute paths if unsure.
+3. Choose `onFailure` for independent or already-running work. A failed
+   dependency blocks descendants. Dependencies require completion or a
+   successful guard skip, not readiness. `creates` skips if an entry exists;
+   `removes` skips if absent. Both use command cwd, not locks or freshness.
 
-Dependencies wait for completion or a successful guard skip. Server readiness
-does not satisfy them. Failed dependencies block descendants. Choose
-`onFailure` to control whether independent or already-running work continues.
+## Check readiness, results, and recovery
 
-Batch `env` merges with step overrides. Batch `envFiles` load before step
-`envFiles`. Set per-step timeouts explicitly where needed. The batch timeout
-bounds the whole workflow. Batches require non-PTY steps. Choose `lifetime` for
-how work should behave after client loss.
+Set `ready` to test the service's actual condition and set a deadline. For
+HTTP, supply the URL and expected status as in {{httpReady}}. For a command,
+use a read-only TypeScript probe as in {{scriptReady}}: it runs repeatedly.
+On failure inspect the step and cleanup status. Readiness isn't completion.
 
-Batch-level `envFiles` paths use the saved target `cwd`. Step-level paths use
-the batch `cwd`, before any per-step `cwd` change. Use absolute paths when that
-distinction would be unclear.
+To parse stdout, set `output:"json"` or `"jsonl"` with `pty:false`. Inspect
+{{jobTool}} `status` or `logs` with `step:"ID"`. Start with
+`observation.source` and `observation.durableState`: `journal` means durable;
+`broker`, `fence`, and `preparation` can reflect in-memory reconciliation.
+An `unknown` outcome is not success, even with a stale exit code of 0.
 
-## Check readiness and parsed output
+Keep `output.state` and check each field independently:
 
-Use `ready` to probe the server's actual readiness condition, for example
-{{httpReady}}. Replace the URL and status with the service's readiness check and
-set a deadline that fits the service. Command probes are TypeScript scripts
-too, for example {{scriptReady}}. They repeat, so keep them read-only. After a
-readiness failure, inspect the step and cleanup status. Readiness does not mean
-completion.
-
-`creates` skips a step if a filesystem entry exists. `removes` skips it if the
-entry is absent. Paths use the command `cwd`. Guards neither check freshness nor
-lock resources.
-
-Use `output:"json"` or `"jsonl"` with `pty:false` for parsed stdout. Check
-returned errors, truncation and artifact paths before using the result. Read
-batch details with {{jobTool}} `status` or `logs` and `step:"ID"`.
-
-Execution, durability, preview size and parsing are independent. A successful
-step does not prove that its result was persisted, fully displayed or parsed.
-Inspect the workflow's `observation.source` and `observation.durableState`.
-`journal` identifies a durable observation. `broker`, `fence` and `preparation`
-can report an in-memory reconciliation, not a durably finalized success.
-An `unknown` execution outcome is not success, even if a stale exit code is 0.
-
-For each step, preserve `output.state` and inspect these separate fields:
-
-- `previewState`: `complete`, `truncated` or `omitted` describes inline display
-- `persistenceState`: `complete` means both artifacts were retained and flushed
-  in full, `truncated` means retained prefixes only, and `failed` or `unknown`
-  cannot establish complete retained output
-- `parsingState`: `complete` permits `value` or `records`, `invalid` means the
-  captured stdout failed parsing, and `unavailable` means parsing could not
-  establish a value. Text output uses `not-requested`
-
-An `oversized` preview with `persistenceState:"complete"` is recoverable from
-the complete artifact. It is not the same as lost output or a parse failure.
-Each artifact independently reports `bytes`, `retainedBytes` and `truncated`.
-Missing artifact metadata is not proof of complete retention.
-
-`output.value` contains parsed JSON and `output.records` contains JSONL records.
-For example, a step's `output` can contain:
+- `previewState`: inline output is `complete`, `truncated`, or `omitted`.
+- `persistenceState`: `complete` means both artifacts were flushed in full;
+  `truncated` means retained prefixes only. `failed` or `unknown` cannot
+  establish full retention.
+- `parsingState`: `complete` permits `value` (JSON) or `records` (JSONL);
+  `invalid` means parsing failed; `unavailable` means no value could be
+  established. Text uses `not-requested`.
 
 {{parsedOutput}}
 
-`output.stdoutText` contains the text preview. When output or step details are
-omitted, use the returned `recovery.inspect` arguments to select that exact
-handle and step. Use each `recovery.artifacts[].read` with its exact returned
-connection and artifact path. A truncated artifact cannot recover its missing
-suffix. Do not rerun the command to recover output.
+`output.stdoutText` is a preview. For omitted details, use the exact
+`recovery.inspect` handle and step, or the connection and artifact path in
+`recovery.artifacts[].read`. An `oversized` preview can have a complete
+artifact. Check each artifact's `bytes`, `retainedBytes`, and `truncated`;
+missing metadata doesn't prove retention. A truncated artifact cannot recover
+its missing suffix. Don't rerun a producer to recover output.
 
-## Recover a launch after transport loss
-
-Set `requestId` before launches that may need recovery. After transport loss,
-inspect the handle or reconnect and repeat the same ID and arguments in the same
-saved job scope and helper installation. Changed arguments fail. A new ID starts
-new work. Read "jobs" for lifetime and input recovery.
+After transport loss, inspect the handle or reconnect and repeat the original
+`requestId` and arguments in the same scope and helper installation. Changed
+arguments fail; a new ID starts new work. Read "jobs" for lifetime and input
+recovery.

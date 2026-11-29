@@ -2,5 +2,5 @@
 
 ## coordination
 
-Helper operation completed, but coordination registration is unavailable for
-{{CONNECTION}}: {{ERROR}}. No operations were replayed
+Helper operation complete. Coordination registration failed for {{CONNECTION}}:
+{{ERROR}}. Farstep did not replay any operations

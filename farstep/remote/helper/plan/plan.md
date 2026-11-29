@@ -2,5 +2,5 @@
 
 ## nix
 
-Set artifact to a realized `/nix/store` output. Build or copy the trusted
-Farstep flake output into the target store before installation
+Before installation, build or copy the trusted Farstep flake output into the
+target store. Set artifact to the realized output's `/nix/store` path

@@ -1,38 +1,34 @@
 # Maintain Farstep
 
-Call {{helperTool}} with {{inspectHelper}}, then preview the intended operation.
-For example, {{planHelper}} previews an upgrade. Replace `CONNECTION_ID` with
-the saved connection ID and choose the operation you intend. Neither call needs
-an installed helper. Follow the returned artifact requirements, operation order
-and warnings, which depend on the target and package manager.
+1. Inspect with {{helperTool}} and {{inspectHelper}}, then preview the
+   operation (upgrade example: {{planHelper}}). Substitute your saved ID for
+   `CONNECTION_ID`. Neither call requires an installed helper.
+2. Follow the target-specific plan, including artifact requirements, step
+   order, and warnings. Use a trusted, compatible artifact. Keep the original
+   package for recovery. Farstep neither installs package managers nor adds
+   repositories.
+3. Coordinate system-wide changes: busy checks cover only the connected user.
+   Before upgrading or uninstalling, stop that user's jobs and release desktop
+   control and workspace leases. Uninstalling preserves history.
 
-Use a trusted artifact compatible with the target. Keep the original package
-available for recovery. The tool does not install package managers or add
-repositories. Coordinate system-wide changes with other users because busy-work
-checks cover the connected user, not everyone on the host.
+## Recover from failure
 
-Before upgrading or uninstalling, stop that user's jobs and release desktop
-control and workspace leases. After a failure, inspect package and helper state
-before resuming with `maintenanceToken`. Package changes are not automatically
-undone. Follow the returned recovery instructions.
+Package changes don't roll back automatically. Inspect package and helper
+state, then follow the recovery instructions to resume with `maintenanceToken`.
+To cancel an upgrade, restore the original package before submitting
+`action:"upgrade"`, `subcommand:"cancel"`, and the returned token.
 
-To cancel an upgrade, restore the original package first. Then use
-`action:"upgrade"`, `subcommand:"cancel"` and the returned token. Uninstalling
-retains history.
+## Check script compatibility
 
-Job readiness includes verification of the selected package's real script
-runner, not just the broker. Status reports `scriptRunner.api`,
-`scriptRunner.generation` and its canonical `packagePath`. The exact
-`cmd-env-effect-v1` API covers the documented `cmd`, `Env` and native Effect
-globals. An older helper's coarse TypeScript capability does not establish
-compatibility.
+Readiness checks verify the broker and selected package's script runner.
+Status reports `scriptRunner.api`, `scriptRunner.generation`, and canonical
+`packagePath`. The documented `cmd`, `Env`, and native Effect globals require
+`cmd-env-effect-v1`; an older TypeScript capability isn't sufficient.
 
-If API negotiation fails, upgrade and activate Farstep on the target, then
-disconnect and reconnect the target before launching scripts. No user script
-runs during negotiation. Existing job inspection uses the saved installation,
-scope and native identity independently of new-script compatibility. External
-activation changes refresh new-launch routing without replaying operations or
-discarding saved job routes.
+Negotiation runs no user script. If it fails, upgrade and activate Farstep,
+then disconnect and reconnect before launching scripts. Existing jobs remain
+inspectable through their saved installation, scope, and native identity.
+External activation reroutes new launches without replaying operations or
+discarding saved routes.
 
-Reload the agent host after extension updates to load the revised guides and
-code.
+After extension updates, reload the agent host for revised guides and code.

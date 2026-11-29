@@ -2,116 +2,111 @@
 
 ## guide
 
-Read guidance for local and SSH commands, coordination, scratch workspaces,
-environments, jobs, files, privileged commands, and desktop access. Choose a
-topic. Reading a guide does not connect to a machine.
+Choose a guide: commands, SSH, coordination, scratch workspaces, environments,
+jobs, files, privileged commands, or desktop access. Guides open no connection.
 
 ## coordination
 
-Coordinate agents through the target user's durable Farstep registry. Omit
-target locally or use a saved SSH target ID. Project scope is the target's
-canonical workspace directory.
+Coordinate work through the target user's persistent Farstep registry. Omit
+target locally or specify a saved SSH target ID. The canonical target workspace
+defines project scope.
 
 Read snapshot for actionable sessions, unfinished work, live claims, and
-nonterminal job metadata. Set history:true to include stored history, including
-expired claims and terminal jobs. Set allProjects:true for a cross-project
-snapshot. Only cursor:0 of an actionable snapshot observes up to 100 nonterminal
-jobs, not necessarily every returned job. History and continuation pages do not
-observe jobs.
+nonterminal job metadata. Set history:true for stored history, including
+expired claims and terminal jobs; set allProjects:true across projects.
+Only actionable snapshot cursor:0 observes jobs: up to 100 nonterminal jobs,
+not necessarily all returned jobs.
 
 Read inbox, thread, or events without consuming messages or observing jobs.
-Follow pagination.nextCursor while pagination.hasMore is true. Snapshot cursors
-are shared offsets across filtered collections, not frozen snapshots. Keep
-history, allProjects, and limit unchanged across pages. Other read cursors
-identify the last returned record.
+Follow pagination.nextCursor while pagination.hasMore. Keep history,
+allProjects, and limit fixed. Snapshot cursors share offsets across changing
+filtered collections; other cursors identify the last returned record.
 
-Use session to set your purpose and work to create or update work. Claim work
-and exact resource names atomically with an explicit renewable TTL. Use release
-to drop your claims and link to associate one of your jobs with claimed work.
+Use session to state your purpose and work to create or update work. Claim
+work and exact resource names atomically with an explicit renewable TTL.
+Use link to associate your job with claimed work; use release to drop claims.
 Claims do not transfer job control.
 
 Use note to share text and acknowledge to mark addressed notes. Handoff offers
-claimed work to a recipient session, sends a note, and releases your claims.
-The recipient must claim the work explicitly. Commands, environment values,
-logs, and job controls are not shared.
+claimed work to another session, sends a note, and releases your claims. The
+recipient must claim the work. Commands, environment values, logs, and job
+controls stay private.
 
-Mutations receive a UUID requestId when omitted. Save a requestId and its
-payload before a mutation to recover a lost response. Writes are never
-automatically replayed.
+Save requestId and payload before mutating to recover a lost response.
+Farstep generates omitted UUIDs and never replays writes automatically.
 
 ## run
 
-Run locally without SSH or on a saved SSH target. Both backends share explicit
-host environments, TypeScript scripts with bundled zx and Bash/Zsh, readiness,
-deadlines, interactive job handles and completion delivery.
+Run TypeScript locally without SSH or on a saved SSH target. Both support
+explicit environments, bundled zx, Bash/Zsh, readiness checks, deadlines,
+interactive job handles, and completion notifications.
 
 ## batch
 
-Run named dependency steps locally or over SSH with bounded concurrency,
-per-step results, readiness checks, output artifacts, and guards. Batches
-persist by default. Failure policies never retry work.
+Run dependent steps locally or over SSH with concurrency limits, readiness
+checks, guards, per-step results, and output artifacts. Batches persist by
+default. Failure policies never retry steps.
 
 ## job
 
-Inspect local or SSH jobs, wait for output, answer prompts, recover input
-receipts, send keys, resize terminal screens, interrupt, stop or change
-lifetime.
+Inspect local or SSH jobs, await output, answer prompts, recover input receipts,
+send keys, resize terminals, interrupt or stop jobs, or change their lifetime.
 
 ## desktop
 
-Inspect native desktop capabilities on Linux, macOS or Windows,
-authorize/release control, or open/release an isolated workspace where
-supported. Only inspect is read-approved.
+Inspect Linux, macOS, or Windows desktop capabilities. Authorize or release
+control, or open or release a supported isolated workspace. Only inspect has
+read approval.
 
 ## screenshot
 
-Capture a user-selected remote monitor or window as an image with actionable
-frame metadata. Capture alone never grants input.
+Capture a user-selected remote monitor or window with frame metadata for
+pointer actions. Capture never authorizes input.
 
 ## input
 
-Submit input to an explicitly authorized desktop session. Pointer actions
-require the latest captured frame. Text receipts report clipboard effects and
-partial submission.
+Send input only to explicitly authorized desktop sessions. Pointer actions
+require the latest frame. Text receipts report clipboard effects and partial
+submission.
 
 ## helper
 
-Inspect, plan, install, upgrade or remove the helper over SSH using Nix on
-Linux and macOS. Build or copy a trusted Farstep output into the target Nix
-store before activation. Nix must already be installed.
+Inspect, plan, install, upgrade, or remove the helper over SSH on Linux or
+macOS. Nix must already exist. Build or copy a trusted Farstep output into
+the target store before activation.
 
 ## scratch
 
 Create, list, inspect, or remove private temporary workspaces locally or on a
-saved SSH target. Use the returned workspace ID, command cwd, target, and file
-paths. Workspaces survive sessions until explicit removal or OS temporary-file
-cleanup. Removal never stops jobs.
+saved SSH target. Use the returned workspace ID, cwd, target, and file paths.
+Workspaces survive sessions until removal or OS cleanup. Removal never stops
+jobs.
 
 ## system
 
-Inspect unattended system access or execute a bounded root Bash command on
-Linux or macOS. Omit target locally or use a saved SSH target ID. Run farstep
-system enable once on that machine to grant access. Commands have full system
-authority and are never automatically retried.
+Inspect unattended access or run a bounded root Bash command on Linux or macOS.
+Omit target locally or specify a saved SSH target ID. Grant access once with
+farstep system enable on that machine. Commands have full system authority;
+Farstep never retries them automatically.
 
 ## read
 
-Read remote files or list a directory using the saved SSH credentials, without
-requiring Farstep. Supports files up to {{LIMIT_MIB}} MiB and returns a
-full-file SHA-256 for edits.
+Read remote files up to {{LIMIT_MIB}} MiB or list directories with saved SSH
+credentials. No target Farstep installation required. Reads return a full-file
+SHA-256 for edits.
 
 ## write
 
-Create or overwrite a remote file using SSH staging. Creates parent directories
-and preserves existing regular-file permissions. Replaces symlinks to files.
+Create or overwrite a remote file through SSH staging. Create missing parents,
+preserve existing regular-file permissions, and replace symlinks to files.
 
 ## edit
 
-Update remote text with a diff of the changes. Rejects ambiguous matches unless
-replace_all is true. Rechecks content before transfer. Use expectedHash to
-check against an earlier read as well. Replaces symlinks to files.
+Edit remote text and return a diff. Ambiguous matches require replace_all.
+Recheck content before transfer; supply expectedHash to compare with an earlier
+read. Editing a symlink to a file replaces the link.
 
 ## delete
 
-Delete one remote file or symlink using the saved SSH connection. Refuses
-directories and retains a symlink's target. Missing files are errors.
+Delete one remote file or symlink over saved SSH. Keep the symlink target.
+Directories and missing paths return errors.

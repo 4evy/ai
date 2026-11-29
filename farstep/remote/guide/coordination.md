@@ -1,71 +1,63 @@
 # Coordinate shared work
 
-Before shared work, call {{coordinationTool}} with {{snapshot}}. Omit `target`
-locally or pass a saved SSH connection ID. The registry stores records per user
-and host. Project records use the canonical workspace directory. Snapshots
-default to actionable records: unfinished work, unexpired claims, and
-starting/running/unknown jobs, including persistent jobs with closed owners.
-Sessions appear while their presence is current or they own a live claim or
-nonterminal job. Completed work with a live claim remains visible.
+Before changing shared resources, inspect {{snapshot}} with
+{{coordinationTool}}. Omit `target` locally or pass a saved SSH connection ID.
+Registries are per user and host. The session's canonical workspace identifies
+the project; neither command `cwd` nor scratch work changes it.
 
-Use {{historySnapshot}} for all stored sessions, work, claims (including expired
-claims), and job records. History reads do not delete or refresh records.
-`allProjects:true` reads across projects. Shared job metadata grants no log
-access or process control.
+## Find active work
 
-Follow `pagination.nextCursor` while `pagination.hasMore` is true. Keep
-`history`, `allProjects`, and `limit` unchanged across pages. Snapshot cursors
-are offsets applied independently to each filtered collection. The response
-budget can reduce the shared page width below `limit`. Inbox, thread, and event
-cursors instead identify the last returned record. Pages are not frozen
-snapshots, so concurrent changes or claim expiry can shift snapshot offsets.
+The default snapshot includes:
 
-Only the initial actionable snapshot (`cursor:0`) observes native jobs, with a
-maximum of 100 nonterminal job records, prioritizing the oldest recorded
-observation attempts. Repeated initial snapshots rotate through the registry,
-including jobs whose state is unchanged or unavailable. This does not establish
-freshness for every returned job. A job's `updatedAt` records changes or
-observation attempts, not proof of process liveness. Continuation pages,
-history, inbox, thread, and events read recorded state without observing native
-jobs. Use the job tool for a specific job's current state. The CLI's
-`farstep work list` uses the same actionable filters without native refresh.
-Add `--history` for historical records, including expired claims and
-acknowledged handoffs.
+- Unfinished work, unexpired claims, and completed work with live claims.
+- Starting, running, or unknown jobs, including persistent jobs with closed
+  owners.
+- Sessions with current presence, live claims, or nonterminal jobs.
 
-The project is the agent session's workspace on that target. A command's `cwd`
-changes its execution directory, not the coordination project. Scratch work does
-not move the session's project scope.
+Use {{historySnapshot}} for all stored records, including expired claims.
+History neither refreshes nor deletes records. `allProjects:true` spans
+projects. Shared job metadata grants neither log access nor process control.
 
-## Claim work before changing shared resources
+While `pagination.hasMore` is true, follow `pagination.nextCursor` without
+changing `history`, `allProjects`, or `limit`. Snapshot offsets apply separately
+to each filtered collection. Response budgets can reduce page width; concurrent
+changes or claim expiry can shift offsets. Inbox, thread, and event cursors
+identify the last returned record instead.
 
-Create work with {{createWork}} and save `work.id`. Claim it with {{claimWork}}.
-Use your title and agreed resource names. Replace `WORK_ID` with the returned ID
-and each request placeholder with a new ID. Claims are atomic, so a conflict
-grants nothing. Directories and globs do not imply broader ownership.
+Only an initial actionable snapshot (`cursor:0`) observes native jobs: at most
+100 nonterminal records, oldest observation attempts first. Repeated initial
+snapshots rotate through unchanged and unavailable jobs too. `updatedAt`
+records changes or observation attempts, not liveness. Continuations, history,
+inbox, thread, and events read recorded state. For current state, inspect the
+specific job. `farstep work list` uses actionable filters without observing
+jobs; add `--history` for expired claims and acknowledged handoffs.
 
-Choose `ttlSeconds` for the expected work duration. The example's duration is
-illustrative. Renew before the returned expiry by repeating `claim` with a new
-`requestId`. Presence heartbeats do not renew claims.
+## Claim and release work
 
-Update owned work with `action:"work"`, `work` and `status` or `blockers`. Set
-`status:"done"`, then {{releaseWork}}. Reopen completed work before claiming it
-again. Disconnection leaves claims and persistent jobs intact.
+1. Supply your title in {{createWork}}. Save `work.id`.
+2. Claim agreed resource names with {{claimWork}}. Substitute the ID for
+   `WORK_ID` and a new ID for each request placeholder. A conflict grants
+   nothing. Directories and globs imply no broader ownership.
+3. Set `ttlSeconds` for the expected duration. Before expiry, repeat `claim`
+   with a new `requestId`. Presence heartbeats do not renew claims.
+4. Update `status` or `blockers` with `action:"work"` and `work`. Jobs attach
+   automatically with exactly one live claim. Otherwise use {{linkJob}} with
+   the exact native helper job name.
+5. Set `status:"done"`, then {{releaseWork}}. Reopen completed work before
+   reclaiming it. Claims and persistent jobs survive disconnection.
 
-Jobs attach automatically when you have exactly one live claim. Otherwise use
-{{linkJob}} with the exact native helper job name.
+## Share notes or transfer ownership
 
-## Share notes and hand off ownership
+Use `action:"note"`, `work`, and `body`; reuse the returned thread ID for
+replies. Set `recipient` to a registry session ID. Addressed notes remain
+shared. Read `inbox` and acknowledge addressed notes.
 
-Write notes with `action:"note"`, `work` and `body`. Continue a thread with the
-returned note's thread ID. `recipient` uses the registry's session ID. Addressed
-notes remain shared. Read `inbox` and acknowledge addressed notes.
+Use `action:"handoff"` with `work`, `recipient`, and `body` to record a note and
+release claims atomically. The recipient must claim the work.
 
-Use `action:"handoff"` with `work`, `recipient` and `body` to write a note and
-release claims atomically. The recipient must then claim the work.
+## Recover a mutation
 
-## Recover mutations without repeating them
-
-Put fields beside `action`. Set `requestId` before mutations. After an uncertain
-outcome, repeat identical fields and ID to recover the result. A new ID starts a
-new mutation. Keep secrets out of durable records, including purpose, titles,
-resource names and notes.
+Place fields beside `action`. Set `requestId` before mutating. After an
+uncertain result, repeat identical fields and ID; a new ID starts a new
+mutation. Keep secrets out of durable purposes, titles, resource names, and
+notes.

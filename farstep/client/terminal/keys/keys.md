@@ -2,13 +2,13 @@
 
 ## keys
 
-Use a single printable Unicode character or a named key: Enter, Tab, Escape,
-Backspace, Space, navigation, function keys, KP_/Keypad/Numpad keys, locks,
-PrintScreen, Pause, Menu, media/volume, or left/right modifier keys.
+Specify one printable Unicode character or named key: Enter, Tab, Escape,
+Backspace, Space, PrintScreen, Pause, Menu, navigation, function,
+KP_/Keypad/Numpad, lock, media/volume, or left/right modifier keys.
 
 Combine Shift, Alt/Option, Ctrl/Control, Super/Cmd/Command/Win, Hyper, Meta,
-CapsLock, and NumLock in any order. Names are case-insensitive. Write a literal
-`+` as `+` or Plus. Alt++ also works.
+CapsLock, and NumLock in any order. Names ignore case. For a literal plus,
+use `+` or Plus. Alt++ also works.
 
-Extended combinations require the application's Kitty or xterm modifyOtherKeys
-mode. Unsupported chords are rejected, not approximated
+Extended chords require the application's Kitty or xterm modifyOtherKeys mode.
+The terminal rejects unsupported chords rather than approximating them

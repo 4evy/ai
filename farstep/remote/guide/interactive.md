@@ -1,59 +1,50 @@
 # Interact with a terminal
 
-Start {{runTool}} with `pty:true` and `waitSeconds:0`, then inspect the prompt.
-For example, start an interactive shell:
+Launch your terminal program with {{runTool}}, `pty:true` and `waitSeconds:0`.
+Replace the shell in this example with your program:
 
 {{terminalLaunch}}
 
-Replace the script with the intended terminal program. If the screen is blank
-or `settled:false`, observe again. Neither proves readiness.
+Inspect the prompt before sending input. Set `columns` and `rows` at launch
+or use `resize` later.
 
-Use {{jobTool}} with the returned handle:
+## Choose an input action
 
-- `reply` sends `data` plus Enter, as in {{reply}}
-- `password` sends a password plus Enter, or opens the host's password dialog
-  when you omit `data`
-- `input` sends literal bytes without Enter
-- `keys` sends named presses. Use a checked sequence for dependent keys
+Pass the returned handle to {{jobTool}}:
 
-Supported keys: {{terminalKeys}}.
+- `reply`: Send `data` plus Enter, as in {{reply}}.
+- `password`: Send a password plus Enter. Omit `data` for the host's password
+  dialog.
+- `input`: Send literal bytes, including Unicode text, without Enter.
+- `keys`: Send named presses, not held keys. Supported keys: {{terminalKeys}}.
+  Modifier support depends on the app's keyboard protocol. Never approximate
+  rejected chords.
 
-Use `input` for literal Unicode and `keys` for documented key names. Modifier
-support depends on the app's keyboard protocol. Do not approximate rejected
-chords. Keys are presses, not held keys.
+## Reject stale input
 
-## Reject input when the screen has changed
-
-`screen` and input return styled rows, `screenVersion` and `settled`. Pass the
-observed version as `expectedScreenVersion` to reject stale input. Set `columns`
-and `rows` at launch or use `resize`.
-
-`settleMs` sets the quiet window and `maxWaitMs` bounds observation.
-`settled:false` means no quiet window was observed. Inspect responses even when
-settled because a quiet screen does not prove app readiness.
-
-Use the handle and `screenVersion` from {{jobTool}} `screen`. Replace the
-placeholders and save a new `actionId` per intended input for recovery:
+1. Read `screen`. Both screen and input responses include styled rows,
+   `screenVersion` and `settled`.
+2. If blank or `settled:false`, observe again. `settleMs` sets the quiet
+   window; `maxWaitMs` bounds observation. A quiet screen alone does not prove
+   readiness.
+3. Pass the observed handle and version (`expectedScreenVersion`) in place of
+   the placeholders. Save a new `actionId` per intended input:
 
 {{checkedKey}}
 
-## Check each dependent keypress
+## Check dependent keys
 
-For dependent keys, declare each expected screen as a regex. For example, a menu
-might use:
+Specify the expected screen after each keypress:
 
 {{checkedSequence}}
 
-Replace the handle, version and regexes with observed values. Patterns must
-distinguish the result from the previous screen. Already-visible text is a weak
-check. Escape regex metacharacters, including JSON's extra backslashes.
+Replace the handle, version, and regexes. Match text that distinguishes the new
+screen. Escape regex metacharacters and backslashes in JSON.
 
-Sequences stop on mismatch, uncertainty or unstable intermediate screens. After
-uncertainty, query step receipts `ID:0`, `ID:1`, and so on. Check
-`completedSteps`, `error` and the current screen. Read "jobs" before resuming.
-Never retry the whole sequence with a new `actionId`. `screenChanged` confirms
-rendering, not app acceptance.
+Sequences stop on mismatch, uncertainty, or unstable screens. `screenChanged`
+confirms rendering, not acceptance. Inspect `completedSteps`, `error`, the
+current screen, and step receipts (`ID:0`, `ID:1`, …). Never retry the sequence
+with a new `actionId`. Read "jobs" before resuming.
 
-Reusing an `actionId` returns its original receipt without sending input again,
-even if the payload changed. Read the receipt's state and timestamps. A
-recovered `processed` receipt does not report a new delivery.
+Reusing an ID retrieves the original receipt even if the payload changed.
+Check its state and timestamps: `processed` does not mean a new delivery.

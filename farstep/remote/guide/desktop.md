@@ -1,34 +1,30 @@
 # Access a remote desktop
 
-Call {{desktopTool}} with {{inspectDesktop}} and your saved connection ID. Check
-which operations are available, requestable or granted. SSH alone grants no
-desktop access.
+SSH does not grant desktop access. Use your saved connection ID to inspect
+capabilities, obtain consent, and capture the selected monitor or window.
 
-Request control with {{authorizeDesktop}}. On Linux, let the user select the
-source and consent. macOS requests Screen Recording and Accessibility
-permissions. Windows uses the installed interactive desktop task. Locked or
-secure Windows desktops are unavailable. Read "screenshots" and "input" before
-acting.
-Capture alone does not grant input. Authorizing replaces this channel's
-capture session, so use the new returned session ID and capture again before
-pointer input. If another channel owns the control lease, coordinate a release
-with that owner rather than retrying authorization or taking over its session.
+1. Call {{desktopTool}} with {{inspectDesktop}}. Check which operations are
+   available, which you can request, and which the user has granted.
+2. Request control with {{authorizeDesktop}}. On Linux, the user selects a
+   source and consents. On macOS, capture requires screen recording; control
+   also requires accessibility trust. Windows uses the installed interactive
+   desktop task and cannot access locked or secure desktops.
+3. Read "screenshots" and "input" before acting. Capture alone never grants
+   input. Authorization replaces this channel's capture session: use the new
+   session ID and capture again before pointer input. To change between a
+   monitor and a window, release the session first. If another channel holds
+   the control lease, coordinate release with its owner; don't take it over.
+4. Set `outputName` if direct input requires a specific output. On macOS and
+   Windows, native text input sends Unicode events without using the clipboard.
+5. Call `release` to close control and release held input. Workspace leases
+   remain active.
 
-The capture target does not switch an existing session between monitor and
-window sources. Release this channel's session before choosing another source.
+## Open and release a managed workspace
 
-All three platforms support monitor and window capture. Native macOS and
-Windows text input sends Unicode events without changing the clipboard.
-
-Use `open` only when inspection reports support. It launches a URI in a managed
-workspace without changing the selected capture source. Save `workspaceId` and
-release it with {{releaseWorkspace}} when finished. Use the saved connection and
-returned workspace ID. Check the result because occupied workspaces may be
-retained.
-
-Set `outputName` for direct input that needs an explicit output choice.
-`release` closes control and releases held input, but leaves workspace leases
-intact.
+Use `open` only if inspection reports support. It opens a URI without
+changing the capture source. Save `workspaceId`. When finished, call
+{{releaseWorkspace}} with the same connection and workspace ID. Check the
+result: an occupied workspace may remain open.
 
 ## Choose access on a Mac
 

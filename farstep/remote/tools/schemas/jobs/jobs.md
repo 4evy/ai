@@ -2,20 +2,19 @@
 
 ## environment
 
-Choose how to load the command environment. shared (default) reloads the target
-home's .config/shell/environment.sh. inherit preserves the local caller's
-PATH, locale, and XDG variables or the remote gateway baseline. envFiles and
-env apply afterward
+shared (default) reloads .config/shell/environment.sh in the target user's
+home. inherit keeps local PATH, locale, and XDG variables or the remote gateway
+baseline. Then envFiles and env apply
 
 ## files
 
-Source these target shell files with auto-export before the command. Run and
-batch-level paths use the saved target cwd. Step-level paths use the batch cwd.
-Per-command cwd changes do not change either base
+Source target shell files with auto-export before execution. Run and batch
+paths use saved target cwd; step paths use batch cwd. Command cwd overrides
+change neither base
 
 ## variables
 
-Export literal environment variables after startup and envFiles. null unsets a
-variable. Supports up to {{VARIABLES}} shell identifiers, excluding the reserved
-__ai_ prefix, with NUL-free values of at most {{LENGTH}} characters. Values are
-stored in launch arguments. Load secrets through target envFiles instead
+Set literal variables after startup and envFiles; null unsets. Allow up to
+{{VARIABLES}} shell identifiers except the reserved __ai_ prefix. Values must
+be NUL-free and at most {{LENGTH}} characters. Launch arguments store values;
+load secrets from target envFiles instead

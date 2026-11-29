@@ -1,17 +1,16 @@
 # Create a temporary workspace
 
-Call {{scratchTool}} with {{createWorkspace}}. Choose a name for your work. Omit
-`target` locally or pass a saved SSH connection ID. Save the returned ID, `cwd`
-and file-tool paths. Merge the returned run arguments with your script. Place
-files under `cwd` using native tools locally or remote tools over SSH.
+Use {{scratchTool}} for temporary files, not sandboxing or durable storage.
+Only jobs need the helper.
 
-Use `list` to find workspaces or {{inspectWorkspace}} to recover paths and
-metadata. Replace `WORKSPACE_ID` with the returned ID and keep the target with
-it. After an interruption, inspect or list before retrying because the operation
-may have completed.
+1. Name the workspace in {{createWorkspace}}. Omit `target` locally or pass a
+   saved SSH connection ID. Save the target, ID, `cwd`, and file-tool paths.
+2. Write under `cwd` with native tools locally or remote tools over SSH.
+   Combine the returned run arguments with your script.
+3. After interruption, use `list` or {{inspectWorkspace}} before retrying:
+   the operation may have completed. Inspection returns paths and metadata.
+4. Wait for or stop jobs using the workspace. Copy needed outputs elsewhere.
+   Call {{removeWorkspace}} on the same target. Removal deletes files, not
+   processes.
 
-These private directories are not sandboxes or durable storage. Copy needed
-outputs elsewhere. Before {{removeWorkspace}}, replace `WORKSPACE_ID` with the
-returned ID and wait for or stop every job using the directory. Remove it on the
-same target. Removal deletes files without stopping processes. Scratch needs no
-helper, but jobs do.
+Replace `WORKSPACE_ID` with the saved ID for inspection and removal.

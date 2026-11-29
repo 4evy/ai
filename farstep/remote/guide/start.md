@@ -1,18 +1,13 @@
 # Choose the tool for the task
 
-Use {{runTool}} with no `target` for local commands or a saved connection ID for
-SSH. Read "connect" to obtain one. Both need Farstep. Use native file tools
-locally and {{readTool}}, {{writeTool}}, {{editTool}} or {{deleteTool}}
-remotely.
+Use {{runTool}} for commands; local and SSH jobs require Farstep. Omit
+`target` locally. For SSH, read "connect" and pass the saved ID.
 
-Read the topic needed next:
+Use native file tools locally. For SSH files, use {{readTool}}, {{writeTool}},
+{{editTool}}, or {{deleteTool}}.
 
-- "run" for environments, TypeScript scripts and batches
-- "jobs" for output and recovery
-- "interactive" for terminal input
-- "files" for remote file access
-- "scratch" for temporary work
-- "coordination" for shared work
-- "helper" for installation or maintenance
-- "sudo" for privileged commands
-- "desktop" for Linux, macOS or Windows GUI access
+- "run": environments, TypeScript scripts, batches
+- "jobs": output and recovery; "interactive": terminal input
+- "files": remote files; "scratch": temporary work
+- "coordination": shared work; "helper": installation and maintenance
+- "sudo": privileged commands; "desktop": Linux, macOS, or Windows GUI
