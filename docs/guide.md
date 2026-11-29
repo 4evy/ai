@@ -421,6 +421,15 @@ template-rendering step.
 runtime in the user cache. Use `ai update TOOL` for one tool and `--dry-run` to
 preview package changes. See [setup.ts](../tools/scripts/setup/setup.ts).
 
+Nix builds use the official NixOS cache. The flake also offers the
+[Nix Community cache](https://nix-community.org/cache/) for dependencies not
+in the official cache. On a multi-user install, [configure the Nix
+daemon][nix-cache] if it does not already allow the cache. The [GitHub Actions
+cache](../.github/workflows/nix.yml) is separate and only shares builds
+between CI jobs.
+
+[nix-cache]: https://nix.dev/guides/recipes/add-binary-cache.html
+
 Build without installing with `just nix build OUTPUT --no-link`. Outputs include
 `ai-tools`, `ai-javascript`, `ai-shared`, `farstep`, `farstep-modules`,
 `farstep-javascript`, `farstep-desktop`, `farstep-service`, `farstep-sky`,
