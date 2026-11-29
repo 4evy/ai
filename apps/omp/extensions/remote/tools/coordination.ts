@@ -1,7 +1,7 @@
 import type { AgentToolResult, ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 import type { CoordinationResult } from "farstep/protocol/coordination";
 import { remoteDefinitions } from "farstep/remote/remote";
-import { superChat } from "#apps/omp/lib/presentation/super-chat";
+import { superChat } from "#apps/omp/lib/presentation/super/chat";
 import { compileTool, registerCompiledTool } from "#apps/omp/lib/schema/tool";
 import type { Connections } from "../connections/state";
 import type { RemoteJobs } from "../jobs/jobs";

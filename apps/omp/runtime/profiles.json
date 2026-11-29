@@ -1,7 +1,7 @@
 {
   "profiles": {
     "runtime": [
-      "commit/slash-command.patch",
+      "commit/command.patch",
       "ssh/ssh.patch",
       "workspace/workspace.patch",
       "compression/compression.patch",
@@ -10,24 +10,24 @@
       "schema/schema.patch",
       "ui/hud.patch",
       "ui/renderer-hooks.patch",
-      "ui/tool-cards.patch",
+      "ui/tools/cards.patch",
       "ui/clipboard.patch",
-      "ui/keybinding-tips.patch",
+      "ui/keybindings/tips.patch",
       "ui/goal.patch",
       "ui/rpc-message-display.patch",
-      "ui/super-form-dialog.patch",
-      "ui/session-model.patch",
+      "ui/super/dialog.patch",
+      "ui/session/model.patch",
       "ui/ribbon.patch",
-      "ui/extension-views.patch"
+      "ui/extensions/views.patch"
     ],
     "sdk": [
       "ssh/ssh.patch",
       "compression/compression.patch",
       "mcp/mcp.patch",
-      "ui/session-model.patch",
+      "ui/session/model.patch",
       "ui/ribbon.patch",
       "ui/renderer-hooks.patch",
-      "ui/extension-views.patch"
+      "ui/extensions/views.patch"
     ]
   },
   "dependencies": {},
@@ -38,7 +38,7 @@
       "profiles": ["runtime", "sdk"]
     },
     {
-      "source": "overlays/workspace/launch-adapter.ts",
+      "source": "overlays/workspace/adapter.ts",
       "target": "packages/coding-agent/src/tools/browser/launch-adapter.ts",
       "profiles": ["runtime", "sdk"]
     },
@@ -53,17 +53,17 @@
       "profiles": ["runtime", "sdk"]
     },
     {
-      "source": "overlays/ui/live-hud.ts",
+      "source": "overlays/ui/hud/live.ts",
       "target": "packages/coding-agent/src/ui/dock/live-hud.ts",
       "profiles": ["runtime", "sdk"]
     },
     {
-      "source": "overlays/ui/status-line.ts",
+      "source": "overlays/ui/status/line.ts",
       "target": "packages/coding-agent/src/ui/status/presentation.ts",
       "profiles": ["runtime", "sdk"]
     },
     {
-      "source": "overlays/ui/theme-rules.ts",
+      "source": "overlays/ui/theme/rules.ts",
       "target": "packages/tui/src/theme/rules.ts",
       "profiles": ["runtime", "sdk"]
     }

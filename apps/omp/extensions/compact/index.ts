@@ -9,14 +9,14 @@ import { createEvalRenderer } from "@oh-my-pi/pi-coding-agent/ui/tools/eval";
 import { registerToolPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/registry";
 import { todoPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/todo";
 import { compactStatusLine } from "../../lib/compact/billing";
-import { compactEvalHistory } from "../../lib/compact/eval-history";
+import { compactEvalHistory } from "../../lib/compact/eval/history";
 import { compactLiveHudRenderer } from "../../lib/compact/hud";
-import { queuedScriptRenderer } from "../../lib/compact/queued-script";
 import {
   compactEvalPresentation,
   installCompactRendererPolicies,
 } from "../../lib/compact/renderers";
 import { installCompactRibbon } from "../../lib/compact/ribbon";
+import { queuedScriptRenderer } from "../../lib/compact/script/queued";
 import { summarizeTodos } from "../../lib/todo/summary";
 
 const compactTodoPresenter: typeof todoPresenter = {

@@ -88,6 +88,11 @@ Protocol code imports neither clients nor implementations. Clients and runtime
 may use transport but do not import each other. Use workspace package exports
 across workspaces, and relative imports or workspace aliases within them. Check
 [Farstep exports](../farstep/package.json) before adding an entry point.
+
+Group related source files under a feature directory. Name the main file after
+the directory: `foo/{foo,bar,boom}.ts`, not `foo-bar.ts` or `fooBar.ts`. Keep
+filenames required by tools, published artifacts, or upstream code.
+
 Register subprocess entry points in
 [projects.ts](../tools/scripts/vite/projects.ts). The
 [Nix package](../farstep/nix/javascript.nix) compiles each component from its
@@ -573,7 +578,7 @@ Transparent tool backgrounds belong in managed themes: set `toolPendingBg`,
 `toolSuccessBg`, and `toolErrorBg` to empty strings. Other themes retain their
 own backgrounds instead of inheriting a process-wide override.
 
-The [browser adapter](../apps/omp/runtime/overlays/workspace/launch-adapter.ts)
+The [browser adapter](../apps/omp/runtime/overlays/workspace/adapter.ts)
 and [transfer policy](../apps/omp/runtime/overlays/compression/compression.ts)
 load statically, before extension startup, so native browser, auth, file, and
 blob paths share deployment policy. Browser ownership and file staging remain
@@ -617,7 +622,7 @@ In super.engineering Chat UI, OMP shows `ask` forms as native prompts, one field
 at a time. The [compatibility patch] does not change the named form values OMP
 returns.
 
-[compatibility patch]: ../apps/omp/runtime/patches/ui/super-form-dialog.patch
+[compatibility patch]: ../apps/omp/runtime/patches/ui/super/dialog.patch
 
 Build Farstep on its target platform. On nix-darwin, system activation selects
 the Farstep job runner, ahead of any older per-user installation. Update it

@@ -1,5 +1,5 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
-import { superChat } from "#apps/omp/lib/presentation/super-chat";
+import { superChat } from "#apps/omp/lib/presentation/super/chat";
 
 export default function mcp(api: ExtensionAPI) {
   const parameters = api.arktype({

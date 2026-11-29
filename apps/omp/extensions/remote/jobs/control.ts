@@ -8,7 +8,7 @@ import {
   DEFAULT_LINES,
   validateLogPattern,
 } from "farstep/remote/jobs/validation/validation";
-import { superChat } from "#apps/omp/lib/presentation/super-chat";
+import { superChat } from "#apps/omp/lib/presentation/super/chat";
 import { ACTION_HANDLERS, type ControlContext, type ControlEffects } from "./actions";
 import { publicReceipt } from "./output";
 import { receiptStatus } from "./presentation";

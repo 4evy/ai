@@ -36,7 +36,7 @@ import type {
   WorkflowOutput,
   WorkflowStepResult,
 } from "farstep/protocol/workflow/workflow";
-import { superChat } from "#apps/omp/lib/presentation/super-chat";
+import { superChat } from "#apps/omp/lib/presentation/super/chat";
 import { farstepPresentation } from "../tools/presentation";
 import { completionSummary } from "./completion/summary";
 import { workflowFailed } from "./output/workflow";
