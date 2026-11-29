@@ -25,7 +25,7 @@ let
     self:
     {
       craneLib = (crane.mkLib pkgs).overrideToolchain (p: (rustFor p).minimal);
-      farstep-cargo = self.callPackage ../../../farstep/nix/cargo-deps.nix { };
+      farstep-cargo = self.callPackage ../../../farstep/nix/native/cargo.nix { };
       aiUpdateScript = self.callPackage ../update/update.nix { };
       bun = self.callPackage ../javascript/runtime/runtime.nix {
         inherit (pkgs) bun;
@@ -37,7 +37,7 @@ let
           ../javascript/compiler;
       ai-shared = self.callPackage ../javascript/shared.nix { };
       ai-javascript = self.callPackage ../javascript/javascript.nix { };
-      farstep-desktop = self.callPackage ../../../farstep/nix/native.nix { };
+      farstep-desktop = self.callPackage ../../../farstep/nix/native/native.nix { };
       farstep-service = self.callPackage ../../../farstep/nix/service.nix { };
       farstep-javascript = self.callPackage ../../../farstep/nix/javascript.nix { };
       farstep-modules = self.farstep-javascript.modules;

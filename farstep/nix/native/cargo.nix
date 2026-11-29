@@ -5,7 +5,7 @@
   craneLib,
 }:
 let
-  source = import ../../tools/nix/source/source.nix { inherit lib; };
+  source = import ../../../tools/nix/source/source.nix { inherit lib; };
   crates = [
     "protocol"
     "desktop/api"
@@ -17,15 +17,15 @@ let
     "service"
   ];
   manifests = [
-    ../../Cargo.toml
-    ../../Cargo.lock
+    ../../../Cargo.toml
+    ../../../Cargo.lock
   ]
-  ++ map (crate: ../native + "/${crate}/Cargo.toml") crates;
+  ++ map (crate: ../../native + "/${crate}/Cargo.toml") crates;
   targets = lib.concatMap (
     crate:
     builtins.filter builtins.pathExists [
-      (../native + "/${crate}/src/lib.rs")
-      (../native + "/${crate}/src/main.rs")
+      (../../native + "/${crate}/src/lib.rs")
+      (../../native + "/${crate}/src/main.rs")
     ]
   ) crates;
   # Crane reads target names, not their contents, when generating dummy sources
@@ -37,7 +37,7 @@ let
     "screencapturekit"
   ];
   vendorDir = craneLib.vendorMultipleCargoDeps {
-    cargoLockList = [ ../../Cargo.lock ];
+    cargoLockList = [ ../../../Cargo.lock ];
     outputHashes."git+https://github.com/enigo-rs/enigo?rev=bdbbb413f60c2cb82f74e10411de74e77fc56ea2#bdbbb413f60c2cb82f74e10411de74e77fc56ea2" =
       "sha256-uLEtXo8HfdNYgOvQR18LS6KGY48kYZBIvsY+NmBlIW4=";
     overrideVendorCargoPackage =
@@ -45,7 +45,7 @@ let
       if stdenv.hostPlatform.isDarwin && builtins.elem pkg.name swiftCrates then
         drv.overrideAttrs (old: {
           postPatch = (old.postPatch or "") + ''
-            cp ${../packaging/swift/swift.rs} build.rs
+            cp ${../../packaging/swift/swift.rs} build.rs
           '';
         })
       else
@@ -53,7 +53,17 @@ let
   };
 in
 {
-  inherit crates vendorDir;
+  inherit vendorDir;
+  buildArgs = package: {
+    inherit (lib.trivial.importJSON ../../package.json) version;
+    # Metadata must not realize a target-platform source derivation
+    cargoToml = ../../../Cargo.toml;
+    cargoVendorDir = vendorDir;
+    cargoExtraArgs = "--locked --package ${package}";
+    CARGO_PROFILE = "release";
+    strictDeps = true;
+    doCheck = false;
+  };
   # Keep the same unpacked path, manifests and profile in every compilation stage
   sourceFor =
     implementations:

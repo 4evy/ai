@@ -22,7 +22,7 @@ declared Bun version, Just, and the task's native dependencies, then run
 work.
 
 For native-only work, use `nix develop .#native`. On Darwin, it inherits the
-[desktop package's toolchain](../farstep/nix/native.nix) and linker settings.
+[desktop package's toolchain](../farstep/nix/native/native.nix) and linker settings.
 This includes SwiftPM and SDK Swift overlays required by the Rust bridge crates.
 
 For experimental Rust development on Apple silicon and ARM64 Linux, use the
@@ -503,7 +503,7 @@ lockfile or OMP patches no longer invalidate either input. The aggregate
 `ai-javascript` distribution still uses the root lockfile. Run
 `just nix deps` after updating a lockfile used by Nix.
 
-The [native builder](../farstep/nix/native.nix) uses Crane to cache external
+The [native builder](../farstep/nix/native/native.nix) uses Crane to cache external
 Rust dependencies, protocol, backend API, image processing, MCP runtime, and
 host-platform implementation separately. CLI edits reuse every library cache.
 Image and MCP edits preserve each other's caches. Linux systemd edits rebuild

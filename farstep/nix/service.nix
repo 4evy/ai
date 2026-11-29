@@ -8,16 +8,7 @@
 }:
 let
   cargo = farstep-cargo;
-  metadata = lib.trivial.importJSON ../package.json;
-  commonArgs = {
-    inherit (metadata) version;
-    # Metadata must not realize a target-platform source derivation
-    cargoToml = ../../Cargo.toml;
-    cargoVendorDir = cargo.vendorDir;
-    cargoExtraArgs = "--locked --package farstep-service";
-    CARGO_PROFILE = "release";
-    strictDeps = true;
-    doCheck = false;
+  commonArgs = cargo.buildArgs "farstep-service" // {
     env = {
       FARSTEP_SERVICE_PATH = lib.strings.makeBinPath [
         bash

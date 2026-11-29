@@ -3,79 +3,33 @@
   stdenv,
   craneLib,
   farstep-cargo,
-  makeBinaryWrapper,
-  pkg-config,
-  clang,
-  swift,
-  swiftpm,
-  apple-sdk,
-  glib,
-  dbus,
-  libsysprof-capture,
-  pcre2,
-  libselinux,
-  libsepol,
-  util-linux,
-  libunwind,
-  elfutils,
-  gst_all_1,
-  pipewire,
-  libxkbcommon,
-  xkeyboard_config,
-  wayland,
+  callPackage,
 }:
 let
   cargo = farstep-cargo;
-  metadata = lib.trivial.importJSON ../package.json;
+  platformInputs = callPackage ./platform.nix { };
   linux = stdenv.hostPlatform.isLinux;
-  # Bridge builds need SwiftPM, but not the REPL's separately built LLDB
-  swiftCompiler = swift.override { enableRepl = false; };
-  nativeInputs = lib.attrsets.attrValues (
-    lib.attrsets.optionalAttrs linux {
-      inherit
-        glib
-        libsysprof-capture
-        pcre2
-        libselinux
-        libsepol
-        util-linux
-        libunwind
-        elfutils
-        pipewire
-        libxkbcommon
-        wayland
-        ;
-      inherit (gst_all_1) gstreamer gst-plugins-base gst-plugins-good;
-    }
-  );
-  pluginPath = lib.strings.makeSearchPath "lib/gstreamer-1.0" (
-    lib.attrsets.attrValues {
-      gstreamer = lib.attrsets.getLib gst_all_1.gstreamer;
-      inherit (gst_all_1) gst-plugins-base gst-plugins-good;
-      inherit pipewire;
-    }
-  );
   implementations = {
-    protocol = [ ../native/protocol/src ];
-    api = [ ../native/desktop/api/src ];
-    image = [ ../native/desktop/image/src ];
-    runtime = [ ../native/desktop/runtime/src ];
+    protocol = [ ../../native/protocol/src ];
+    api = [ ../../native/desktop/api/src ];
+    image = [ ../../native/desktop/image/src ];
+    runtime = [ ../../native/desktop/runtime/src ];
     platform = [
-      ../native/desktop/platform/src/lib.rs
+      ../../native/desktop/platform/src/lib.rs
     ]
     ++ (
       if linux then
-        [ ../native/desktop/platform/src/linux ]
+        [ ../../native/desktop/platform/src/linux ]
       else
         [
-          ../native/desktop/platform/src/native
-          ../native/desktop/platform/src/macos
+          ../../native/desktop/platform/src/native
+          ../../native/desktop/platform/src/macos
         ]
     );
-    systemd = [ ../native/systemd/src ];
+    systemd = [ ../../native/systemd/src ];
     cli = [
-      ../native/desktop/cli/src
-      ../native/desktop/cli/build.rs
+      ../../native/desktop/cli/src
+      ../../native/desktop/cli/build.rs
     ];
   };
   packageNames = {
@@ -88,33 +42,8 @@ let
     cli = "farstep-desktop";
   };
   sources = names: cargo.sourceFor (lib.concatMap (name: implementations.${name}) names);
-  commonArgs = {
-    inherit (metadata) version;
-    # Metadata must not realize a target-platform source derivation
-    cargoToml = ../../Cargo.toml;
-    cargoVendorDir = cargo.vendorDir;
-    cargoExtraArgs = "--locked --package farstep-desktop";
-    CARGO_PROFILE = "release";
-    strictDeps = true;
-    doCheck = false;
-    nativeBuildInputs = lib.attrsets.attrValues (
-      {
-        inherit pkg-config makeBinaryWrapper;
-      }
-      // lib.attrsets.optionalAttrs stdenv.hostPlatform.isDarwin {
-        inherit clang swiftpm;
-        swift = swiftCompiler;
-      }
-    );
-    buildInputs = nativeInputs;
-    env = lib.attrsets.optionalAttrs stdenv.hostPlatform.isDarwin {
-      # Rust links both Swift back-deployment archives and SDK overlays
-      NIX_LDFLAGS = lib.concatStringsSep " " [
-        "-L${swiftCompiler}/lib"
-        "-L${swiftCompiler}/lib/swift/macosx"
-        "-L${apple-sdk.sdkroot}/usr/lib/swift"
-      ];
-    };
+  commonArgs = cargo.buildArgs "farstep-desktop" // {
+    inherit (platformInputs) nativeBuildInputs buildInputs env;
   };
   # Always resolve the final feature graph, even while compiling a smaller layer
   # Unimplemented workspace crates are Crane dummies, removed before exporting
@@ -133,7 +62,7 @@ let
           '') additional
           # Nix normalizes source mtimes, so explicitly dirty only newly real code
           + lib.concatMapStrings (path: ''
-            find ${lib.escapeShellArg (lib.removePrefix "${toString ../..}/" (toString path))} -type f -exec touch {} +
+            find ${lib.escapeShellArg (lib.removePrefix "${toString ../../..}/" (toString path))} -type f -exec touch {} +
           '') (lib.concatMap (crate: implementations.${crate}) promoted);
         buildPhaseCargoCommand = "cargoWithProfile build --lib ${commonArgs.cargoExtraArgs}";
         postBuild =
@@ -199,19 +128,7 @@ craneLib.buildPackage (
       inherit artifacts;
       cargoVendorDir = cargo.vendorDir;
     };
-    postInstall = lib.strings.optionalString linux ''
-      wrapProgram "$out/bin/farstep-desktop" \
-        --set GST_PLUGIN_SYSTEM_PATH_1_0 "${pluginPath}" \
-        --set GST_PLUGIN_SCANNER_1_0 "${lib.attrsets.getLib gst_all_1.gstreamer}/libexec/gstreamer-1.0/gst-plugin-scanner" \
-        --set XKB_CONFIG_ROOT "${xkeyboard_config}/share/X11/xkb" \
-        --set FARSTEP_WORKSPACE_DBUS_CONFIG "${dbus}/share/dbus-1/session.conf" \
-        --prefix PATH : "${
-          lib.strings.makeBinPath (lib.attrsets.attrValues { inherit dbus util-linux; })
-        }" \
-        --prefix LD_LIBRARY_PATH : "${
-          lib.strings.makeLibraryPath (lib.attrsets.attrValues { inherit libxkbcommon wayland; })
-        }"
-    '';
+    inherit (platformInputs) postInstall;
     meta = {
       description = "Native desktop automation executable";
       homepage = "https://github.com/4evy/ai";
