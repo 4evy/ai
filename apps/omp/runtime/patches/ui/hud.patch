@@ -257,34 +257,3 @@ diff --git a/packages/coding-agent/src/ui/dock/status.tsx b/packages/coding-agen
  }
  
  /** See the module docs. */
-diff --git a/packages/coding-agent/src/ui/styles/tools/todo.ts b/packages/coding-agent/src/ui/styles/tools/todo.ts
---- a/packages/coding-agent/src/ui/styles/tools/todo.ts
-+++ b/packages/coding-agent/src/ui/styles/tools/todo.ts
-@@ -15,7 +15,7 @@
- import type { Block, PaintContext } from "@oh-my-pi/pi-tui/term/paint";
- import { branchRows, checklistItemText, isClosedItem, phaseTitleRow } from "@oh-my-pi/pi-tui/term/painters/checklist";
- import { SPINNER_INTERVAL_MS } from "@oh-my-pi/pi-tui/term/painters/spinner";
--import { wrap } from "@oh-my-pi/pi-tui/text/width";
-+import { truncate, wrap } from "@oh-my-pi/pi-tui/text/width";
- import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
- import type { TspChecklistItem, TspChecklistProps } from "@oh-my-pi/pi-wire";
- import { nodePlain, stillMark } from "./agent-common";
-@@ -31,6 +31,7 @@
- 
- interface TodoTerm {
- 	readonly ops?: readonly string[];
-+	readonly compactSummary?: string;
- }
- 
- interface ChecklistTerm {
-@@ -185,6 +186,10 @@
- 			rows: statusLine(theme, stillMark(theme, props), "Todo", term.ops, width),
- 		};
- 	const glyph = theme.fg("accent", theme.symbols.symbol("tool.todo"));
-+	if (term.compactSummary) {
-+		const head = `${glyph} ${theme.fg("accent", "Todo")} ${theme.fg("dim", term.compactSummary)}`;
-+		return { rows: [truncate(head, width, theme.symbols.ellipsis)] };
-+	}
- 	if (!checklist) {
- 		const note = children[0] ? `\n  ${theme.fg("dim", nodePlain(children[0]))}` : "";
- 		return { rows: statusLine(theme, glyph, "Todo", ["0 tasks"], width, note) };
