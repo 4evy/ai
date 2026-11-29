@@ -49,19 +49,40 @@ objc2.workspace = true
 objc2-app-kit = { workspace = true, features = [
   "std",
   "libc",
+  "NSAlert",
+  "NSApplication",
+  "NSButton",
+  "NSControl",
+  "NSEvent",
+  "NSResponder",
   "NSRunningApplication",
+  "NSTextField",
+  "NSView",
   "NSWorkspace",
 ] }
 objc2-core-graphics = { workspace = true, features = ["CGEvent"] }
+objc2-core-services = { workspace = true, features = [
+  "AE",
+  "AEDataModel",
+  "AppleEvents",
+] }
 objc2-foundation = { workspace = true, features = [
   "std",
+  "NSAppleEventDescriptor",
+  "NSArray",
   "NSBundle",
   "NSData",
+  "NSDate",
   "NSError",
+  "NSFileManager",
   "NSJSONSerialization",
+  "NSPathUtilities",
   "NSProcessInfo",
+  "NSRunLoop",
   "NSString",
   "NSURL",
+  "NSValue",
+  "objc2-core-services",
 ] }
 core-foundation.workspace = true
 core-graphics.workspace = true

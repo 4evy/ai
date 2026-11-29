@@ -68,7 +68,13 @@ export async function stageBundle(repo: string, payload: string, version: string
       identity,
       ...(identity === "-"
         ? ["--requirements", '=designated => identifier "org.farstep.Farstep"']
-        : ["--options", "runtime", "--timestamp"]),
+        : [
+            "--options",
+            "runtime",
+            "--timestamp",
+            "--entitlements",
+            join(repo, "farstep/packaging/bundle/automation.entitlements"),
+          ]),
       bundle,
     ],
     repo,

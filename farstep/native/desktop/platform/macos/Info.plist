@@ -30,6 +30,8 @@
     <string>Farstep runs automation requested by your agent in other applications</string>
     <key>NSSystemAdministrationUsageDescription</key>
     <string>Farstep installs system access and configures its application firewall rules</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Farstep jobs connect to devices on your local network at your request</string>
     <key>NSDesktopFolderUsageDescription</key>
     <string>Farstep jobs access files on your Desktop at your request</string>
     <key>NSDocumentsFolderUsageDescription</key>
