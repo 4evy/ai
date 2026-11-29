@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         task: [quality, pins, typecheck, build]
-    uses: $/.github/workflows/bun-check.yml
+    uses: $/.github/workflows/bun.yml
     permissions:
       contents: read
     with:
@@ -26,7 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-26.04, ubuntu-26.04-arm, macos-26, windows-2025]
-    uses: $/.github/workflows/bun-check.yml
+    uses: $/.github/workflows/bun.yml
     permissions:
       contents: read
     with:
@@ -38,7 +38,7 @@ jobs:
       fail-fast: false
       matrix:
         task: [evaluate, tooling, format]
-    uses: $/.github/workflows/nix-check.yml
+    uses: $/.github/workflows/nix.yml
     permissions:
       contents: read
     with:
@@ -56,7 +56,7 @@ jobs:
             system: aarch64-linux
           - runner: macos-26
             system: aarch64-darwin
-    uses: $/.github/workflows/nix-check.yml
+    uses: $/.github/workflows/nix.yml
     permissions:
       contents: read
     with:

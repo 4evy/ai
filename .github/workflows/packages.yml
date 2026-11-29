@@ -21,7 +21,7 @@ jobs:
             system: aarch64-linux
           - runner: macos-26
             system: aarch64-darwin
-    uses: $/.github/workflows/nix-check.yml
+    uses: $/.github/workflows/nix.yml
     permissions:
       contents: read
     with:
