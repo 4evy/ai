@@ -1,8 +1,7 @@
 # Select a browser and work with its tabs
 
-Browser control uses the selected target's available CUA providers on macOS,
-Windows, X11, and Wayland. Reading this guide does not start Sky.
-{{skylightTool}} starts the runtime with `cua` initialized automatically.
+Use {{skylightTool}} on the selected macOS, Windows, X11, or Wayland target. It
+initializes `cua` automatically. This guide works offline.
 
 ## Select the requested browser and profile
 

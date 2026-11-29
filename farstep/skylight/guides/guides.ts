@@ -35,8 +35,16 @@ export const INSTRUCTIONS =
     SKYLIGHT_TOOLS,
   );
 
+export function readBrowserGuide() {
+  return readGuide(
+    new URL("./browser.md", import.meta.url),
+    SKYLIGHT_EXAMPLES,
+    SKYLIGHT_TOOLS,
+  );
+}
+
 export async function guideText(
-  guide: Guide,
+  guide: Exclude<Guide, "browser">,
   targetPlatform: string,
   signal?: AbortSignal,
   referenceText?: () => Promise<string>,
@@ -44,13 +52,6 @@ export async function guideText(
 ) {
   signal?.throwIfAborted();
   const platform = guidePlatform(targetPlatform, skyBackend);
-  if (guide === "browser") {
-    return readGuide(
-      new URL("./browser.md", import.meta.url),
-      SKYLIGHT_EXAMPLES,
-      SKYLIGHT_TOOLS,
-    );
-  }
   const url = new URL(`./${platform}/${guide}.md`, import.meta.url);
   if (guide !== "api")
     return readGuide(

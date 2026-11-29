@@ -5,7 +5,7 @@ import {
   type ToolContext,
   type ToolResult,
 } from "@ai/toolkit/tool/tool";
-import { guideText, INSTRUCTIONS } from "./guides/guides";
+import { guideText, INSTRUCTIONS, readBrowserGuide } from "./guides/guides";
 import { SKYLIGHT_TOOLS } from "./names";
 import {
   MAX_SYNC_BYTES,
@@ -38,7 +38,7 @@ export function createSkylight<C extends ToolContext = ToolContext>(
     parameters: guideParameters,
     label: "Skylight guide",
     description:
-      'Read Skylight guidance. Begin with "start", then "browser" for browser selection and tabs. Static guides do not start or provision Sky. The "api" topic loads the selected target’s bundled reference.',
+      'Read Skylight guidance. The "browser" topic works offline for every target. Use "start" for platform setup and "api" for the selected target’s reference.',
     loadMode: "essential",
     approval: "read",
     async execute(
@@ -46,46 +46,35 @@ export function createSkylight<C extends ToolContext = ToolContext>(
       { signal, context: ctx }: Invocation<C>,
     ): Promise<ToolResult> {
       const selected = targetOptions(target, cwd, ctx.cwd);
-      const identity = await runtime.withChannel(
-        selected,
-        async (channel) => channel.identity,
-        signal,
-      );
-      return {
-        content: [
-          {
-            type: "text",
-            text: await guideText(
-              topic,
-              identity.platform,
-              signal,
-              () =>
-                runtime.withChannel(
-                  selected,
-                  async (channel) => {
-                    // Reference lookup may provision a fresh target's pinned runtime
+      const text =
+        topic === "browser"
+          ? readBrowserGuide()
+          : await runtime.withChannel(
+              selected,
+              (channel) =>
+                guideText(
+                  topic,
+                  channel.identity.platform,
+                  signal,
+                  async () => {
                     const result = await channel.call(
                       "sky.reference",
                       {},
                       signal,
                       PROVISION_TIMEOUT_MS,
                     );
-                    if (result.isError)
-                      throw new Error(
-                        result.content
-                          .flatMap((item) => (item.type === "text" ? [item.text] : []))
-                          .join("\n"),
-                      );
-                    return result.content
+                    const text = result.content
                       .flatMap((item) => (item.type === "text" ? [item.text] : []))
                       .join("\n");
+                    if (result.isError) throw new Error(text);
+                    return text;
                   },
-                  signal,
+                  channel.identity.skyBackend,
                 ),
-              identity.skyBackend,
-            ),
-          },
-        ],
+              signal,
+            );
+      return {
+        content: [{ type: "text", text }],
         details: { serverName: "skylight", mcpToolName: "guide", topic },
       };
     },
