@@ -83,7 +83,7 @@ let
   fileRoot = pkgs.linkFarm "ai-user-file-root" { home-files = tree; };
   linker = pkgs.writeShellScript "link-ai-user-files" ''
     exec ${pkgs.bash}/bin/bash ${
-      pkgs.replaceVars ./link-files.sh {
+      pkgs.replaceVars ./link.sh {
         inherit manifest;
         forcedPaths = lib.strings.escapeShellArgs (
           map (entry: entry.target) (builtins.filter (entry: entry.force) files)

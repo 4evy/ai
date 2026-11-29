@@ -1,4 +1,4 @@
-{ homeManager }:
+{ homeManager, hmLib }:
 {
   config,
   lib,
@@ -6,7 +6,6 @@
   ...
 }:
 let
-  hmLib = import (homeManager + "/modules/lib/stdlib-extended.nix") lib;
   inherit
     (
       (import (homeManager + "/modules/lib/file-type.nix") {
