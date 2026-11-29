@@ -2,91 +2,74 @@
 description: Sync the GitHub base branch, fetch with jj, and rebase conflict-free
 ---
 
-# Rebase current work onto the updated remote base
+# Rebase the local stack onto its remote base
 
-Carry out this workflow using the current session's tools. Follow repository
-instructions and any additional scope supplied with this command. Preserve local
-work and resolve conflicts, not just propose commands or stop after rebasing.
+Update the selected remote base, then rebase the current stack, including
+working-copy changes. Follow repository instructions and the user's scope.
+Invoking this command authorizes a fork-base sync, not a force reset, a push
+of local work, or changes to pull requests.
 
-## Inspect and discover
+## Identify the base
 
-1. Run `jj st`, `jj diff`, and `jj git remote list` in the target repository.
-   Inspect the current stack and record the original working-copy change ID and
-   operation ID for recovery. Preserve uncommitted changes without stashing,
-   discarding, or committing them. Do not initialize a repository or switch to
-   Git's rebase workflow if this is not a Jujutsu repository.
-2. Identify the GitHub repository and host from the selected remote's URL. Use
-   the user-specified remote, otherwise `origin` when present. Resolve ambiguous
-   remotes before mutating anything. Use explicit repository paths in `gh api`
-   requests, with `--hostname` for that host, so gh cannot silently choose a
-   fork's upstream instead of the selected remote.
-3. Use `gh api repos/<owner>/<repo>` to read `fork`, `default_branch`, and, for
-   a fork, `parent.full_name` and `parent.default_branch`. Do not infer fork
-   status from remote names. Choose the remote repository's actual default
-   branch if it is `main` or `master`. Otherwise inspect its branches through
-   `gh api`: choose the sole existing `main`/`master`, or ask if both or neither
-   exist. Check that the chosen branch exists. An authentication, network, or
-   API failure is not evidence that a repository is not a fork or a branch is
-   absent.
+1. Run `jj st`, `jj diff`, and `jj git remote list`. Inspect the stack and
+   record the working-copy change ID and operation ID for recovery. Preserve
+   uncommitted changes without stashing, discarding, or committing them. If
+   this isn't a Jujutsu repository, stop; don't initialize one or use Git
+   rebase.
+2. Use the requested remote, or `origin` if present. Resolve ambiguity before
+   making changes. Take the host and repository from the remote URL. Pass
+   `--hostname <host>` and the explicit repository path to every `gh api`
+   call so `gh` doesn't select a fork's upstream by default.
+3. Read `fork` and `default_branch` with `gh api repos/<owner>/<repo>`. For a
+   fork, also read `parent.full_name` and `parent.default_branch`. If the
+   default is `main` or `master`, use it. Otherwise list branches and use the
+   sole existing `main` or `master`; ask if both or neither exist. Verify the
+   branch exists. An API, network, or authentication error proves neither
+   that a branch is missing nor that the repository isn't a fork.
 
-## Sync the fork before fetching locally
+## Sync a fork, then fetch
 
-4. If `fork` is true, inspect the parent repository's branches through `gh api`.
-   Use the same branch name upstream when it exists. If upstream renamed that
-   branch, use its actual `main`/`master` default branch after confirming it
-   exists. Resolve any remaining ambiguity before syncing. Read the latest
-   upstream branch SHA with `gh api repos/<parent>/branches/<upstream-branch>`.
+Skip the merge for a confirmed non-fork. For a fork:
 
-5. Sync that upstream SHA into the fork's chosen base branch on GitHub, before
-   any local fetch. Use the non-destructive merge API so differing `main` and
-   `master` names are handled explicitly:
+1. Inspect the parent's branches. Prefer the matching name. If upstream
+   renamed the branch, use its verified `main` or `master` default. Resolve
+   ambiguity, then read the SHA from
+   `repos/<parent>/branches/<upstream-branch>`.
+2. Merge that SHA on GitHub **before fetching locally**. Pass the fork branch
+   explicitly to preserve fork-only commits even when branch names differ:
 
    ```sh
-   gh api --method POST repos/<owner>/<repo>/merges \
+   gh api --hostname <host> --method POST repos/<owner>/<repo>/merges \
      -f base=<fork-branch> -f head=<upstream-sha>
    ```
 
-   Include the selected host in this request too. A successful merge or an
-   already-up-to-date response is acceptable. Verify through `gh api` that the
-   fork branch contains the upstream SHA, for example with
-   `repos/<owner>/<repo>/compare/<upstream-sha>...<fork-branch>` reporting
-   `ahead` or `identical`. Preserve fork-only commits. Do not force-update refs,
-   reset the fork, push local changes, or fall back to a stale base. If syncing
-   is denied, conflicts on GitHub, or has an uncertain outcome, inspect the
-   remote state and resolve the blocker before fetching or rebasing. Ask when
-   resolution requires additional permission or a destructive choice.
+3. Verify `repos/<owner>/<repo>/compare/<upstream-sha>...<fork-branch>`
+   reports `ahead` or `identical`. An already-current fork is fine. After a
+   denial, conflict, or uncertain response, inspect remote state. Don't fetch
+   or rebase until the sync is confirmed. Ask before destructive action or
+   when more permission is needed; never force-update the fork.
 
-6. For a non-fork, skip fork synchronization. Only after the fork is confirmed
-   synced, or confirmed not a fork, run `jj git fetch --remote <remote>`.
-   Resolve the freshly fetched `<branch>@<remote>` to its full commit ID.
-   Confirm it matches the selected remote branch's current SHA. Do not use a
-   stale local bookmark or an assumed `master@origin` as the destination.
+Run `jj git fetch --remote <remote>`. Resolve `<branch>@<remote>` to its full
+commit ID and match it to the remote branch's current SHA. Use that ID, not
+a stale or assumed bookmark.
 
-## Rebase and resolve every conflict
+## Rebase and verify the stack
 
-7. Inspect `<base-id>..@` and record its change IDs. This is the current local
-   stack, including working-copy changes, not just the tip. Rebase it with
-   `jj rebase -r '<base-id>..@' -d <base-id>` to preserve dependencies between
-   those commits. If it is empty, report that the work is already up to date.
-   Do not force immutable history, abandon commits, or silently widen the scope
-   to unrelated stacks. Inspect actual state after any failure before acting.
-8. Find conflicts across all affected changes with `jj log` and `conflicts()`,
-   and inspect each conflicted revision with `jj resolve --list -r <change-id>`.
-   A successful `jj rebase` exit does not mean there are no conflicts. Work from
-   oldest conflicted ancestor to newest descendant. Use `jj edit <change-id>`
-   and edit conflicted files, or a supported `jj resolve -r <change-id>` merge
-   tool. Understand both sides and preserve the intended local behavior while
-   integrating upstream changes. Never blanket-select ours/theirs or remove
-   markers without resolving their content. Snapshot each resolution with
-   `jj st` so descendants update, then recheck affected revisions for conflicts.
-9. Return to the original working-copy change ID with `jj edit <original-id>`.
-   Repeat resolution until every affected revision is conflict-free, including
-   ancestors, and confirm the updated base is an ancestor of the current work.
-   Run checks appropriate to the resolved code. Finish with `jj st` and a graph
-   of the rebased stack. Report the remote and base branch, fork sync outcome,
-   destination commit, resolved conflicts, and checks actually run. Do not claim
-   completion while conflicts remain. If intent cannot be determined safely, ask
-   for the missing decision and state exactly which conflicts are unresolved.
-
-Invoking this command authorizes the fork-base sync described above, not pushing
-local work, force-syncing the fork, or modifying pull requests.
+1. Inspect `<base-id>..@` and record its change IDs. If empty, report that
+   work is current. Otherwise run `jj rebase -r '<base-id>..@' -d <base-id>`
+   to preserve dependencies. Don't force immutable history, abandon commits,
+   or include unrelated stacks. Inspect state after a failure.
+2. Find conflicted revisions in the affected stack with `jj log` and
+   `conflicts()`, even if rebase exited successfully. List files with
+   `jj resolve --list -r <change-id>`. Work from oldest ancestor to newest
+   descendant. Use `jj edit <change-id>` and edit the files, or use a
+   supported `jj resolve -r <change-id>` tool. Integrate both sides' intent;
+   don't just pick a side or delete markers. Run `jj st` after each resolution
+   to update descendants and recheck the stack.
+3. Return with `jj edit <original-id>`. Verify that the new base is an
+   ancestor and no affected revision remains conflicted. Ask about any
+   conflict whose intent is unclear; identify the unresolved files and don't
+   claim completion.
+4. Run checks for the resolved code. Finish with `jj st` and the stack
+   graph. Report the remote, base branch, fork sync outcome, destination ID,
+   conflicts resolved, and checks you ran.
