@@ -30,11 +30,10 @@ export async function runSudo(
       .error()
       .done();
   const scope = session.current(ctx);
+  const artifacts = ctx.sessionManager.getArtifactManager();
   const client = await session.client(scope, connection);
-  const artifact = await ctx.sessionManager.allocateArtifactPath();
   const sink = new OutputSink({
-    ...(artifact.path === undefined ? {} : { artifactPath: artifact.path }),
-    ...(artifact.id === undefined ? {} : { artifactId: artifact.id }),
+    allocateArtifact: () => artifacts.allocatePath(),
     onChunk: streamTailUpdates(new TailBuffer(32_768), onUpdate),
     chunkThrottleMs: 100,
   });

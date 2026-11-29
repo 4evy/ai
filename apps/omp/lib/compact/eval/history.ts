@@ -12,6 +12,7 @@ import {
 import type { EvalStatusRenderer } from "@oh-my-pi/pi-coding-agent/ui/tools/eval";
 import type { JSXNode } from "@oh-my-pi/pi-tui";
 import { jsx } from "@oh-my-pi/pi-tui/jsx-runtime";
+import { flattenLine } from "@oh-my-pi/pi-tui/text/sanitize";
 import { replaceTabs, truncate } from "@oh-my-pi/pi-tui/text/width";
 import { sanitizeText } from "@oh-my-pi/pi-utils";
 import type { TspSpan } from "@oh-my-pi/pi-wire";
@@ -68,7 +69,7 @@ function describeEvent(event: EvalStatusEvent, expanded: boolean): JSXNode {
         full
           ? { t: valueText }
           : {
-              t: truncate(valueText.replace(/\s+/g, " ").trim(), 200),
+              t: truncate(flattenLine(valueText), 200),
               s: "muted",
             },
       );

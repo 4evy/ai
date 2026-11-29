@@ -10,12 +10,12 @@ import "@oh-my-pi/pi-coding-agent/discovery/ssh";
 
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
-import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { attempt, run } from "@ai/runtime/effect/effect";
 import { loadCapability } from "@oh-my-pi/pi-coding-agent/capability";
 import { type SSHHost, sshCapability } from "@oh-my-pi/pi-coding-agent/capability/ssh";
 import type { SSHConnectionTarget } from "@oh-my-pi/pi-coding-agent/ssh/connection-manager";
+import { expandTilde } from "@oh-my-pi/pi-utils/path";
 import { Effect } from "effect";
 import type { ConnectInput } from "./types";
 
@@ -149,24 +149,14 @@ function validatePort(port: number | undefined): void {
 }
 
 function targetKey(key: string | undefined, cwd: string): string | undefined {
-  let keyPath: string | undefined;
-  if (key !== undefined) {
-    pathValue(key, "SSH key path");
-    if (/\p{Cc}/u.test(key))
-      throw new Error("SSH key path cannot contain control characters");
-    if (key.startsWith("~") && key !== "~" && !key.startsWith("~/")) {
-      throw new Error("SSH key path supports '~/' but not '~name'");
-    }
-    keyPath = resolve(
-      cwd,
-      key === "~"
-        ? homedir()
-        : key.startsWith("~/")
-          ? resolve(homedir(), key.slice(2))
-          : key,
-    );
-  }
-  return keyPath;
+  if (key === undefined) return undefined;
+  pathValue(key, "SSH key path");
+  if (/\p{Cc}/u.test(key))
+    throw new Error("SSH key path cannot contain control characters");
+  if (!key.startsWith("~")) return resolve(cwd, key);
+  if (key !== "~" && !key.startsWith("~/"))
+    throw new Error("SSH key path supports '~/' but not '~name'");
+  return resolve(cwd, expandTilde(key));
 }
 
 function targetFacts(

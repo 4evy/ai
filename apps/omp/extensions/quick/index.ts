@@ -1,4 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import { formatModelStringWithRouting } from "@oh-my-pi/pi-coding-agent/config/model-resolver";
 
 const PROVIDER = "openai-codex";
 const MODEL = "gpt-6-luna";
@@ -36,7 +37,7 @@ export default function quick(api: ExtensionAPI) {
           // Command contexts snapshot the model before newSession runs hooks
           // Seed the normal resume model before recording the ephemeral switch
           if (previous) {
-            sessionManager.appendModelChange(`${previous.provider}/${previous.id}`);
+            sessionManager.appendModelChange(formatModelStringWithRouting(previous));
           }
           if (await api.setModel(model, { ephemeral: true })) {
             previousModel = previous;
