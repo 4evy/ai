@@ -128,7 +128,6 @@ export interface JobRoutesOptions<Scope extends JobScope, Connection> {
     connection: Connection,
     scope: Scope,
   ): Effect.Effect<GatewayConnection, unknown>;
-  /** Presence registration also enables completion delivery */
   registration?(scope: Scope, connection: Connection): CoordinationOpen;
   /** Return true only after accepting delivery or explicitly discarding it */
   completion?(
@@ -136,7 +135,7 @@ export interface JobRoutesOptions<Scope extends JobScope, Connection> {
     client: Gateway,
     notification: JobCompletionNotification,
   ): Promise<boolean>;
-  failure(scope: Scope, connection: Connection, error: unknown): void;
+  failure?(scope: Scope, connection: Connection, error: unknown): void;
   closeFailure(error: unknown): void;
 }
 
@@ -212,7 +211,7 @@ export class JobRoutes<Scope extends JobScope, Connection> {
                 yield* this.options.transport(connection, scope),
                 scope.scopeId,
                 scope.owner,
-                this.options.registration && this.options.completion
+                this.options.completion
                   ? async (client, notification) => {
                       this.#assert(scope, pending);
                       const accepted = await this.options.completion?.(
@@ -242,7 +241,7 @@ export class JobRoutes<Scope extends JobScope, Connection> {
                 yield* Effect.try({
                   try: () => {
                     this.#assert(scope, pending);
-                    // Check before registration can release queued completions
+                    // Verify the helper before accepting queued completions
                     if (
                       expectedInstallation !== undefined &&
                       client.installationId !== expectedInstallation
@@ -281,13 +280,14 @@ export class JobRoutes<Scope extends JobScope, Connection> {
                     this.options.registration(scope, connection),
                     (error) => {
                       if (this.options.isCurrent(scope) && pending.active)
-                        this.options.failure(scope, connection, error);
+                        this.options.failure?.(scope, connection, error);
                     },
                   );
                 yield* Effect.try({
                   try: () => this.#assert(scope, pending),
                   catch: (error) => error,
                 });
+                selected.enableCompletionDelivery();
                 return selected;
               }).pipe(
                 Effect.onExit((exit) =>

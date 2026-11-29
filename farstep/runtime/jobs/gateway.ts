@@ -12,6 +12,7 @@ import {
   receiptRequestSchema,
   SCRIPT_CAPABILITY,
   type ScriptRunner,
+  STANDALONE_JOBS_CAPABILITY,
   terminationRequestSchema,
 } from "#farstep/protocol/jobs/gateway";
 import {
@@ -89,7 +90,7 @@ export class JobGateway {
   constructor(
     private readonly scope: JobScope,
     private readonly broker: JobBrokerClient,
-    private readonly coordination: CoordinationRegistry,
+    private readonly coordination: CoordinationRegistry | undefined,
     private readonly actions: JobActions,
     private readonly workflows: WorkflowService,
     private readonly completion: CompletionChannel,
@@ -113,7 +114,7 @@ export class JobGateway {
             (capability) => scriptsReady || capability !== SCRIPT_CAPABILITY,
           ),
           WORKFLOW_CAPABILITY,
-          COORDINATION_CAPABILITY,
+          this.coordination ? COORDINATION_CAPABILITY : STANDALONE_JOBS_CAPABILITY,
           SYSTEM_CAPABILITY,
         ],
       });
@@ -183,7 +184,7 @@ export class JobGateway {
     const started = await this.workflows.start(
       input,
       (spec) =>
-        this.coordination.beginJob({
+        this.coordination?.beginJob({
           name: spec.name,
           cwd: spec.cwd,
           kind: "workflow",
@@ -192,7 +193,7 @@ export class JobGateway {
       signal,
     );
     if ("outcome" in started) return started;
-    await this.coordination.observeJob(started.snapshot);
+    await this.coordination?.observeJob(started.snapshot);
     return started;
   }
 
@@ -202,7 +203,7 @@ export class JobGateway {
       { inputSchema: v.object(observeRequestSchema.entries) },
       async (input) => {
         const observed = await this.actions.observe(input);
-        await this.coordination.observeJob(observed.snapshot);
+        await this.coordination?.observeJob(observed.snapshot);
         return result(observed);
       },
     );
@@ -306,7 +307,7 @@ export class JobGateway {
     const spec = request.spec;
     return withMaintenanceLock(async () => {
       await assertActiveJobPackage();
-      await this.coordination.beginJob({
+      await this.coordination?.beginJob({
         name: spec.name,
         cwd: spec.cwd,
         kind: "command",
@@ -321,7 +322,7 @@ export class JobGateway {
         this.scope.scopeId,
         this.scope.owner,
       );
-      await this.coordination.observeJob(response.snapshot);
+      await this.coordination?.observeJob(response.snapshot);
       return result(response);
     });
   }
@@ -348,14 +349,16 @@ export class JobGateway {
             () => this.broker.request(request),
           )
         : await this.broker.request(request);
-    let snapshots = "snapshot" in response ? [response.snapshot] : [];
     if (response.op === "list") {
       response.snapshots = response.snapshots.filter(
         (snapshot) => snapshot.owner === this.scope.owner,
       );
-      snapshots = response.snapshots;
+      if (this.coordination)
+        for (const snapshot of response.snapshots)
+          await this.coordination.observeJob(snapshot);
+    } else if ("snapshot" in response) {
+      await this.coordination?.observeJob(response.snapshot);
     }
-    for (const snapshot of snapshots) await this.coordination.observeJob(snapshot);
     return result(response);
   }
 }

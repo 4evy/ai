@@ -91,7 +91,7 @@ export class WorkflowService {
 
   async start(
     value: unknown,
-    beforeStart: (spec: JobSpec) => Promise<void>,
+    beforeStart: (spec: JobSpec) => Promise<void> | undefined,
     signal?: AbortSignal,
   ): Promise<JobRpcResult<"start"> | WorkflowStartFailure> {
     let outcome: WorkflowStartFailure["outcome"] = "definitely-not-started";

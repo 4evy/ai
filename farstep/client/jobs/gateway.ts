@@ -44,6 +44,7 @@ import { connectHelperEffect } from "../../transport/connection/bun";
 export interface GatewayConnection {
   backend: "local" | "ssh";
   platform: "linux" | "macos";
+  requiredCapabilities: readonly string[];
   transport: HelperConfig;
 }
 
@@ -80,7 +81,7 @@ export class Gateway {
   readonly #lifetime: Lifetime;
   readonly #presence: GatewayPresence;
   #closing: Promise<void> | undefined;
-  #onRegistered: (() => void) | undefined;
+  #releaseCompletions: (() => void) | undefined;
 
   private constructor(
     helper: HelperConnection,
@@ -109,10 +110,6 @@ export class Gateway {
       (tool, args, timeoutMs) => this.#callEffect(tool, args, timeoutMs),
       () => this.#closed,
       () => this.close(),
-      () => {
-        this.#onRegistered?.();
-        this.#onRegistered = undefined;
-      },
     );
   }
 
@@ -154,11 +151,7 @@ export class Gateway {
     const deliver = (notification: JobCompletionNotification) => {
       // Unsubscribed harnesses leave completions pending at the broker
       if (!onCompletion) return;
-      if (!gateway) {
-        queued.push(notification);
-        return;
-      }
-      if (!gateway.#presence.registered) {
+      if (!gateway || gateway.#releaseCompletions) {
         queued.push(notification);
         return;
       }
@@ -236,9 +229,10 @@ export class Gateway {
           activation,
           lifetime,
         );
-        gateway.#onRegistered = () => {
-          for (const notification of queued.splice(0)) deliver(notification);
-        };
+        if (onCompletion)
+          gateway.#releaseCompletions = () => {
+            for (const notification of queued.splice(0)) deliver(notification);
+          };
         return gateway;
       }),
     );
@@ -303,11 +297,10 @@ export class Gateway {
     return this.#presence.openEffect(input, onFailure);
   }
 
-  openCoordination(
-    input: CoordinationOpen,
-    onFailure: (error: unknown) => void,
-  ): Promise<void> {
-    return this.#presence.open(input, onFailure);
+  enableCompletionDelivery(): void {
+    const release = this.#releaseCompletions;
+    this.#releaseCompletions = undefined;
+    release?.();
   }
 
   coordination(

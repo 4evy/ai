@@ -119,11 +119,10 @@ async function openGateway(
   installationId?: string,
 ): Promise<ClientRoute> {
   const scope: JobScope = { scopeId, owner, projectDir: connection.target.cwd };
-  const active = { closed: false, failure: undefined as unknown };
+  const active = { closed: false };
   const assertCurrent = (current: JobScope) => {
     if (active.closed || current !== scope)
       throw new Error("CLI route was released. No operations were replayed");
-    if (active.failure !== undefined) throw active.failure;
   };
   const routes = new JobRoutes<JobScope, ToolConnection>({
     isCurrent: (current) => !active.closed && current === scope,
@@ -132,9 +131,6 @@ async function openGateway(
     project: (target) => target.target.cwd,
     transport: (target, current) =>
       attempt(() => target.gateway(current.scopeId, current.owner)),
-    failure: (_scope, _connection, error) => {
-      active.failure = error;
-    },
     closeFailure: (error) => {
       console.error(error);
     },
@@ -160,7 +156,7 @@ interface ClientRoute {
   gateway: Gateway;
   routes: JobRoutes<JobScope, ToolConnection>;
   scope: JobScope;
-  active: { closed: boolean; failure: unknown };
+  active: { closed: boolean };
   assertCurrent(scope: JobScope): void;
 }
 
@@ -292,16 +288,6 @@ export class ToolClient implements AsyncDisposable {
       installationId: this.state.installationId,
     };
     await reserveState(this.recordPath(input.name), record);
-    await this.gateway.openCoordination(
-      {
-        project: this.route.scope.projectDir,
-        sessionId: "cli",
-        agentId: this.state.owner.slice("remote:cli:".length),
-      },
-      (error) => {
-        this.route.active.failure = error;
-      },
-    );
     const started = await this.gateway.request({
       op: "start",
       spec,

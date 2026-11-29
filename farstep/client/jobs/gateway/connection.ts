@@ -1,14 +1,12 @@
 import { recordSchema } from "@ai/values/schema/input";
 import { Effect } from "effect";
 import * as v from "valibot";
-import { COORDINATION_CAPABILITY } from "#farstep/protocol/coordination";
 import type { HelperConnection } from "#farstep/transport/connection/bun";
 import {
   gatewayEnvironmentSchema,
   JOB_CAPABILITIES,
   SCRIPT_CAPABILITY,
 } from "../../../protocol/jobs/gateway";
-import { WORKFLOW_CAPABILITY } from "../../../protocol/workflow/workflow";
 import type { GatewayConnection } from "../gateway";
 
 const recoveryEnvironmentSchema = v.object({
@@ -30,8 +28,7 @@ export const gatewayEnvironmentEffect = Effect.fnUntraced(function* (
     );
   for (const capability of [
     ...JOB_CAPABILITIES.filter((value) => launch || value !== SCRIPT_CAPABILITY),
-    WORKFLOW_CAPABILITY,
-    COORDINATION_CAPABILITY,
+    ...connection.requiredCapabilities,
   ]) {
     if (!helper.identity.capabilities.includes(capability))
       return yield* Effect.fail(

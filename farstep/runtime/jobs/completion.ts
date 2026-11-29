@@ -16,7 +16,7 @@ export class CompletionChannel {
 
   constructor(
     private readonly broker: JobBrokerClient,
-    private readonly coordination: CoordinationRegistry,
+    private readonly coordination: CoordinationRegistry | undefined,
     private readonly server: Server,
     private readonly owner: string,
   ) {}
@@ -26,7 +26,7 @@ export class CompletionChannel {
     const pending = Deferred.makeUnsafe<void, Error>();
     this.acknowledgments.set(notification.completionId, pending);
     try {
-      await this.coordination.observeJob(notification.snapshot);
+      await this.coordination?.observeJob(notification.snapshot);
       await this.server.notification({
         method: JOB_COMPLETION_METHOD,
         params: { notification },

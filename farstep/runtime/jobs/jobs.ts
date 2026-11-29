@@ -198,7 +198,11 @@ async function refreshCoordinationJobs(
   }
 }
 
-export async function runJobs(scopeId: string, owner: string): Promise<void> {
+export async function runJobs(
+  scopeId: string,
+  owner: string,
+  withCoordination: boolean,
+): Promise<void> {
   await using lifetime = new Lifetime("sequential");
   const directory = await scopeDirectory(scopeId, owner);
   const identity = await loadIdentity();
@@ -212,18 +216,20 @@ export async function runJobs(scopeId: string, owner: string): Promise<void> {
       (client) => Effect.sync(() => client.close()),
     ),
   );
-  const coordination = await lifetime.run(
-    Effect.acquireRelease(
-      attempt(() =>
-        CoordinationRegistry.create({
-          owner,
-          scopeId,
-          installationId: identity.installationId,
-        }),
-      ),
-      (registry) => attempt(() => registry.close()).pipe(Effect.orDie),
-    ),
-  );
+  const coordination = withCoordination
+    ? await lifetime.run(
+        Effect.acquireRelease(
+          attempt(() =>
+            CoordinationRegistry.create({
+              owner,
+              scopeId,
+              installationId: identity.installationId,
+            }),
+          ),
+          (registry) => attempt(() => registry.close()).pipe(Effect.orDie),
+        ),
+      )
+    : undefined;
   const actions = new JobActions(
     broker,
     directory,
@@ -260,9 +266,10 @@ export async function runJobs(scopeId: string, owner: string): Promise<void> {
   gateway.registerHandshake(register);
   const requireHandshake = () => completion.requireHandshake();
   registerSystemTools(register, requireHandshake, completion.disconnected.signal);
-  coordination.register(register, requireHandshake, (jobs) =>
-    refreshCoordinationJobs(coordination, jobs),
-  );
+  if (coordination)
+    coordination.register(register, requireHandshake, (jobs) =>
+      refreshCoordinationJobs(coordination, jobs),
+    );
   const guarded = guardTools(register, requireHandshake);
   gateway.registerWorkflows(guarded);
   gateway.registerActions(guarded);

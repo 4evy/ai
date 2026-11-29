@@ -107,7 +107,7 @@ function executeCommand(options: Command, native: Native): Promise<void> {
       },
       jobs: async (request) => {
         await assertActivated("jobs");
-        await runJobs(request.scope, request.owner);
+        await runJobs(request.scope, request.owner, request.coordination);
       },
       status: () => writeResult(management.status()),
       doctor: (request) => writeResult(doctor(request)),

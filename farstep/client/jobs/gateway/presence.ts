@@ -30,7 +30,6 @@ export class GatewayPresence {
     ) => Effect.Effect<unknown, unknown>,
     private readonly isClosed: () => boolean,
     private readonly close: () => Promise<void>,
-    private readonly onRegistered: () => void,
   ) {}
 
   get registered(): boolean {
@@ -68,16 +67,11 @@ export class GatewayPresence {
               );
             this.#registered = true;
             yield* this.#scheduleHeartbeatEffect();
-            this.onRegistered();
           }),
         ),
       );
       return this.#coordination;
     });
-  }
-
-  open(input: CoordinationOpen, onFailure: (error: unknown) => void): Promise<void> {
-    return run(this.openEffect(input, onFailure));
   }
 
   async request(

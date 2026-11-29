@@ -8,6 +8,7 @@ import * as v from "valibot";
 // Increment when the documented script globals or command contract changes
 export const SCRIPT_API = "cmd-env-effect-v1";
 export const SCRIPT_CAPABILITY = `typescript-${SCRIPT_API}`;
+export const STANDALONE_JOBS_CAPABILITY = "standalone-jobs-v1";
 export const generationSchema = v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/u));
 
 export const JOB_CAPABILITIES = [

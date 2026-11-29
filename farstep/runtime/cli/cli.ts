@@ -137,6 +137,7 @@ const parser = or(
       action: constant("jobs"),
       scope: option("--scope", text),
       owner: option("--owner", text),
+      coordination: option("--coordination"),
     }),
   ),
   command(

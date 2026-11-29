@@ -238,6 +238,12 @@ service. Job exit or an inspection failure closes the listener and SSH channels.
 Retrieval verifies transport integrity, not whether an application has finished
 writing its result.
 
+The shell CLI uses `farstep jobs` without a shared registry: its jobs don't
+appear in `farstep work list`. OMP passes `--coordination` to publish its
+session and job metadata for claims and handoffs. Both modes use the same
+broker and verify job identity on reconnect. Upgrade client and helper
+together when leaving a release that required coordination for every launch.
+
 ## Bound job output without discarding recovery records
 
 Each job bounds pending output persistence to 1 MiB and 256 chunks. Pipe
