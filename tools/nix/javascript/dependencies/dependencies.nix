@@ -8,11 +8,11 @@
   autoPatchelfHook,
 }:
 let
-  manifest = lib.trivial.importJSON ../../../package.json;
-  workspaceManifests = map (path: ../../.. + "/${path}/package.json") manifest.workspaces.packages;
-  localManifests = workspaceManifests ++ [ ../../../farstep/sky/package.json ];
+  manifest = lib.trivial.importJSON ../../../../package.json;
+  workspaceManifests = map (path: ../../../.. + "/${path}/package.json") manifest.workspaces.packages;
+  localManifests = workspaceManifests ++ [ ../../../../farstep/sky/package.json ];
   localNames = map (path: (lib.trivial.importJSON path).name) localManifests;
-  patches = lib.attrsets.mapAttrs (_: path: ../../.. + "/${path}") manifest.patchedDependencies;
+  patches = lib.attrsets.mapAttrs (_: path: ../../../.. + "/${path}") manifest.patchedDependencies;
   manifestPaths = [
     "package.json"
   ]
@@ -39,18 +39,18 @@ let
           "os"
           "cpu"
           "libc"
-        ] (_: null)) (lib.trivial.importJSON (../../.. + "/${path}"))
+        ] (_: null)) (lib.trivial.importJSON (../../../.. + "/${path}"))
       )
     );
   platform = if stdenv.hostPlatform.isDarwin then "darwin" else "linux";
   arch = if stdenv.hostPlatform.isAarch64 then "arm64" else "x64";
-  forHost = import ./platform-filter.nix { inherit lib stdenv; } ./platforms.json;
+  forHost = import ./platform.nix { inherit lib stdenv; } ../platforms.json;
 in
 assert lib.asserts.assertMsg (manifest.packageManager == "bun@${bun.version}")
   "The JavaScript workspace requires ${manifest.packageManager}, but Nix supplies bun@${bun.version}";
 stdenv.mkDerivation {
   pname = "ai-javascript-dependencies";
-  inherit (lib.trivial.importJSON ../../../packages/values/package.json) version;
+  inherit (lib.trivial.importJSON ../../../../packages/values/package.json) version;
   outputs = [
     "out"
     "production"
@@ -58,12 +58,12 @@ stdenv.mkDerivation {
   # Ignore scripts, exports, and other metadata that cannot affect installation
   src = runCommand "ai-dependency-manifests" { } ''
     mkdir -p "$out"
-    cp ${../../../bun.lock} "$out/bun.lock"
+    cp ${../../../../bun.lock} "$out/bun.lock"
     ${lib.strings.concatMapStringsSep "\n" (path: ''
       install -Dm644 ${dependencyManifest path} "$out"/${lib.strings.escapeShellArg path}
     '') manifestPaths}
     ${lib.strings.concatMapStringsSep "\n" (path: ''
-      install -Dm644 ${../../.. + "/${path}"} "$out"/${lib.strings.escapeShellArg path}
+      install -Dm644 ${../../../.. + "/${path}"} "$out"/${lib.strings.escapeShellArg path}
     '') (builtins.attrValues manifest.patchedDependencies)}
   '';
   bunDeps = bun2nix.fetchBunDeps {
@@ -71,7 +71,7 @@ stdenv.mkDerivation {
     # Filter before extraction so foreign native binaries never enter the cache
     bunNix =
       args:
-      lib.attrsets.filterAttrs forHost (callPackage ./bun.nix (args // { copyPathToStore = _: null; }));
+      lib.attrsets.filterAttrs forHost (callPackage ../bun.nix (args // { copyPathToStore = _: null; }));
     overrides = bun2nix.patchedDependenciesToOverrides { patchedDependencies = patches; };
   };
   nativeBuildInputs = [

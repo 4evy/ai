@@ -33,7 +33,7 @@ runCommand "ai-shared-${metadata.version}"
   ''
     mkdir -p "$out"
     cp -R ${modules}/. "$out/"
-    bash ${./link-dependencies.sh} ${ai-javascript-dependencies.production} "$out/node_modules"
+    bash ${./dependencies/link.sh} ${ai-javascript-dependencies.production} "$out/node_modules"
     mkdir -p "$out/node_modules/@ai"
     for package in values runtime toolkit; do
       ln -s "../../packages/$package" "$out/node_modules/@ai/$package"

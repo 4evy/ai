@@ -27,7 +27,7 @@ stdenvNoCC.mkDerivation {
   dontConfigure = true;
 
   postPatch = ''
-    bash ${../../tools/nix/javascript/link-dependencies.sh} \
+    bash ${../../tools/nix/javascript/dependencies/link.sh} \
       ${farstep-javascript.dependencies} "$PWD/node_modules"
     ln -s ${ai-module-compiler-dependencies}/node_modules/vite node_modules/vite
     mkdir -p node_modules/@ai

@@ -65,7 +65,7 @@ runCommand "ai-javascript-${metadata.version}"
     cp -R ${farstep-javascript.modules}/. "$out/"
     chmod u+w "$out/farstep"
     ln -s ${farstep-javascript.skyTypes}/farstep/sky "$out/farstep/sky"
-    bash ${./link-dependencies.sh} ${ai-javascript-dependencies.production} "$out/node_modules"
+    bash ${./dependencies/link.sh} ${ai-javascript-dependencies.production} "$out/node_modules"
     mkdir -p "$out/node_modules/@ai" "$out/node_modules/@oai"
     for package in values runtime toolkit; do
       ln -s ${ai-shared}/packages/"$package" "$out/node_modules/@ai/$package"

@@ -24,9 +24,9 @@ stdenv.mkDerivation {
   bunDeps = bun2nix.fetchBunDeps {
     bunNix =
       args:
-      lib.filterAttrs (import ./platform-filter.nix { inherit lib stdenv; } (
-        directory + "/platforms.json"
-      )) (callPackage (directory + "/bun.nix") args);
+      lib.filterAttrs (import ./platform.nix { inherit lib stdenv; } (directory + "/platforms.json")) (
+        callPackage (directory + "/bun.nix") args
+      );
   };
   strictDeps = true;
   nativeBuildInputs = [

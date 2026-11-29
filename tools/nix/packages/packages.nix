@@ -31,9 +31,9 @@ let
         inherit (pkgs) bun;
       };
       bun2nix = bunTools;
-      ai-javascript-dependencies = self.callPackage ../javascript/dependencies.nix { };
+      ai-javascript-dependencies = self.callPackage ../javascript/dependencies/dependencies.nix { };
       ai-module-compiler-dependencies =
-        (self.callPackage ../javascript/locked-dependencies.nix { })
+        (self.callPackage ../javascript/dependencies/locked.nix { })
           ../javascript/compiler;
       ai-shared = self.callPackage ../javascript/shared.nix { };
       ai-javascript = self.callPackage ../javascript/javascript.nix { };

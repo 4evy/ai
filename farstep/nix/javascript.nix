@@ -58,7 +58,7 @@ let
         done
       '';
   skyTypes = source [ ../sky ];
-  dependencies = (callPackage ../../tools/nix/javascript/locked-dependencies.nix { }) ../dependencies;
+  dependencies = (callPackage ../../tools/nix/javascript/dependencies/locked.nix { }) ../dependencies;
 in
 runCommand "farstep-javascript-${metadata.version}"
   {
@@ -80,7 +80,7 @@ runCommand "farstep-javascript-${metadata.version}"
     ln -s ${skyTypes}/farstep/sky "$out/farstep/sky"
     # Keep Farstep and its shared packages in one module-resolution tree
     cp -R ${ai-shared.modules}/. "$out/"
-    bash ${../../tools/nix/javascript/link-dependencies.sh} ${dependencies} "$out/node_modules"
+    bash ${../../tools/nix/javascript/dependencies/link.sh} ${dependencies} "$out/node_modules"
     mkdir -p "$out/node_modules/@ai" "$out/node_modules/@oai"
     for package in values runtime toolkit; do
       ln -s "../../packages/$package" "$out/node_modules/@ai/$package"

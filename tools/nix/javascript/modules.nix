@@ -43,7 +43,7 @@ stdenvNoCC.mkDerivation {
   };
   buildPhase = ''
     runHook preBuild
-    bash ${./link-dependencies.sh} ${ai-module-compiler-dependencies} node_modules
+    bash ${./dependencies/link.sh} ${ai-module-compiler-dependencies} node_modules
     mkdir -p node_modules/@ai
     ln -s "$PWD/packages/values" node_modules/@ai/values
     ${lib.strings.concatMapStringsSep "\n" (project: ''
