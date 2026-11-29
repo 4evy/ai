@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { readFileSync } from "node:fs";
 import { flushObservability } from "@ai/runtime/effect/effect";
 import { errorMessage } from "@ai/values/error/error";
 import { schemaJsonSchema } from "@ai/values/schema/json";
@@ -65,7 +66,7 @@ async function main() {
   }
   if (values.help) {
     process.stdout.write(
-      "farstep-tools --state DIRECTORY < request.json\nfarstep-tools --discover\n\nUse discover for the validated JSON action schema and approval metadata.\nConnect once with target (local or OpenSSH destination) and absolute cwd.\nThe private state directory pins helper installation, scope, owner, and native job identities.\nKeep it for observe, reconnect, retrieve, forward, and stop from another invocation.\nLaunch names are single-use. A lost launch reply must be observed, never replayed.\nRemote targets require OpenSSH batch authentication, Bash, and activated Farstep.\nLocal targets require Bun, Bash, and activated Farstep. No installation is performed.\nForward requires launch.ready.port with host 127.0.0.1 and a live ready job.\nRun forward in a managed local process, then stop that process to release its listener.\nRetrieve accepts regular files up to 16 MiB and verifies source/staged SHA-256.\nexpectedSha256:null creates a new destination, a hash permits replacing matching content.\n",
+      readFileSync(new URL("./data/help.txt", import.meta.url), "utf8"),
     );
     return;
   }
