@@ -1,15 +1,12 @@
 import { fileURLToPath } from "node:url";
 import { Lifetime } from "@ai/runtime/effect/effect";
-import { McpSession } from "@ai/toolkit/mcp/session/session";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { Effect, Record as Records } from "effect";
 import type { HelperIdentity } from "farstep/protocol/identity";
-import { helperHandshakeSchema, structuredResult } from "farstep/protocol/identity";
-import { boundRequest } from "farstep/transport/bounds";
-import * as v from "valibot";
 import { MAX_RESPONSE_BYTES } from "../../protocol/desktop/desktop";
+import { acquireHelperSession } from "./session";
 
 export interface HelperConnection extends AsyncDisposable {
   identity: HelperIdentity;
@@ -77,25 +74,14 @@ export const connectHelperEffect = Effect.fnUntraced(function* (
     options.onNotification?.(notification.method, notification.params);
   };
   if (options.onClose) client.onclose = options.onClose;
-  const { session, value: identity } = yield* McpSession.acquireEffect(
+  const { session, value: identity } = yield* acquireHelperSession(
     client,
     relayTransport(config, options),
     {
       closedMessage: "Helper channel is closed",
       timeout: config.timeout ?? 30_000,
       timeoutMessage: "Helper call timed out",
-      requestMode: "request",
-      beforeCall: boundRequest,
-      operation: { name: "helper.call", component: "helper" },
     },
-    (session) =>
-      Effect.gen(function* () {
-        const handshake = yield* session.callEffect("helper.handshake", {}, 30_000);
-        return yield* Effect.try({
-          try: () => v.parse(helperHandshakeSchema, structuredResult(handshake)),
-          catch: (error) => error,
-        });
-      }),
   );
   return {
     identity,
