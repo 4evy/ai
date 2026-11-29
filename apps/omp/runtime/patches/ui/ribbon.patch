@@ -24,15 +24,15 @@ diff --git a/packages/tui/src/theme/schema.ts b/packages/tui/src/theme/schema.ts
 diff --git a/packages/tui/src/theme/theme.ts b/packages/tui/src/theme/theme.ts
 --- a/packages/tui/src/theme/theme.ts
 +++ b/packages/tui/src/theme/theme.ts
-@@ -5,6 +5,7 @@
- import { adjustHsv, mixHex } from "@oh-my-pi/pi-utils/color";
- import { BG_DEFAULT, type ColorDepth, colorHex, FG_DEFAULT, fgSgr, bgSgr, isLightColor, normalizeHex } from "./color";
- import type { Theme } from "./contract";
+@@ -16,6 +16,7 @@
+ 	underlineSgr,
+ } from "./color";
+ import type { EmojiSupport, Theme } from "./contract";
 +import { renderThemeRule } from "./rules";
  import {
  	BACKGROUND_KEYS,
  	type ColorValue,
-@@ -21,6 +22,8 @@
+@@ -32,6 +33,8 @@
  	readonly depth?: ColorDepth;
  	/** Symbol preset chosen in settings; wins over the theme file's `symbols.preset`. */
  	readonly symbolPreset?: SymbolPreset;
@@ -40,8 +40,8 @@ diff --git a/packages/tui/src/theme/theme.ts b/packages/tui/src/theme/theme.ts
 +	readonly terminalDark?: boolean;
  	/** Shift `toolDiffAdded` from green toward blue (red–green color blindness). */
  	readonly colorBlindMode?: boolean;
- }
-@@ -151,7 +154,11 @@
+ 	/** How the terminal draws emoji-capable glyphs; picks their form in the symbol table (default conservative). */
+@@ -172,7 +175,11 @@
  			const value = declared[key as keyof typeof declared];
  			if (value !== undefined) colors[key] = resolveColorValue(value, vars);
  		}
@@ -54,7 +54,7 @@ diff --git a/packages/tui/src/theme/theme.ts b/packages/tui/src/theme/theme.ts
  		const ansi = json.terminal?.ansi?.map(value => resolveColorValue(value, vars));
  		if (options.colorBlindMode) {
  			const added = colors.toolDiffAdded;
-@@ -197,6 +204,10 @@
+@@ -226,6 +233,10 @@
  		});
  	}
  
@@ -68,7 +68,7 @@ diff --git a/packages/tui/src/theme/theme.ts b/packages/tui/src/theme/theme.ts
 diff --git a/packages/tui/src/theme/contract.ts b/packages/tui/src/theme/contract.ts
 --- a/packages/tui/src/theme/contract.ts
 +++ b/packages/tui/src/theme/contract.ts
-@@ -69,5 +69,7 @@
+@@ -83,5 +83,7 @@
  	fgSgr(color: string): string;
  	/** Hex a color key stands for (gradients, accent blends); throws for unknown keys. */
  	hex(color: string): string;
@@ -79,7 +79,7 @@ diff --git a/packages/tui/src/theme/contract.ts b/packages/tui/src/theme/contrac
 diff --git a/packages/tui/src/term/painters/layout.ts b/packages/tui/src/term/painters/layout.ts
 --- a/packages/tui/src/term/painters/layout.ts
 +++ b/packages/tui/src/term/painters/layout.ts
-@@ -176,13 +176,14 @@
+@@ -177,13 +177,14 @@
  	const theme = cx.theme;
  	const line = theme.symbols.box.horizontal;
  	const text = styledText(theme, label);
@@ -103,7 +103,7 @@ diff --git a/packages/tui/src/term/painters/layout.ts b/packages/tui/src/term/pa
 diff --git a/packages/coding-agent/src/ui/styles/composer/shapes.ts b/packages/coding-agent/src/ui/styles/composer/shapes.ts
 --- a/packages/coding-agent/src/ui/styles/composer/shapes.ts
 +++ b/packages/coding-agent/src/ui/styles/composer/shapes.ts
-@@ -262,7 +262,7 @@
+@@ -287,7 +287,7 @@
  	sideBorders: false,
  	paddingX: 1,
  	sideWidth: paddingX => paddingX,
@@ -157,7 +157,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/frame.ts b/packages/codin
 diff --git a/packages/coding-agent/src/ui/styles/messages/divider.ts b/packages/coding-agent/src/ui/styles/messages/divider.ts
 --- a/packages/coding-agent/src/ui/styles/messages/divider.ts
 +++ b/packages/coding-agent/src/ui/styles/messages/divider.ts
-@@ -31,7 +31,9 @@
+@@ -23,7 +23,9 @@
  	const rule = Math.min(term.ruleWidth ?? 10, cx.width - visibleWidth(label) - 1);
  	// A label that runs past the width is cut there either way: rows never exceed it.
  	if (rule < 1) return truncate(painted, cx.width);
@@ -171,28 +171,25 @@ diff --git a/packages/coding-agent/src/ui/styles/messages/divider.ts b/packages/
 diff --git a/packages/tui/src/theme/runtime.ts b/packages/tui/src/theme/runtime.ts
 --- a/packages/tui/src/theme/runtime.ts
 +++ b/packages/tui/src/theme/runtime.ts
-@@ -109,7 +109,12 @@
- 	}
- 
- 	get options(): ThemeOptions {
--		return { depth: this.#depth, symbolPreset: this.#symbolPreset, colorBlindMode: this.#colorBlindMode };
-+		return {
-+			depth: this.#depth,
-+			symbolPreset: this.#symbolPreset,
-+			colorBlindMode: this.#colorBlindMode,
+@@ -124,6 +124,7 @@
+ 			colorBlindMode: this.#colorBlindMode,
+ 			emoji: this.#emoji,
+ 			styledUnderlines: this.#styledUnderlines,
 +			terminalDark: this.#appearance === "dark",
-+		};
+ 		};
  	}
  
- 	#autoName(): string {
-@@ -140,7 +145,9 @@
- 	#absorb(capabilities: Pick<TerminalCapabilities, "truecolor" | "colors" | "dark">): boolean {
+@@ -156,10 +157,12 @@
+ 	#absorb(capabilities: ThemeCapabilities): boolean {
  		const depth = depthOf(capabilities);
  		const appearance = capabilities.dark ? "dark" : "light";
--		const changed = depth !== this.#depth || (this.#auto && appearance !== this.#appearance);
 +		const background = currentTheme().json;
 +		const transparent = background.colors.statusLineBg === "" && !background.terminal?.background;
-+		const changed = depth !== this.#depth || ((this.#auto || transparent) && appearance !== this.#appearance);
- 		this.#depth = depth;
- 		this.#appearance = appearance;
- 		return changed;
+ 		const { emoji, styledUnderlines } = capabilities;
+ 		const changed =
+ 			depth !== this.#depth ||
+-			(this.#auto && appearance !== this.#appearance) ||
++			((this.#auto || transparent) && appearance !== this.#appearance) ||
+ 			emoji.vs16Wide !== this.#emoji.vs16Wide ||
+ 			emoji.bareFits !== this.#emoji.bareFits ||
+ 			styledUnderlines !== this.#styledUnderlines;

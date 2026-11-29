@@ -1,3 +1,4 @@
+import { formatAiuCredits } from "@oh-my-pi/pi-coding-agent/session/aiu-billing";
 import type {
   BillingSummaryPresentation,
   StatusLinePresentation,
@@ -32,19 +33,28 @@ function billingSummary(
   const premium = normalizePremiumRequests(options.premiumRequests);
   const advisor = options.advisor?.cost ?? 0;
   const tree = options.subagentCost ?? 0;
+  const { aiu, forkBaseline } = options;
   if (
     !options.cost &&
     !tree &&
     !advisor &&
     !options.usingSubscription &&
     !premium &&
-    !options.pricingPeriod
+    !options.pricingPeriod &&
+    !aiu &&
+    !forkBaseline
   )
     return undefined;
 
   const parts: string[] = [];
   let shownSubscription: boolean | undefined;
-  if (options.cost || options.pricingPeriod || tree || options.usingSubscription) {
+  if (
+    options.cost ||
+    options.pricingPeriod ||
+    tree ||
+    options.usingSubscription ||
+    forkBaseline
+  ) {
     parts.push(`$${options.cost.toFixed(options.digits)}`);
     shownSubscription = options.usingSubscription;
   }
@@ -52,6 +62,15 @@ function billingSummary(
     parts.push(`(+${tree.toFixed(options.digits)})`);
   if (options.pricingPeriod) parts.push(options.pricingPeriod === "peak" ? "↑" : "↓");
   if (premium) parts.push(`★ ${formatNumber(premium)}`);
+  if (aiu) parts.push(`${formatAiuCredits(aiu, options.digits)} cr`);
+  if (forkBaseline) {
+    const held = forkBaseline.own + forkBaseline.subagents;
+    const previous: string[] = [];
+    if (held) previous.push(`$${held.toFixed(options.digits)}`);
+    if (forkBaseline.aiu)
+      previous.push(`${formatAiuCredits(forkBaseline.aiu, options.digits)} cr`);
+    if (previous.length) parts.push(`[${previous.join(" ")}]`);
+  }
   if (advisor && options.advisor) {
     const amount = advisor.toFixed(options.digits);
     const spend =

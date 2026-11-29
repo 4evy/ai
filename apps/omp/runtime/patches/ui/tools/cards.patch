@@ -1,17 +1,17 @@
 diff --git a/packages/coding-agent/src/ui/styles/tools/block.ts b/packages/coding-agent/src/ui/styles/tools/block.ts
 --- a/packages/coding-agent/src/ui/styles/tools/block.ts
 +++ b/packages/coding-agent/src/ui/styles/tools/block.ts
-@@ -21,7 +21,8 @@ import { truncate } from "@oh-my-pi/pi-tui/text/width";
- import { SPINNER_INTERVAL_MS } from "@oh-my-pi/pi-tui/term/painters/spinner";
+@@ -27,7 +27,8 @@
+ import { spinnerIndex } from "@oh-my-pi/pi-tui/term/painters/spinner";
  import { imageLabel, paintImage } from "@oh-my-pi/pi-tui/term/painters/image";
  import { terminalPaddingX } from "../terminal-padding";
 -import { tint, tintRow } from "./default";
 +import { toolBorder } from "./default";
 +import { frameRows } from "./frame";
  import { imageLink, resultPictures } from "./file-common";
- import { lookFor, type ToolProps, toolProps } from "./look";
- 
-@@ -105,9 +106,7 @@ function paintAllocated(node: UiNode, cx: PaintContext, rows: number): Block {
+ import { bodySpans, paintPresenterRows } from "../figures/presented";
+ import { type HubRecentLine, recentActivityRow } from "../pickers/agent-hub";
+@@ -116,9 +117,7 @@
  		return {
  			rows: [truncate(`${compactGlyph(node, props, cx, true)} ${text}`, cx.width)],
  		};
@@ -21,24 +21,41 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/block.ts b/packages/codin
 +	return { rows: frameRows(theme, cx.width, { head: text, sections: [] }) };
  }
  
- /** An extension presenter's compact presentation: glyph and label (or the summary), then its rows. */
-@@ -182,10 +181,9 @@ function paintLookRows(node: UiNode, cx: PaintContext): Block {
+ /**
+@@ -261,10 +260,12 @@
  	// A look that does not animate draws its still frame in the transcript (its spinner never ticks there).
- 	const still = look.animated || look.clocked ? cx : withContext(cx, { reduceMotion: true });
+ 	const still = look.animated || look.clocked ? cx : withContext(cx, { reduceMotion: true, spinnerInterval: 0 });
  	if (look.boxed) {
 -		const inner = look.paint(node, withContext(still, { width: Math.max(1, cx.width - 2) }));
 +		const inner = look.paint(node, withContext(still, { width: Math.max(1, cx.width - 4) }));
  		if (inner.rows.length === 0) return EMPTY_BLOCK;
 -		const key = tint(toolProps(node));
 -		const rows = ["", ...inner.rows.map(row => ` ${row}`), ""].map(row => tintRow(cx.theme, key, row, cx.width));
-+		const rows = frameRows(cx.theme, cx.width, { sections: [{ lines: inner.rows }], border: toolBorder(toolProps(node)) });
- 		return { rows };
++		const rows = frameRows(cx.theme, cx.width, {
++			sections: [{ lines: inner.rows }],
++			border: toolBorder(toolProps(node)),
++		});
+ 		return { rows, ...(inner.heading === undefined ? {} : { heading: inner.heading + 1 }) };
  	}
  	const paddingX = look.inset ? terminalPaddingX() : 0;
 diff --git a/packages/coding-agent/src/ui/styles/tools/default.ts b/packages/coding-agent/src/ui/styles/tools/default.ts
 --- a/packages/coding-agent/src/ui/styles/tools/default.ts
 +++ b/packages/coding-agent/src/ui/styles/tools/default.ts
-@@ -19,7 +19,7 @@ import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
+@@ -1,10 +1,9 @@
+ /**
+  * `default`: the generic tool card (tools without a presenter of their own).
+  *
+- * A state-tinted block padded by one cell and one row: the status glyph and
+- * the label, then (collapsed) the args summary under a `└─` and the output's
+- * first four lines with an expand hint, or (expanded) an `Args` tree and the
+- * whole output.
++ * A rounded frame with the status glyph and label in its top edge, then
++ * (collapsed) the args summary under a `└─` and the output's first four
++ * lines with an expand hint, or (expanded) an `Args` tree and the whole output
+  *
+  * Reads: `title`, `status`, `tone`, `collapsed`, `term.args`, `term.expanded`;
+  * the body's `ansi` (output) or `text` (a note such as "(no output)"), and
+@@ -19,7 +18,7 @@
  import { argsSummaryCells, visibleArgKeys } from "../../tools/args";
  import { ansiLines } from "@oh-my-pi/pi-tui/term/painters/ansi";
  import { resultPictures } from "./file-common";
@@ -47,7 +64,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/default.ts b/packages/cod
  import { jsonTreeRows } from "./json-tree";
  import { defineToolLook, isExpanded, type ToolProps, toolProps } from "./look";
  
-@@ -59,6 +59,7 @@ export interface DefaultCard {
+@@ -59,6 +58,7 @@
  	readonly titleColor?: string;
  	/** Background key of the tint (none: untinted). */
  	readonly tint?: string;
@@ -55,46 +72,53 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/default.ts b/packages/cod
  	readonly args?: unknown;
  	readonly expanded: boolean;
  	/** Body nodes: `ansi` output, `text` notes. */
-@@ -125,18 +126,16 @@ function bodyRows(card: DefaultCard, theme: Theme, content: number): string[] {
+@@ -125,18 +125,22 @@
  	return rows;
  }
  
--/** The rows of a generic card at `width`: padded by one cell and one row, tinted. */
+-/** A generic card at `width`: padded by one cell and one row, tinted; its heading is the pad and the (wrapped) title. */
 +/** Stroke of a generic or extension tool frame */
 +export function toolBorder(props: ToolProps): string {
 +	return props.status === "error" && props.tone !== "info" ? "error" : "dim";
 +}
 +
-+/** The rows of a generic card at `width`. */
- export function defaultCardRows(theme: Theme, card: DefaultCard, width: number): string[] {
++/** A generic card at `width`, with its title in the first frame row */
+ export function defaultCard(theme: Theme, card: DefaultCard, width: number): Block {
 -	const content = Math.max(1, width - 2);
-+	const content = Math.max(1, frameInner(width));
- 	const head = `${card.glyph} ${theme.fg(card.titleColor ?? "accent", card.title)}`;
--	const lines = [head, ...bodyRows(card, theme, content)];
--	const rows = [tintRow(theme, card.tint, "", width)];
--	for (const line of lines) {
--		for (const row of line === "" ? [""] : wrap(line, content))
--			rows.push(tintRow(theme, card.tint, ` ${row}`, width));
+-	const row = (text: string): string => tintRow(theme, card.tint, ` ${text}`, width);
+-	const pad = tintRow(theme, card.tint, "", width);
+-	const title = wrap(`${card.glyph} ${theme.fg(card.titleColor ?? "accent", card.title)}`, content).map(row);
+-	const rows = [pad, ...title];
+-	for (const line of bodyRows(card, theme, content)) {
+-		for (const part of line === "" ? [""] : wrap(line, content)) rows.push(row(part));
 -	}
--	rows.push(tintRow(theme, card.tint, "", width));
--	return rows;
-+	return frameRows(theme, width, { head, sections: [{ lines: bodyRows(card, theme, content) }], border: card.border, bg: card.tint });
+-	rows.push(pad);
+-	return { rows, heading: 1 + title.length };
++	const content = Math.max(1, frameInner(width));
++	const head = `${card.glyph} ${theme.fg(card.titleColor ?? "accent", card.title)}`;
++	const rows = frameRows(theme, width, {
++		head,
++		sections: [{ lines: bodyRows(card, theme, content) }],
++		border: card.border,
++		bg: card.tint,
++	});
++	return { rows, heading: 1 };
  }
  
  function paintDefault(node: UiNode, cx: PaintContext): Block {
-@@ -150,7 +149,7 @@ function paintDefault(node: UiNode, cx: PaintContext): Block {
- 				glyph: statusGlyph(node, cx),
- 				title: styledText(cx.theme, props.title),
- 				titleColor: props.tone === "info" ? "muted" : "accent",
--				tint: tint(props),
-+				border: toolBorder(props),
- 				args: props.term?.args,
- 				expanded: isExpanded(props),
- 				body: drawnPictures.length > 0 ? children.filter(child => !drawnPictures.includes(child)) : children,
+@@ -149,7 +153,7 @@
+ 			glyph: statusGlyph(node, cx),
+ 			title: styledText(cx.theme, props.title),
+ 			titleColor: props.tone === "info" ? "muted" : "accent",
+-			tint: tint(props),
++			border: toolBorder(props),
+ 			args: props.term?.args,
+ 			expanded: isExpanded(props),
+ 			body: drawnPictures.length > 0 ? children.filter(child => !drawnPictures.includes(child)) : children,
 diff --git a/packages/coding-agent/src/ui/styles/tools/legacy.ts b/packages/coding-agent/src/ui/styles/tools/legacy.ts
 --- a/packages/coding-agent/src/ui/styles/tools/legacy.ts
 +++ b/packages/coding-agent/src/ui/styles/tools/legacy.ts
-@@ -9,7 +9,8 @@ import type { Block, PaintContext } from "@oh-my-pi/pi-tui/term/paint";
+@@ -4,7 +4,8 @@
  import { EMPTY_BLOCK } from "@oh-my-pi/pi-tui/term/paint";
  import { paintRows } from "../../extensions/render-output";
  import type { LegacyTerm, ToolRenderPart } from "../../tools/legacy";
@@ -104,7 +128,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/legacy.ts b/packages/codi
  import { defineToolLook, toolProps } from "./look";
  
  /** The rows of a tool's drawn parts at `width`. */
-@@ -22,12 +23,11 @@ export function legacyPartRows(cx: PaintContext, parts: readonly ToolRenderPart[
+@@ -17,12 +18,11 @@
  function paintLegacy(node: UiNode, cx: PaintContext): Block {
  	const term = toolProps(node).term as Partial<LegacyTerm> | undefined;
  	const width = cx.width;
@@ -122,15 +146,29 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/legacy.ts b/packages/codi
 diff --git a/packages/coding-agent/src/ui/styles/transcript/read-group.ts b/packages/coding-agent/src/ui/styles/transcript/read-group.ts
 --- a/packages/coding-agent/src/ui/styles/transcript/read-group.ts
 +++ b/packages/coding-agent/src/ui/styles/transcript/read-group.ts
-@@ -1,5 +1,5 @@
+@@ -1,14 +1,13 @@
  /**
 - * `read-group`: a run of reads with the standard prose inset. No read yet:
-+ * `read-group`: a run of reads with a framed summary. No read yet:
-  * `• Read`. One read: `✔ Read src/a.ts:1-20` (status glyph, accent path) with
-  * usage indented below. Several: `• Read (2)` over a branch tree of rows
-  * (dim directory, colored file name, muted selectors, a status glyph unless
-@@ -24,7 +24,7 @@ import {
- } from "../../transcript/read-group";
+- * `• Read`. One read: `✔ Read src/a.ts:1-20` (status glyph, then the path)
+- * with usage indented below. Several: `• Read (2)` over a branch tree of rows
+- * (a status glyph unless it succeeded, then the path) with each request's
+- * usage under its last row. The single head, tree rows and preview titles paint
+- * their path alike: dim directory, colored file name (a URL whole), muted selectors.
++ * `read-group`: a run of reads with a framed summary. No read yet: `• Read`.
++ * One read: `✔ Read src/a.ts:1-20` with usage indented below. Several:
++ * `• Read (2)` over a branch tree with a glyph for each non-success status
++ * and usage under each request. Titles and rows use the same path styling:
++ * dim directory, colored file name (a URL whole), muted selectors.
+  * At the edge, content previews are framed code or Markdown cells titled
+  * `Read <path>`, three rows while folded, each followed by its read's usage.
+  * A presenter's compact read keeps its glyph and label at the edge over its rows;
+- * a concise read (`display.toolActivity: concise`) is its recent-activity row.
++ * a concise read (`display.toolActivity: concise`) is its recent-activity row
+  * Reads {@link ReadGroupTerm}.
+  */
+ import type { UiNode } from "@oh-my-pi/pi-tui";
+@@ -29,7 +28,7 @@
+ import { recentActivityRow } from "../pickers/agent-hub";
  import { codeCellRows, markdownCellRows } from "../tools/code-cell";
  import { fileLink, webLink } from "../tools/file-common";
 -import { frameInner, hangingWrap, statusIcon } from "../tools/frame";
@@ -138,8 +176,8 @@ diff --git a/packages/coding-agent/src/ui/styles/transcript/read-group.ts b/pack
  import { defineToolLook, toolProps } from "../tools/look";
  import { pathText } from "../tools/search";
  
-@@ -124,20 +124,19 @@ function paintReadGroup(node: UiNode, cx: PaintContext): Block {
- 		};
+@@ -123,25 +122,20 @@
+ 		return { rows: [truncate(`${mark} ${label}`, width), ...paintPresenterRows(compact.rows, cx)] };
  	}
  	const bullet = theme.symbols.symbol("format.bullet");
 -	const pad = " ".repeat(terminalPaddingX());
@@ -148,36 +186,43 @@ diff --git a/packages/coding-agent/src/ui/styles/transcript/read-group.ts b/pack
 +	const summary = (head: string, lines: readonly string[] = []) => frameRows(theme, width, { head, sections: [{ lines }] });
 +	const indent = "  ";
  	const previews = (term.previews ?? []).flatMap(preview => previewRows(cx, preview, width));
--	if (!term.count) return { rows: wrap(`${pad}${bullet} ${title(cx)}`, width) };
+-	const bulletPrefix = `${pad}${bullet} `;
+-	const bulletHang = " ".repeat(visibleWidth(bulletPrefix));
+-	if (!term.count) return { rows: hangingWrap(bulletPrefix, bulletHang, title(cx), width) };
 +	if (!term.count) return { rows: summary(`${bullet} ${title(cx)}`) };
  	if (term.count === 1) {
 -		const rows: string[] = [];
  		const single = term.single;
 -		if (single) {
--			rows.push(...wrap(`${pad}${glyph(cx, single.status)} ${title(cx)} ${headPath(cx, single)}`.trimEnd(), width));
--			for (const usage of single.usage) rows.push(...wrap(theme.fg("dim", indent + usage), width));
+-			const prefix = `${pad}${glyph(cx, single.status)} `;
+-			rows.push(
+-				...hangingWrap(prefix, " ".repeat(visibleWidth(prefix)), `${title(cx)} ${readPath(cx, single)}`, width),
+-			);
+-			for (const usage of single.usage) rows.push(...hangingWrap(indent, indent, theme.fg("dim", usage), width));
 -		}
 -		return { rows: [...rows, ...previews] };
-+		return { rows: single
-+			? [...summary(`${glyph(cx, single.status)} ${title(cx)} ${headPath(cx, single)}`.trimEnd(),
-+				single.usage.map(usage => theme.fg("dim", usage))), ...previews]
-+			: previews };
++		if (!single) return { rows: previews };
++		const usage = single.usage.flatMap(line => hangingWrap(indent, indent, theme.fg("dim", line), content));
++		return {
++			rows: [...summary(`${glyph(cx, single.status)} ${title(cx)} ${readPath(cx, single)}`, usage), ...previews],
++		};
  	}
--	const rows = wrap(`${pad}${bullet} ${title(cx)}${theme.fg("dim", ` (${term.count})`)}`, width);
+-	const rows = hangingWrap(bulletPrefix, bulletHang, `${title(cx)}${theme.fg("dim", ` (${term.count})`)}`, width);
 +	const rows: string[] = [];
  	const tree = term.tree ?? [];
  	const branch = theme.symbols.symbol("tree.branch");
  	const last = theme.symbols.symbol("tree.last");
-@@ -154,12 +153,12 @@ function paintReadGroup(node: UiNode, cx: PaintContext): Block {
+@@ -158,13 +152,13 @@
  				`${indent}${theme.fg("dim", connector)} `,
  				`${indent}${continuation} `,
- 				`${status}${rowPath(cx, row)}`,
+ 				`${status}${readPath(cx, row)}`,
 -				width,
 +				content,
  			),
  		);
--		for (const usage of row.usage) rows.push(...wrap(theme.fg("dim", `${indent}${continuation} ${usage}`), width));
-+		for (const usage of row.usage) rows.push(...wrap(theme.fg("dim", `${indent}${continuation} ${usage}`), content));
+ 		const usagePrefix = theme.fg("dim", `${indent}${continuation} `);
+-		for (const usage of row.usage) rows.push(...hangingWrap(usagePrefix, usagePrefix, theme.fg("dim", usage), width));
++		for (const usage of row.usage) rows.push(...hangingWrap(usagePrefix, usagePrefix, theme.fg("dim", usage), content));
  	});
 -	return { rows: [...rows, ...previews] };
 +	return { rows: [...summary(`${bullet} ${title(cx)}${theme.fg("dim", ` (${term.count})`)}`, rows), ...previews] };
@@ -187,7 +232,7 @@ diff --git a/packages/coding-agent/src/ui/styles/transcript/read-group.ts b/pack
 diff --git a/packages/coding-agent/src/ui/transcript/read-group.tsx b/packages/coding-agent/src/ui/transcript/read-group.tsx
 --- a/packages/coding-agent/src/ui/transcript/read-group.tsx
 +++ b/packages/coding-agent/src/ui/transcript/read-group.tsx
-@@ -849,7 +849,7 @@ interface GroupNodeProps {
+@@ -869,7 +869,7 @@
  }
  
  /**
@@ -196,16 +241,16 @@ diff --git a/packages/coding-agent/src/ui/transcript/read-group.tsx b/packages/c
   * failure's message after it); several `Read N files` over a row per file
   * and a section per previewed read.
   */
-@@ -979,7 +979,7 @@ function GroupNode(props: GroupNodeProps): JSXNode {
+@@ -992,7 +992,7 @@
  			name="read"
  			title="Read"
  			status={status}
 -			frame="inline"
-+			frame={props.compact ? "inline" : "card"}
++			frame="card"
  			collapsible={collapsible}
  			collapsed={collapsible ? !entries.some(entry => entry.expanded) : undefined}
  			preview={collapsible ? TRIMMED_BODY_PREVIEW : undefined}
-@@ -991,7 +991,7 @@ function GroupNode(props: GroupNodeProps): JSXNode {
+@@ -1004,7 +1004,7 @@
  			badges={head.badges}
  			tone={status === "error" ? "error" : undefined}
  			hidden={props.hidden}
@@ -217,11 +262,12 @@ diff --git a/packages/coding-agent/src/ui/transcript/read-group.tsx b/packages/c
 diff --git a/packages/coding-agent/src/ui/transcript/tool-block.tsx b/packages/coding-agent/src/ui/transcript/tool-block.tsx
 --- a/packages/coding-agent/src/ui/transcript/tool-block.tsx
 +++ b/packages/coding-agent/src/ui/transcript/tool-block.tsx
-@@ -674,12 +674,11 @@ export function toolNodeProps(input: ToolNodeInput): ToolNodeProps {
+@@ -710,13 +710,12 @@
  		: undefined;
  	const settled = status !== "pending" && status !== "running";
  	const tone: TspTone | undefined = input.interruptSkip ? "info" : view?.tone;
 -	const inline = compact || view?.inline === true;
+ 	const concise = presentation === "concise" ? input.activityLine : undefined;
  	return {
  		name: input.name,
  		title: head?.title ?? view?.label ?? input.label,
@@ -234,7 +280,7 @@ diff --git a/packages/coding-agent/src/ui/transcript/tool-block.tsx b/packages/c
 diff --git a/packages/tui/src/term/backend.ts b/packages/tui/src/term/backend.ts
 --- a/packages/tui/src/term/backend.ts
 +++ b/packages/tui/src/term/backend.ts
-@@ -607,8 +607,8 @@ export class TermBackend {
+@@ -986,8 +986,8 @@
  
  	/**
  	 * Share `capacity` rows among the live blocks `main[first + i]` (`live <= i < count`) whose rows
@@ -245,7 +291,7 @@ diff --git a/packages/tui/src/term/backend.ts b/packages/tui/src/term/backend.ts
  	 * `capacity - 1` keep one each under a summary row; returns how many blocks that row stands for.
  	 */
  	#allocate(
-@@ -642,12 +642,21 @@ export class TermBackend {
+@@ -1021,12 +1021,21 @@
  			summary += u - lo + 1;
  		}
  		let left = capacity - (summary > 0 ? 1 : 0);

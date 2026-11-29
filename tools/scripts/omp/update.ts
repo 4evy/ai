@@ -45,6 +45,7 @@ async function verifyInstalledPatches(): Promise<void> {
   for (const [name, patch] of [
     ["pi-coding-agent", "agent/agent.patch"],
     ["pi-tui", "tui/tui.patch"],
+    ["pi-utils", "utils/utils.patch"],
   ] as const) {
     await using workspace = await mkdtempDisposable(
       join(tmpdir(), "omp-published-check-"),

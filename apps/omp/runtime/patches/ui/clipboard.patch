@@ -1,7 +1,7 @@
 diff --git a/packages/coding-agent/src/modes/controllers/input-controller.ts b/packages/coding-agent/src/modes/controllers/input-controller.ts
 --- a/packages/coding-agent/src/modes/controllers/input-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/input-controller.ts
-@@ -643,6 +643,10 @@
+@@ -702,6 +702,10 @@
  			this.toggleThinkingBlockVisibility();
  			return true;
  		}
@@ -12,8 +12,8 @@ diff --git a/packages/coding-agent/src/modes/controllers/input-controller.ts b/p
  		if (km.matches(key, "app.history.search")) {
  			this.ctx.showHistorySearch();
  			return true;
-@@ -3141,6 +3145,25 @@
- 		}
+@@ -3171,6 +3175,25 @@
+ 		this.#copyWithPreview(this.#caretLine().text, "Copied line");
  	}
  
 +	/** Copy viewed-agent prose without reasoning or tool output */
@@ -37,7 +37,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/input-controller.ts b/p
 +
  	/** Copy current prompt text to system clipboard. */
  	handleCopyPrompt(): void {
- 		const text = this.ctx.composer.text();
+ 		this.#copyWithPreview(this.ctx.composer.text(), "Copied");
 diff --git a/packages/coding-agent/src/config/keybindings/app-keybindings.ts b/packages/coding-agent/src/config/keybindings/app-keybindings.ts
 --- a/packages/coding-agent/src/config/keybindings/app-keybindings.ts
 +++ b/packages/coding-agent/src/config/keybindings/app-keybindings.ts
@@ -46,10 +46,10 @@ diff --git a/packages/coding-agent/src/config/keybindings/app-keybindings.ts b/p
  	"app.clipboard.copyLine": true;
  	"app.clipboard.copyPrompt": true;
 +	"app.clipboard.copyResponse": true;
- 	"app.agents.hub": true;
- 	"app.session.new": true;
- 	"app.session.tree": true;
-@@ -187,6 +188,10 @@
+ 	"app.transcript.pageUp": true;
+ 	"app.transcript.pageDown": true;
+ 	"app.transcript.halfPageUp": true;
+@@ -206,6 +207,10 @@
  		defaultKeys: "alt+shift+c",
  		description: "Copy prompt",
  	},
@@ -57,9 +57,9 @@ diff --git a/packages/coding-agent/src/config/keybindings/app-keybindings.ts b/p
 +		defaultKeys: [],
 +		description: "Copy latest visible agent response",
 +	},
- 	"app.session.new": {
- 		defaultKeys: [],
- 		description: "Create new session",
+ 	// Fullscreen screen mode only (`tui.screen`); inline, these keys reach the editor.
+ 	"app.transcript.pageUp": {
+ 		defaultKeys: "pageUp",
 diff --git a/packages/coding-agent/src/ui/keys/hotkeys.ts b/packages/coding-agent/src/ui/keys/hotkeys.ts
 --- a/packages/coding-agent/src/ui/keys/hotkeys.ts
 +++ b/packages/coding-agent/src/ui/keys/hotkeys.ts

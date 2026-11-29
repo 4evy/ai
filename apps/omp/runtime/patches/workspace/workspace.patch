@@ -1,7 +1,7 @@
 diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding-agent/src/tools/browser/launch.ts
 --- a/packages/coding-agent/src/tools/browser/launch.ts
 +++ b/packages/coding-agent/src/tools/browser/launch.ts
-@@ -46,6 +46,7 @@
+@@ -47,6 +47,7 @@
  import { withDownload } from "../../downloads/activity";
  import { TOOL_TIMEOUTS } from "../tool-timeouts";
  import { findUserDataDirInArgs, gracefulKillTreeOnce, killTreeOnce, probeCdpResponse } from "./attach";
@@ -9,17 +9,17 @@ diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding
  
  export const DEFAULT_VIEWPORT = { width: 1365, height: 768, deviceScaleFactor: 1.25 };
  
-@@ -733,7 +734,7 @@
- 		const staleActivePort = pipe ? await readActivePort(activePortFile) : undefined;
- 		if (userDataDir) await seedOwnedProfilePreferences(userDataDir);
- 		const executablePath = await ensureChromiumExecutable();
+@@ -851,7 +852,7 @@
+ 		if (!launchArgs.some(arg => arg.startsWith("--user-agent="))) {
+ 			launchArgs.push(...(await userAgentArgs(executablePath)));
+ 		}
 -		const browser = await puppeteer.launch({
 +		const browser = await launchBrowser(puppeteer, {
  			headless: opts.headless,
  			defaultViewport: opts.headless ? initialViewport : null,
  			executablePath,
-@@ -912,10 +913,11 @@
- 		args: buildHeadlessLaunchArgs(vp),
+@@ -1030,10 +1031,11 @@
+ 		args: [...buildHeadlessLaunchArgs(vp, { headless: opts.headless }), ...(await userAgentArgs(executablePath))],
  		userDataDir: opts.userDataDir,
  	});
 -	return {
@@ -36,15 +36,15 @@ diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding
 diff --git a/packages/coding-agent/src/tools/browser/registry.ts b/packages/coding-agent/src/tools/browser/registry.ts
 --- a/packages/coding-agent/src/tools/browser/registry.ts
 +++ b/packages/coding-agent/src/tools/browser/registry.ts
-@@ -17,6 +17,7 @@
+@@ -23,6 +23,7 @@
  	removeUserDataDir,
- 	type UserAgentOverride,
+ 	type StealthState,
  } from "./launch";
 +import { adaptBrowserLaunch, assertBrowserAppReuseAllowed } from "./launch-adapter";
  import { reapOrphanSharedTargets, type SharedTargetScope } from "./orphan-registry";
  import type { RelayKind } from "./relay/kind";
- import { requestRelayRestart, UPDATE_RELAY_EXTENSION, waitForRelayExtension } from "./relay/probe";
-@@ -363,6 +364,7 @@
+ import {
+@@ -306,6 +307,7 @@
  	}
  	const appArgs = kind.args ?? [];
  	const reused = await findReusableCdp(exe, { signal: opts.signal, appArgs });
@@ -52,10 +52,10 @@ diff --git a/packages/coding-agent/src/tools/browser/registry.ts b/packages/codi
  	let cdpUrl: string;
  	let pid: number;
  	let subprocess: Subprocess | undefined;
-@@ -373,7 +375,8 @@
+@@ -315,7 +317,8 @@
  	} else {
  		const port = await findFreeCdpPort();
- 		const launchArgs = [...appArgs, `--remote-debugging-port=${port}`];
+ 		const launchArgs = [...buildSpawnArgs(exe, appArgs), `--remote-debugging-port=${port}`];
 -		const child = Bun.spawn([exe, ...launchArgs], {
 +		const launch = await adaptBrowserLaunch(exe, launchArgs, false, true);
 +		const child = Bun.spawn([launch.executablePath, ...launch.args], {
@@ -65,15 +65,15 @@ diff --git a/packages/coding-agent/src/tools/browser/registry.ts b/packages/codi
 diff --git a/packages/coding-agent/src/tools/browser/shared-daemon.ts b/packages/coding-agent/src/tools/browser/shared-daemon.ts
 --- a/packages/coding-agent/src/tools/browser/shared-daemon.ts
 +++ b/packages/coding-agent/src/tools/browser/shared-daemon.ts
-@@ -29,6 +29,7 @@
- import { throwIfAborted } from "../tool-errors";
+@@ -24,6 +24,7 @@
+ import { ToolError, throwIfAborted } from "../tool-errors";
  import { probeCdpStatus } from "./attach";
  import { discardOwnedProfileSessions, resolveSharedBrowserLaunchSpec, seedOwnedProfilePreferences } from "./launch";
 +import { browserDaemonName } from "./launch-adapter";
  import type { SharedTargetScope } from "./orphan-registry";
  import { describeUnit, isLiveUnit, type UnitIdentity, UnitLease } from "./unit-lease";
  
-@@ -92,7 +93,7 @@
+@@ -74,7 +75,7 @@
  
  /** Stable unit key of the shared automation browser. */
  export function sharedBrowserDaemonName(headless: boolean): string {

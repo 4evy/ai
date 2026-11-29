@@ -43,7 +43,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-goal.ts b/packages/coding-a
 diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 --- a/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 +++ b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
-@@ -2140,6 +2140,7 @@
+@@ -2147,6 +2147,7 @@
  					settings: session.settings,
  					cwd: session.sessionManager.getCwd(),
  					output: commandOutput => output({ type: "command_output", text: commandOutput }),
@@ -54,16 +54,16 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
 diff --git a/packages/coding-agent/src/slash-commands/builtin-modes.ts b/packages/coding-agent/src/slash-commands/builtin-modes.ts
 --- a/packages/coding-agent/src/slash-commands/builtin-modes.ts
 +++ b/packages/coding-agent/src/slash-commands/builtin-modes.ts
-@@ -340,6 +340,8 @@
+@@ -278,6 +278,8 @@
  		name: "goal",
  		icon: "goal",
  		description: "Toggle goal mode (persistent autonomous objective for this session)",
 +		acpDescription: "Manage the session goal: set, show, pause, resume, drop, or adjust its budget",
 +		acpInputHint: "[objective|set <objective>|show|pause|resume|drop|budget <N|off>]",
- 		subcommands: [
- 			{ name: "set", description: "Set or replace the goal", usage: "<objective>" },
- 			{ name: "show", description: "Show current goal details" },
-@@ -356,6 +358,10 @@
+ 		subcommands: subcommands({
+ 			set: ["Set or replace the goal", "<objective>"],
+ 			show: "Show current goal details",
+@@ -294,6 +296,10 @@
  			const state = runtime.ctx.session.getGoalModeState();
  			return state ? `Goal: ${state.goal.status} (${shortDetail(state.goal.objective)})` : "Goal: off";
  		},
@@ -71,18 +71,18 @@ diff --git a/packages/coding-agent/src/slash-commands/builtin-modes.ts b/package
 +			if (!runtime.runGoalCommand) throw new Error("Goal management is unavailable in this host.");
 +			await runtime.output(await runtime.runGoalCommand(command.args));
 +		},
- 		handleTui: async (command, runtime) => {
- 			await runWithDetachedDraft(command, runtime, () =>
- 				runtime.ctx.handleGoalModeCommand(command.args || undefined, runtime.input),
+ 		handleTui: draftModeHandler((ctx, prompt, input) => ctx.handleGoalModeCommand(prompt, input)),
+ 	},
+ 	{
 diff --git a/packages/coding-agent/src/slash-commands/types.ts b/packages/coding-agent/src/slash-commands/types.ts
 --- a/packages/coding-agent/src/slash-commands/types.ts
 +++ b/packages/coding-agent/src/slash-commands/types.ts
-@@ -78,6 +78,8 @@
+@@ -63,6 +63,8 @@
  	signal?: AbortSignal;
  	/** Emit text to the operator. TUI maps to `ctx.showStatus`, ACP to `sessionUpdate`. */
  	output: (text: string) => Promise<void> | void;
 +	/** Execute text-mode `/goal` through the host's existing goal controller */
 +	runGoalCommand?: (args: string) => Promise<string>;
+ 	/** Show a titled read-only listing; absent where the host has no report surface (callers then use `output`). */
+ 	report?: (title: string, text: string) => void;
  	/** Re-advertise the available command list (no-op outside ACP). */
- 	refreshCommands: () => Promise<void> | void;
- 	/**

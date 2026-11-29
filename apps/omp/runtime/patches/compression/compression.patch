@@ -25,10 +25,10 @@ diff --git a/packages/coding-agent/src/ssh/file-transfer.ts b/packages/coding-ag
 +	opts: RemoteFileWriteOptions,
 +) => Promise<RemoteFileTransfer>;
 +
- /** Resolve the remote account's HOME without shell-expanding any caller-supplied path. */
- export async function remoteHomeDirectory(
- 	target: SSHConnectionTarget,
-@@ -108,21 +121,28 @@
+ /**
+  * Identity of the host account `target` connects to: the one key the HOME cache
+  * and `ssh://` edit mirrors share. The alias name is a label, not part of the
+@@ -258,18 +271,26 @@
  	remotePath: string,
  	opts: RemoteFileReadOptions,
  ): Promise<RemoteFileReadResult> {
@@ -44,10 +44,7 @@ diff --git a/packages/coding-agent/src/ssh/file-transfer.ts b/packages/coding-ag
  	const command =
  		`head -c ${opts.maxBytes + 1} ${p} || { s=$?; ` +
  		`if [ ! -e ${p} ] && [ ! -L ${p} ]; then exit ${REMOTE_MISSING_EXIT}; fi; exit $s; }`;
--	const args = await buildRemoteCommand(target, wrapInPosixShell(shell, command));
--	using child = ptree.spawn(["ssh", ...args], {
--		signal: ptree.combineSignals(opts.signal, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS),
--	});
+-	using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts);
 -	// Drain stdout before awaiting exit so a full pipe can't deadlock the child.
 -	const raw = await child.bytes();
 +	let raw: Uint8Array;
@@ -56,17 +53,15 @@ diff --git a/packages/coding-agent/src/ssh/file-transfer.ts b/packages/coding-ag
 +		if (transfer) {
 +			raw = await transfer.read(shell, command, opts.maxBytes + 1);
 +		} else {
-+			const args = await buildRemoteCommand(target, wrapInPosixShell(shell, command));
-+			using child = ptree.spawn(["ssh", ...args], {
-+				signal: ptree.combineSignals(opts.signal, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS),
-+			});
++			using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts);
++			// Drain stdout before awaiting exit so a full pipe can't deadlock the child.
 +			raw = await child.bytes();
 +			await child.exitedCleanly;
 +		}
  	} catch (error) {
  		if (error instanceof ptree.NonZeroExitError && error.exitCode === REMOTE_MISSING_EXIT) {
  			throw Object.assign(new Error(error.message, { cause: error }), { code: "ENOENT" });
-@@ -167,6 +187,7 @@
+@@ -314,6 +335,7 @@
  	if (remotePath.endsWith("/")) {
  		throw new Error("ssh://: destination is a directory path (trailing '/'); ssh:// write requires a file path");
  	}
@@ -74,7 +69,7 @@ diff --git a/packages/coding-agent/src/ssh/file-transfer.ts b/packages/coding-ag
  	const dest = quotePosixArgument(remotePath);
  	const tmp = quotePosixArgument(`${remotePath}.omp-tmp.${crypto.randomUUID()}`);
  	// Stage stdin into the temp first (so the remote never blocks on an unread
-@@ -182,18 +203,22 @@
+@@ -329,14 +351,18 @@
  	const command =
  		`t=${tmp}; trap 'rm -f -- "$t"' 0; ` +
  		`mkdir -p -- "$(dirname "$t")" && ` +
@@ -85,20 +80,12 @@ diff --git a/packages/coding-agent/src/ssh/file-transfer.ts b/packages/coding-ag
  		`elif [ -e ${dest} ] && [ ! -L ${dest} ]; then echo 'ssh://: destination is a special file (not a regular file)' >&2; exit 1; ` +
  		`else mv "$t" ${dest}; fi; ` +
  		`}`;
--	const args = await buildRemoteCommand(target, wrapInPosixShell(shell, command), { allowStdin: true });
--	using child = ptree.spawn(["ssh", ...args], {
--		stdin: content,
--		signal: ptree.combineSignals(opts.signal, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS),
--	});
+-	using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts, content);
 -	await child.exitedCleanly;
 +	if (transfer) {
 +		await transfer.write(shell, command, content);
 +	} else {
-+		const args = await buildRemoteCommand(target, wrapInPosixShell(shell, command), { allowStdin: true });
-+		using child = ptree.spawn(["ssh", ...args], {
-+			stdin: content,
-+			signal: ptree.combineSignals(opts.signal, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS),
-+		});
++		using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts, content);
 +		await child.exitedCleanly;
 +	}
  }

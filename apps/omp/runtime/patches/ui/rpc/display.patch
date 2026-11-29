@@ -7,7 +7,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-compat.ts b/packages/coding
  
  /**
   * Slice canonical append-history for the Pi-compatible `get_entries` command.
-@@ -9,15 +10,16 @@
+@@ -9,6 +10,7 @@
   * - no `since` → all entries in append order;
   * - `since` → entries strictly after the matching durable entry;
   * - unknown `since` → throws; the caller maps it to an explicit RPC failure;
@@ -15,7 +15,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-compat.ts b/packages/coding
   * - always passes through the current `leafId` unchanged.
   */
  export function selectRpcEntries(
- 	entries: readonly SessionEntry[],
+@@ -16,8 +18,8 @@
  	leafId: string | null,
  	since?: string,
  ): { entries: SessionEntry[]; leafId: string | null } {
@@ -56,7 +56,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  import { calculateTokensPerSecond } from "../../utils/token-rate";
  import {
  	formatPersistenceDurabilityFailure,
-@@ -2942,7 +2943,7 @@
+@@ -2978,7 +2979,7 @@
  			// =================================================================
  
  			case "get_messages": {
@@ -76,15 +76,16 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts b/package
  import type {
  	RpcAgentSessionEventFrame,
  	RpcDeltaAssistantMessageEvent,
-@@ -82,6 +83,7 @@
+@@ -81,6 +82,7 @@
+  * splits one message across two ids.
   */
  export class RpcSessionEventForwarder {
 +	readonly #display = new RpcThoughtDisplay();
  	#filter: Set<string> | undefined;
  	#messageUpdates: RpcMessageUpdates = "full";
  	#messageCount = 0;
- 	/** Ids of started, unfinished messages. External records (advisor cards, IRC) nest inside a streaming reply. */
-@@ -102,6 +104,10 @@
+@@ -101,6 +103,10 @@
+ 
  	forward(event: AgentSessionEvent): void {
  		const frame = this.#stamp(toWireEvent(event));
 +		this.#display.forward(frame, this.#send);
@@ -94,7 +95,6 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts b/package
  		if (this.#filter && !this.#filter.has(frame.type)) return;
  		if (frame.type === "message_update" && this.#messageUpdates === "delta") {
  			this.#output({
- 				...frame,
 @@ -111,7 +117,7 @@
  			return;
  		}
@@ -107,7 +107,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts b/package
 diff --git a/packages/ai/src/providers/openai-shared.ts b/packages/ai/src/providers/openai-shared.ts
 --- a/packages/ai/src/providers/openai-shared.ts
 +++ b/packages/ai/src/providers/openai-shared.ts
-@@ -3267,6 +3267,7 @@
+@@ -3386,6 +3386,7 @@
  	if (!block.thinking) delta = delta.replace(/^\n+/, "");
  	if (!delta) return;
  	block.thinking += delta;

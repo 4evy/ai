@@ -1,17 +1,17 @@
 diff --git a/packages/coding-agent/src/ui/status/format.ts b/packages/coding-agent/src/ui/status/format.ts
 --- a/packages/coding-agent/src/ui/status/format.ts
 +++ b/packages/coding-agent/src/ui/status/format.ts
-@@ -8,6 +8,7 @@
- import { formatNumber, normalizePremiumRequests } from "@oh-my-pi/pi-utils";
- import type { TspTone } from "@oh-my-pi/pi-wire";
+@@ -10,6 +10,7 @@
  import { shortenPath } from "../../utils/render-utils";
+ import { type AiuTotals, formatAiuCredits } from "../../session/aiu-billing";
+ import type { SessionSpend } from "../../session/session-entries";
 +import { getStatusLinePresentation } from "./presentation";
  
  /** How full the context window reads. */
  export type ContextLevel = "normal" | "warning" | "purple" | "error";
-@@ -72,7 +73,9 @@
-  * its unit printed once, subagent spend, the pricing period, premium requests
-  * and advisor spend. Undefined when there is nothing to bill.
+@@ -78,7 +79,9 @@
+  * its unit printed once, subagent spend, the pricing period, premium requests,
+  * AI credits and advisor spend. Undefined when there is nothing to bill.
   */
 -export function billingSummary(billing: Billing, symbols: SymbolSet): string | undefined {
 +export function billingSummary(billing: Billing, symbols: SymbolSet, availableWidth?: number): string | undefined {
@@ -23,7 +23,7 @@ diff --git a/packages/coding-agent/src/ui/status/format.ts b/packages/coding-age
 diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-agent/src/ui/status/segments.ts
 --- a/packages/coding-agent/src/ui/status/segments.ts
 +++ b/packages/coding-agent/src/ui/status/segments.ts
-@@ -23,6 +23,7 @@
+@@ -26,6 +26,7 @@
  	formatContextUsage,
  } from "./format";
  import type { IconPiece, LookPiece, SegLook, TextPiece } from "./look";
@@ -31,9 +31,9 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  
  /** Settings after the preset is applied. */
  export interface EffectiveStatusSettings extends StatusLineSettings {
-@@ -195,9 +196,14 @@
- 		pieces.push({ icon: "fast", s: look, space: "before" });
- 		spans.push(span(` ${glyph(input, "icon.fast")}`, native));
+@@ -221,9 +222,14 @@
+ 		pieces.push({ icon, s: look, space: "before" });
+ 		spans.push(span(` ${input.symbols.icon(icon)}`, native));
  	}
 -	if (!compact && thinking.length > 0) pieces.push({ icon: "sep.dot", s: look, space: "none" }, ...thinking);
  	const level = showLevel ? thinkingWord(facts) : undefined;
@@ -48,30 +48,34 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  	if (facts.slowModeLabel) {
  		pieces.push({ icon: "sep.dot", s: "warning", space: "none" }, { t: facts.slowModeLabel, s: "warning" });
  		spans.push(span(`${glyph(input, "sep.dot")}${facts.slowModeLabel}`, "warning"));
-@@ -440,20 +446,29 @@
+@@ -489,22 +495,31 @@
  function costSeg(input: SegInput): SegView | null {
  	const { facts, symbols } = input;
- 	const own = Math.max(0, facts.usage.cost - (facts.usage.subagentCost ?? 0));
+ 	const { own, subagents, aiu } = spend(facts);
 -	const text = billingSummary(
 -		{
 -			cost: own,
--			subagentCost: Math.max(facts.subagentTreeCost ?? 0, facts.usage.subagentCost ?? 0),
+-			subagentCost: subagents,
 -			usingSubscription: facts.usingSubscription,
 -			premiumRequests: facts.usage.premiumRequests,
 -			digits: 2,
 -			pricingPeriod: facts.pricingPeriod,
 -			advisor: facts.advisorCost,
+-			aiu,
+-			forkBaseline: facts.forkBaseline,
 -		},
 -		symbols,
 -	);
 +	const billing = {
 +		cost: own,
-+		subagentCost: Math.max(facts.subagentTreeCost ?? 0, facts.usage.subagentCost ?? 0),
++		subagentCost: subagents,
 +		usingSubscription: facts.usingSubscription,
 +		premiumRequests: facts.usage.premiumRequests,
 +		digits: 2,
 +		pricingPeriod: facts.pricingPeriod,
 +		advisor: facts.advisorCost,
++		aiu,
++		forkBaseline: facts.forkBaseline,
 +	};
 +	const text = billingSummary(billing, symbols);
  	if (!text) return null;
@@ -91,7 +95,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  }
  
  function contextSeg(input: SegInput): SegView {
-@@ -652,8 +667,11 @@
+@@ -703,8 +718,11 @@
  			return gitSeg(input);
  		case "pr":
  			return prSeg(input);
@@ -105,7 +109,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  		case "token_in":
  			return statSeg(input, usage.input, "input", "statusLineSpend");
  		case "token_out":
-@@ -682,7 +700,7 @@
+@@ -733,7 +751,7 @@
  		case "cost":
  			return costSeg(input);
  		case "context_pct":
@@ -114,7 +118,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  		case "context_total": {
  			const window = facts.context.window;
  			if (!window) return null;
-@@ -766,8 +784,10 @@
+@@ -817,8 +835,10 @@
  			pieces.push({ t: name, s: lookAccent(input, "accent") });
  			return view(input, [span(name)], pieces, facts.pinned ? "pin" : undefined);
  		}
@@ -150,7 +154,7 @@ diff --git a/packages/coding-agent/src/ui/status/look.ts b/packages/coding-agent
 diff --git a/packages/coding-agent/src/ui/status/status-line.tsx b/packages/coding-agent/src/ui/status/status-line.tsx
 --- a/packages/coding-agent/src/ui/status/status-line.tsx
 +++ b/packages/coding-agent/src/ui/status/status-line.tsx
-@@ -47,6 +47,9 @@
+@@ -48,6 +48,9 @@
  /** Cells the path and the session title shrink to before they drop. */
  const ELASTIC_MIN = 8;
  
@@ -160,7 +164,7 @@ diff --git a/packages/coding-agent/src/ui/status/status-line.tsx b/packages/codi
  /** Terminal look facts of the panel. */
  export type StatusPanelLook = {
  	readonly placement: StatusPlacement;
-@@ -61,7 +64,7 @@
+@@ -62,7 +65,7 @@
  /** The bar's segments, in order, for `settings` over `facts`. */
  export function statusSegs(settings: StatusLineSettings, facts: StatusFacts): StatusSeg[] {
  	const effective = effectiveStatusSettings(settings);
@@ -169,7 +173,7 @@ diff --git a/packages/coding-agent/src/ui/status/status-line.tsx b/packages/codi
  	const collect = (ids: readonly StatusLineSegmentId[]) =>
  		ids.flatMap(id => {
  			if (badge && id === "subagents") return [];
-@@ -72,19 +75,11 @@
+@@ -73,19 +76,11 @@
  	const right = collect(effective.rightSegments);
  	const badges: StatusSeg[] = [];
  	if (badge) {
@@ -190,7 +194,7 @@ diff --git a/packages/coding-agent/src/ui/status/status-line.tsx b/packages/codi
  		});
  	}
  	if (facts.jobs > 0) {
-@@ -104,27 +99,25 @@
+@@ -105,27 +100,25 @@
  			},
  		});
  	}
@@ -222,7 +226,7 @@ diff --git a/packages/coding-agent/src/ui/status/status-line.tsx b/packages/codi
  			...(elastic ? { min: ELASTIC_MIN } : {}),
  			...view,
  		});
-@@ -174,6 +167,7 @@
+@@ -175,6 +168,7 @@
  /** Terminal look facts of a bar (`omp.status`). */
  export type StatusBarLook = {
  	readonly groups: "both" | "left";
@@ -230,7 +234,7 @@ diff --git a/packages/coding-agent/src/ui/status/status-line.tsx b/packages/codi
  	/** Segments of another bar to draw (the chrome's bars borrow the panel's). */
  	readonly segs?: readonly UiNode[];
  };
-@@ -245,7 +239,10 @@
+@@ -243,7 +237,10 @@
  		"top-rule-chip": top("top-rule-chip"),
  	};
  	const bottom = (groups: StatusBarLook["groups"]): UiNode =>
@@ -242,7 +246,7 @@ diff --git a/packages/coding-agent/src/ui/status/status-line.tsx b/packages/codi
  	const bottoms = { full: bottom("both"), left: bottom("left") };
  	const chrome: StatusChrome = {
  		composerStatus(cx, attachment, width) {
-@@ -263,7 +260,10 @@
+@@ -261,7 +258,10 @@
  				}}
  				role="omp.status"
  				transparent={() => props.settings().transparent === true}
@@ -257,7 +261,7 @@ diff --git a/packages/coding-agent/src/ui/status/status-line.tsx b/packages/codi
 diff --git a/packages/coding-agent/src/ui/status/composer-facts.tsx b/packages/coding-agent/src/ui/status/composer-facts.tsx
 --- a/packages/coding-agent/src/ui/status/composer-facts.tsx
 +++ b/packages/coding-agent/src/ui/status/composer-facts.tsx
-@@ -45,6 +45,7 @@
+@@ -53,6 +53,7 @@
  	context_pct: true,
  	context_total: true,
  	git: true,
@@ -265,7 +269,7 @@ diff --git a/packages/coding-agent/src/ui/status/composer-facts.tsx b/packages/c
  	tree: true,
  };
  const PINNED_PRIORITY = 1000;
-@@ -302,7 +303,7 @@
+@@ -313,7 +314,7 @@
  		const settings = effectiveStatusSettings(props.settings());
  		const state = props.facts();
  		const faint = state.focusedAgentId !== undefined;
@@ -274,7 +278,7 @@ diff --git a/packages/coding-agent/src/ui/status/composer-facts.tsx b/packages/c
  		const segs: JSXNode[] = [];
  		const push = (
  			key: string,
-@@ -338,11 +339,7 @@
+@@ -349,11 +350,7 @@
  		};
  		collect("left", settings.leftSegments);
  		// Live-work badges lead the right group: on its inner edge, they drop before any configured segment.
@@ -303,7 +307,7 @@ diff --git a/packages/coding-agent/src/ui/styles/status/status-line.ts b/package
  		if ("icon" in piece) {
  			const glyph = this.glyph(piece);
  			if (!glyph) return piece.else === undefined ? "" : this.style(piece.s, piece.else);
-@@ -159,17 +163,18 @@
+@@ -157,17 +161,18 @@
  	/** The look at `width` cells, cut from the end it names. */
  	row(look: SegLook, width: number): string {
  		const ellipsis = this.#theme.symbols.ellipsis;
@@ -326,7 +330,7 @@ diff --git a/packages/coding-agent/src/ui/styles/status/status-line.ts b/package
  		const first = rest[0];
  		if (!first || !("t" in first)) return truncate(full, width, ellipsis);
  		const plain = rest.map(piece => ("t" in piece ? piece.t : "")).join("");
-@@ -195,7 +200,8 @@
+@@ -193,7 +198,8 @@
  	const props = node.props() as { term?: StatusBarLook };
  	const groups = props.term?.groups ?? "both";
  	const segs = (props.term?.segs ?? node.children()).filter(child => child.kind === "seg");

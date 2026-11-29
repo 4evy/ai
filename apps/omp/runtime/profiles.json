@@ -27,6 +27,7 @@
       "ui/session/model.patch",
       "ui/ribbon.patch",
       "ui/renderer/hooks.patch",
+      "utils/archive-types.patch",
       "ui/extensions/views.patch"
     ]
   },

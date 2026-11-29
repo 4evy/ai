@@ -31,7 +31,10 @@ export default function skylight(api: ExtensionAPI) {
       api,
       tool,
       target ? skylightPresentation(tool.label, target) : {},
-      (result) => present(result, tool.name),
+      {
+        complete: (result, context) =>
+          present(result, context.sessionManager, tool.name),
+      },
     );
   }
   api.on("agent_start", (_event, ctx) => {

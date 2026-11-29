@@ -29,6 +29,7 @@ const repo = join(import.meta.dir, "../../../..");
 const targets = [
   { name: "pi-coding-agent", directory: "coding-agent", patch: "agent/agent.patch" },
   { name: "pi-tui", directory: "tui", patch: "tui/tui.patch" },
+  { name: "pi-utils", directory: "utils", patch: "utils/utils.patch" },
 ];
 
 const files = Effect.fnUntraced(function* (root: string) {
@@ -123,25 +124,34 @@ const publishExports = Effect.fnUntraced(function* (
     const publishedSource = await Bun.file(published).text();
     const manifest = v.parse(fields, JSON.parse(publishedSource));
     const { exports } = v.parse(manifestExports, manifest);
-    for (const [key, value] of Object.entries(old)) {
-      if (JSON.stringify(next[key]) !== JSON.stringify(value))
-        throw new Error(`SDK patch changed upstream export ${key}`);
+    for (const key of Object.keys(old)) {
+      if (!Object.hasOwn(next, key))
+        throw new Error(`SDK patch removed upstream export ${key}`);
     }
     for (const [key, value] of Object.entries(next)) {
-      if (Object.hasOwn(old, key)) continue;
-      if (Object.hasOwn(exports, key))
-        throw new Error(`Published export already exists: ${key}`);
+      const previous = old[key];
+      if (JSON.stringify(value) === JSON.stringify(previous)) continue;
       const entry = v.parse(sourceExport, value);
       if (!/^\.\/src\/.*\.tsx?$/.test(entry.types))
         throw new Error(`Unsupported SDK export types path: ${entry.types}`);
-      exports[key] = {
-        ...entry,
-        types: entry.types
-          .replace("./src/", "./dist/types/")
-          .replace(/\.tsx?$/, ".d.ts"),
-      };
+      const types = entry.types
+        .replace("./src/", "./dist/types/")
+        .replace(/\.tsx?$/, ".d.ts");
+      if (Object.hasOwn(old, key)) {
+        // A bare source export can opt into its existing published declaration
+        if (previous !== entry.import || entry.types !== previous)
+          throw new Error(`SDK patch changed upstream export ${key}`);
+        if (
+          exports[key] !== previous ||
+          !(await Bun.file(join(dirname(published), types)).exists())
+        )
+          throw new Error(`Published export differs or has no declaration: ${key}`);
+      } else if (Object.hasOwn(exports, key)) {
+        throw new Error(`Published export already exists: ${key}`);
+      }
+      exports[key] = { ...entry, types };
     }
-    // Keep the npm diff limited to the added exports
+    // Keep the npm diff limited to the patched exports
     const indent = /^\{\r?\n([\t ]+)"/.exec(publishedSource)?.[1] ?? "  ";
     const newline = publishedSource.includes("\r\n") ? "\r\n" : "\n";
     const trailing = publishedSource.endsWith("\n") ? newline : "";
@@ -200,6 +210,7 @@ const targetPatch = Effect.fnUntraced(function* (
 ) {
   const published = join(temporary, target.name);
   const expected = `${published}-patched`;
+  const path = join(runtimeRoot, "npm", target.patch);
   const packageArchive = `${published}.tgz`;
   yield* download(
     `https://registry.npmjs.org/@oh-my-pi/${target.name}/-/${target.name}-${version}.tgz`,
@@ -216,7 +227,9 @@ const targetPatch = Effect.fnUntraced(function* (
   );
   const oldSource = join(pristine, "packages", target.directory, "src");
   const nextSource = join(patched, "packages", target.directory, "src");
-  for (const file of yield* changedFiles(oldSource, nextSource)) {
+  const sources = yield* changedFiles(oldSource, nextSource);
+  if (sources.length === 0) return { path, content: yield* diff(published, expected) };
+  for (const file of sources) {
     const [source, npm] = yield* Effect.all(
       [bytes(join(oldSource, file)), bytes(join(published, "src", file))],
       { concurrency: "unbounded" },
@@ -262,10 +275,7 @@ const targetPatch = Effect.fnUntraced(function* (
       );
     yield* attempt((signal) => writeFile(destination, updated, { signal }));
   }
-  return {
-    path: join(runtimeRoot, "npm", target.patch),
-    content: yield* diff(published, expected),
-  };
+  return { path, content: yield* diff(published, expected) };
 });
 
 const downloadSource = Effect.fnUntraced(function* (
