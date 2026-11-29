@@ -2,11 +2,11 @@
 
 ## target
 
-Select `target: "local"` or an OpenSSH host/alias before executing. Each target
-and working directory has independent bindings. Use {{GUIDE_TOOL}} with the same
-target for its platform API. Use {{SYNC_TOOL}} to transfer files between
-machines. Do not move app handles or assume paths exist on another machine.
+Select `target: "local"` or an OpenSSH host/alias before execution. Each target
+and working directory keeps separate bindings. Call {{GUIDE_TOOL}} on that
+target for its API. Transfer files with {{SYNC_TOOL}}, never app handles. Paths
+need not match across machines.
 
-For browser control, load the "browser" topic before selecting a browser or tab.
-Wayland uses CUA for browsers and a separate monitor bridge for desktop input.
-Static guides do not start or provision Sky.
+Load "browser" before selecting a browser or tab. Wayland uses CUA for browsers
+and a monitor bridge for desktop input. Static guides neither start nor
+provision Sky.

@@ -1,38 +1,36 @@
 # Select and observe an app
 
-For browser work, call {{guideTool}} with {{browserGuide}} instead of selecting
-the browser as a native app. Browser inventory identifies available providers
-and profiles.
+For browsers, call {{guideTool}} with {{browserGuide}} to discover providers and
+profiles instead of selecting a native app.
 
-In {{skylightTool}}'s code parameter, begin a fresh runtime with inventory.
-cua is initialized automatically:
+Start a fresh {{skylightTool}} runtime with this inventory call in `code`.
+Skylight initializes `cua`:
 
 ``` js
 var inventory = await cua.getState();
 ```
 
-Read returned documentation and state before another call. Inventory can include
-errors or apps without windows. Failure does not prove absence. Choose the
-requested app's exact open window by its app and title, then set
-observedWindowId to its ID:
+Read returned documentation and state first. Inventory may contain errors or
+windowless apps; failure does not prove absence. Match the requested window by
+app and title. Set `observedWindowId` to its ID:
 
 ``` js
 var app = await cua.getApp({ windowId: observedWindowId });
 ```
 
-Do not choose the first window without checking it. cua.listWindows() also finds
-windows without an app entry. getApp does not launch apps on Windows. If the app
-has no window, call cua.computer.launch_app({ app: observedAppId }) with its
-inventory ID, refresh inventory, then select the requested window. Actions can
-change focus, and apps share the interactive desktop.
+Never assume the first window matches. `cua.listWindows()` includes windows
+without app entries. Windows `getApp` cannot launch apps. For a windowless app,
+call `cua.computer.launch_app({ app: observedAppId })` with its inventory ID,
+refresh inventory, then select the window. Actions can change focus on the
+shared interactive desktop.
 
-Observations emit output automatically. Windows screenshots are displayed by
-Sky. Do not wrap observations in nodeRepl.write or nodeRepl.emitImage. Use fresh
-targets and methods exposed for the selected app. Read "actions" before input.
+Sky displays observations and screenshots automatically. Do not wrap them in
+`nodeRepl.write` or `nodeRepl.emitImage`. Read "actions" before input; use
+fresh targets and the selected app’s methods.
 
-Skylight downloads its pinned ChatGPT computer-use runtime on first use. Native
-Windows x64 and Arm64 are supported. Run it in an unlocked interactive Windows
-session. Linux or WSL processes use the Linux backend.
+First use downloads the pinned ChatGPT computer-use runtime. Use an unlocked
+interactive Windows x64 or Arm64 session. Linux and WSL processes use the Linux
+backend.
 
-Use var for reusable top-level bindings and const inside loops. The REPL runs
+Use `var` for reusable bindings and `const` inside loops. The REPL runs
 JavaScript, not TypeScript.

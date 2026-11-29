@@ -1,10 +1,10 @@
 # Control Linux apps with Skylight
 
-Use Skylight for Linux UI when a dedicated API or CLI does not suffice. Call
-{{guideTool}} with {{startGuide}} first. Its Node REPL has persistent bindings.
-For Wayland monitor captures, display images with
-`await nodeRepl.emitImage(shot.bytes)` and text with `nodeRepl.write`. CUA
-observations for browsers and X11 apps emit output automatically. The selected
-target's guide identifies its backend and supported API. Honor the user's
-permissions and app-access policy. Capture after actions and inspect after
-uncertain input.
+Use Skylight for Linux UI tasks beyond a dedicated API or CLI. Respect user
+permissions and app-access policy.
+
+Call {{guideTool}} with {{startGuide}} for the target’s backend and API. The
+Node REPL retains bindings. On Wayland, display images with
+`await nodeRepl.emitImage(shot.bytes)` and text with `nodeRepl.write`. Browser
+and X11 CUA observations display automatically. Capture after actions; inspect
+after uncertain input.

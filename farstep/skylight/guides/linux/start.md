@@ -1,12 +1,12 @@
 # Capture the selected Wayland monitor
 
-For browser work, call {{guideTool}} with {{browserGuide}}. CUA is initialized
-automatically for browser providers, independently of monitor consent.
+For browsers, call {{guideTool}} with {{browserGuide}}. CUA initializes
+independently of monitor consent.
 
-Monitor capture and input need farstep running as the graphical user, an active
-Wayland session, its session bus and XDG_RUNTIME_DIR. Accessibility trees and
-native app/window targeting are unavailable on this monitor bridge. Initialize
-in {{skylightTool}}'s code parameter:
+The Wayland bridge captures monitors, not app windows or accessibility trees.
+Capture and input require Farstep running as the graphical user, an active
+Wayland session, its session bus, and `XDG_RUNTIME_DIR`. In {{skylightTool}}’s
+`code` parameter:
 
 ``` js
 var sky = (await import("@oai/sky")).sky;
@@ -14,15 +14,14 @@ var shots = await sky.get_screenshot();
 for (const shot of shots) await nodeRepl.emitImage(shot.bytes);
 ```
 
-Initialize once per runtime. Use var for reusable top-level bindings and const
-inside loops. The REPL runs JavaScript, not TypeScript.
+Initialize once per runtime. Use `var` for reusable bindings and `const` inside
+loops. The REPL runs JavaScript, not TypeScript.
 
-The first capture asks the user to choose a source and consent. Imports, guide
-reads and restore tokens grant no access.
+At first capture, the user selects a source and grants consent. Imports, guides,
+and restore tokens grant no access.
 
-Capture and input capabilities vary by desktop. Check helper inspection before
-choosing a method. If direct input needs an explicit output binding, obtain the
-user's output name and initialize with it:
+Inspect helper capabilities for this desktop. If direct input requires output
+binding, initialize with the user’s output name:
 
 ``` js
 var sky = (await import("@oai/sky")).sky;
@@ -30,10 +29,9 @@ var shots = await sky.get_screenshot({ outputName: userSelectedOutputName });
 for (const shot of shots) await nodeRepl.emitImage(shot.bytes);
 ```
 
-Set `userSelectedOutputName` to that exact name. Never choose the first
-discovered output. The user must select the same monitor in the portal. Later
-captures reuse the first capture's `outputName`. Reset before changing it or
-adding it to an existing capture binding. Read "actions" before input.
+Set `userSelectedOutputName` to that exact name, never the first discovered
+output. The user must choose the same portal monitor. Captures reuse the initial
+`outputName`; reset before adding or changing it. Read "actions" before input.
 
-Managed launches may use a separate workspace. Do not assume a launch changes
-the captured monitor. Display initial state and capture after each action.
+Managed launches may use another workspace without changing the captured
+monitor. Display initial state and recapture after each action.

@@ -5,69 +5,65 @@ initializes `cua` automatically. This guide works offline.
 
 ## Select the requested browser and profile
 
-Discover providers with {{skylightTool}} and {{browserInventory}}.
-Match the requested browser and profile to the returned inventory, including
-its exact ID. An installed browser need not have a connected CUA provider.
-Report a missing requested provider instead of silently choosing another.
-
-Set `observedBrowserId` to that inventory ID, then call {{skylightTool}} with:
+1. Discover providers with {{skylightTool}} and {{browserInventory}}.
+2. Match the requested browser and profile. Installation does not imply
+   connection. Report missing providers; never silently substitute another.
+3. Set `observedBrowserId` to the exact inventory ID, then call {{skylightTool}}
+   with:
 
 {{browserTabs}}
 
-Selection does not open a tab. Use the returned `browser.browserId` for later
-calls. Read the provider's returned documentation before using its APIs.
-To display it again, use `nodeRepl.write(await browser.documentation())`.
+Selection opens no tab. Keep the returned `browser.browserId`. Read the
+provider documentation before use; redisplay it with
+`nodeRepl.write(await browser.documentation())`.
 
 ## Bind an existing tab or create a requested one
 
-Match the requested tab by its current URL, title, and ID. Set `observedTabId`
-from that listing, then call {{skylightTool}} with {{browserTab}}.
+Match the current URL, title, and ID. Set `observedTabId` from the listing, then
+call {{skylightTool}} with {{browserTab}}.
 
-A string passed to `getTab` means a tab ID. For a URL, use
-`cua.getTab({ url: observedTabUrl }, { browser: browser.browserId })`.
-A user-supplied tab mention uses `cua.getTab({ mention: tabMentionUrl })` with
-the complete `plugin://...` URL. Do not substitute an unrelated tab.
+`getTab` treats strings as IDs. For URLs, use
+`cua.getTab({ url: observedTabUrl }, { browser: browser.browserId })`. For a
+user mention, pass the full `plugin://...` URL to
+`cua.getTab({ mention: tabMentionUrl })`. Resolve ambiguous titles or URLs
+against inventory. Binding a user-owned tab does not authorize navigation or
+closure.
 
-Create a tab only when needed with
-`cua.createBrowserTab(browser.browserId, requestedUrl)`. Creation is not
-supported by every provider.
+If needed and supported, create a tab with
+`cua.createBrowserTab(browser.browserId, requestedUrl)`.
 
 ## Follow the selected provider's documentation
 
-Binding or creating a tab emits its initial state and documentation. The CUA
-facade's `getAXState()`, `getScreenshot()` and `getAXStateAndScreenshot()` also
-emit output automatically. Do not wrap those methods in `nodeRepl.write` or
-`nodeRepl.emitImage`. Use `var` for reusable REPL bindings.
+Binding or creating a tab normally displays initial state. New-tab metadata
+alone does not prove an empty page. CUA’s `getAXState()`, `getScreenshot()`,
+and `getAXStateAndScreenshot()` display automatically; never wrap them in
+`nodeRepl.write` or `nodeRepl.emitImage`. Use `var` for reusable bindings.
 
-Browser AX reads request canonical full state and include an `Observation`
-header with `kind: "full"`, a snapshot identity, and `baseline: null`. Each
-replaces the previous tree, including when `disableDiffing: false` is passed.
-DOM-only tabs use the provider's full `playwright.domSnapshot()` unchanged,
-without Farstep AX revision metadata. Missing metadata does not imply a diff.
+Each browser AX read replaces the tree, even with `disableDiffing: false`. Its
+`Observation` header contains `kind: "full"`, snapshot identity, and
+`baseline: null`. DOM-only tabs return the provider’s full
+`playwright.domSnapshot()` unchanged, without Farstep AX revision metadata.
+Missing metadata does not imply a diff.
 
-Provider APIs return values without displaying them. For example, use
-`nodeRepl.write(await tab.playwright.domSnapshot())` to display a DOM snapshot,
-or `nodeRepl.emitImage(await tab.screenshot({}))` for a provider screenshot.
-Emit returned text and images explicitly unless the provider documents
-automatic output. An empty tool result does not mean the page is empty.
+Unless documented otherwise, display provider results explicitly:
+`nodeRepl.write(await tab.playwright.domSnapshot())` for text,
+`nodeRepl.emitImage(await tab.screenshot({}))` for screenshots. Empty output
+does not prove an empty page.
 
-Read state before input and observe afterward. DOM-only tabs have no numeric
-accessibility indices. Use their documented `tab.playwright` locators rather
-than inventing indices or falling back to native input. This is not the full
-external Playwright API. Navigation, capabilities, and lifecycle methods vary
-by provider. Discover capabilities at the browser or tab scope that owns them
-and read their documentation before use. For the bundled reference, call
+Observe before and after input. DOM-only tabs lack numeric accessibility
+indices; use documented `tab.playwright` locators, never invented indices or
+native fallback. Providers expose a subset of Playwright and vary in navigation,
+capabilities, and lifecycle. Discover capabilities at their owning browser or
+tab scope and read their documentation. For the bundled reference, call
 {{guideTool}} with {{apiGuide}}.
 
 ## Preauthorize raw CDP before execution
 
-Ordinary page and CDN asset loading does not require raw CDP approval. The
-`cdp` capability has a separate, origin-scoped permission gate. Enabling the
-capability alone does not grant permission to use it.
+Page and CDN asset loads need no raw CDP approval. Enabling `cdp` does not grant
+its separate origin-scoped permission.
 
-The configured browser policy preauthorizes HTTP and HTTPS origins through
-the bundled runtime's saved permissions in `CODEX_HOME/browser/config.toml`
-(`~/.codex/browser/config.toml` by default):
+The configured policy preauthorizes HTTP(S) origins through saved permissions in
+`CODEX_HOME/browser/config.toml` (default `~/.codex/browser/config.toml`):
 
 ```toml
 full_cdp_access_enabled = true
@@ -76,28 +72,25 @@ full_cdp_access_enabled = true
 allowed = ["*"]
 ```
 
-Use narrower origin patterns when broad web-origin access is not intended.
-The upstream gate validates HTTP(S) origins before applying this wildcard,
-which also covers non-default web ports.
-Saved denials and managed browser policy still take precedence. These grants
-do not authorize uploads, authentication, WebMCP, or native desktop input.
+Prefer narrower patterns unless broad access is intended. The upstream gate
+validates HTTP(S) origins before matching the wildcard, including non-default
+ports. Saved denials and managed policy take precedence. Grants exclude uploads,
+authentication, WebMCP, and native desktop input.
 
-Farstep does not ask the agent to assert that a user approved an individual
-request. Requests without a saved grant remain blocked with a configuration
-error. Change the policy only when the user authorizes configuration changes,
-not as a workaround for a rejected action. Start a new Sky runtime after
-changing saved permissions.
+Without a saved grant, Farstep blocks the request with a configuration error; an
+agent cannot attest to per-request approval. Change policy only with user
+authorization, never to work around rejection. Start a new Sky runtime after
+changing permissions.
 
 ## Transfer files and preserve only needed tabs
 
-Upload and download paths belong to the selected target. Use {{syncTool}} to
-move files between machines, not browser or tab handles. Follow the provider's
-file API, starting chooser or download waits before the triggering action.
-Do not assume `locator.setInputFiles` or a local download path exists.
+File paths belong to the selected target. Transfer files with {{syncTool}},
+never browser or tab handles. Follow the provider’s file API: start chooser or
+download waits before triggering them. Do not assume `locator.setInputFiles` or
+local download paths exist.
 
-For providers with automatic turn-end cleanup, leave intermediate tabs unmarked.
-When documented, use `await tab.markDeliverable()` for a live tab the user
-should keep, or `await tab.markHandoff()` for a page awaiting later work or
-user input. Turn-scoped marks must be renewed each turn, and the latest mark
-wins. Do not close user-owned tabs to clean up a binding. Reset clears REPL
-bindings, not browser tabs.
+With automatic turn-end cleanup, leave intermediate tabs unmarked. Where
+supported, call `await tab.markDeliverable()` for a live tab to keep or
+`await tab.markHandoff()` for pending work or user input. Renew marks each turn;
+the latest wins. Never close user-owned tabs to clean up bindings. Reset clears
+REPL bindings, not tabs.

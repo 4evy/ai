@@ -1,13 +1,11 @@
 # Act on fresh app state
 
-Select an app with "start". Set `observedElementIndex` from the latest
-accessibility tree. If the editable control supports `setValue`, pass its value
-directly and observe afterward. Actions may renumber controls.
+Select the app with "start". For an editable control supporting `setValue`,
+take `observedElementIndex` from the latest tree, set the value, then observe:
 
-Available accessibility trees carry an `Observation:` header with
-`kind: "full"`, a unique `snapshotId` and `baseline: null`. Replace your earlier
-tree with each observation. An unavailable accessibility state is not an empty
-tree. This metadata does not authorize input or replace screenshot identity.
+The `Observation:` header identifies a full replacement tree: `kind: "full"`,
+unique `snapshotId`, and `baseline: null`. Unavailable state is not an empty
+tree. These fields neither authorize input nor replace screenshot identity.
 
 ``` js
 var field = { index: observedElementIndex, value: "replacement text" };
@@ -15,14 +13,14 @@ await app.setValue(field.index, field.value);
 await app.getAXStateAndScreenshot();
 ```
 
-Set `field.value` to the intended text. If `setValue` is unsupported or throws,
-fetch fresh state before choosing another method because the field may have
-changed. Never loop over cached indices. Clear fields with `setValue` and an
-empty string when supported. An empty paste does not prove removal.
+Set `field.value` to the intended text. If `setValue` fails or lacks support,
+inspect before switching methods: the field may have changed. Never loop over
+cached indices. Clear supported fields with `setValue` and an empty string, not
+an empty paste.
 
-Short keyboard and typing sequences need known focus and no intermediate UI
-choice. Use documented key names. Windows paste supports plain text only and
-uses the same input path as typeText:
+Use documented key names. Batch short sequences only with known focus and no
+intermediate UI choice. Windows paste uses the `typeText` path and accepts plain
+text only:
 
 ``` js
 var pasteText = "First line\nSecond line";
@@ -30,20 +28,19 @@ await app.paste(pasteText, { format: "text" });
 await app.getAXStateAndScreenshot();
 ```
 
-Replace pasteText with the intended content. Verify focus and destination
-behavior first: newlines may submit commands, forms or messages. selectText and
-held mouse or key actions are unavailable on Windows.
+Supply the intended `pasteText`. Verify focus and destination first: newlines
+can submit commands, forms, or messages. Windows lacks `selectText` and held
+mouse or key actions.
 
-Use secondary actions only when exposed in the tree. For controls inaccessible
-through the tree, use a fresh screenshot and window-relative coordinates.
-Scrolling requires a point and a distance in pixels. For example, after choosing
-a point inside the intended scroll area from the latest screenshot:
+Use only listed secondary actions. For inaccessible controls, use fresh
+window-relative screenshot coordinates. To scroll, choose a point inside the
+scroll area and a pixel distance:
 
 ``` js
 await app.scroll(observedPoint, "down", { pixels: 400 });
 await app.getAXStateAndScreenshot();
 ```
 
-Observations wait for capture. Do not add delays or clicks just for animation.
-For signatures, call {{guideTool}} with {{apiGuide}} or
+Observations wait for capture; skip animation delays and extra clicks. For
+signatures, call {{guideTool}} with {{apiGuide}} or
 `await cua.rewriteDocumentation()`.

@@ -1,28 +1,23 @@
 # Observe after uncertain input
 
-After interrupted or timed-out input, fetch fresh state before resuming because
-input may have executed. Do not replay the sequence automatically.
+Interrupted input may have run. Inspect fresh state before resuming; never
+replay automatically.
 
-Upstream errors may name `get_app_state` or `tool_search`. In Skylight, observe
-the bound app with `await app.getAXState()` or
-`await app.getAXStateAndScreenshot()` instead. Derive targets from that new
-state, not the rejected call's indices. If the error says Computer Use is not
-active and observation does not restore it, reacquire the intended app with
-`cua.getApp(...)` and inspect its state before input.
+For errors naming `get_app_state` or `tool_search`, call
+`await app.getAXState()` or `await app.getAXStateAndScreenshot()`. Use new
+indices, not rejected ones. If observation cannot restore inactive Computer Use,
+reacquire the intended app with `cua.getApp(...)` and inspect before input.
 
-If app-name lookup fails, use `cua.listApps()` for its bundle ID. If that ID is
-ambiguous, select the intended `.app` by full path. An inventory entry alone
-does not establish that a Java or Wine-hosted window is selectable.
+If name lookup fails, find the bundle ID with `cua.listApps()`. For ambiguous
+IDs, specify the full `.app` path. Inventory alone does not prove a Java or
+Wine-hosted window is selectable.
 
-Stop when the user stops or intervenes. Locked screens and pending permissions
-need user attention. Resolve permission or version failures before continuing.
+Stop on user intervention. Locked screens and pending permissions require user
+attention. Resolve permission or version failures before continuing.
 
-Ordinary JavaScript errors need no reset. If a timeout reports that the kernel
-was reset, its bindings are already gone. Reacquire the app and observe before
-resuming. Call {{skylightTool}} with {{resetRuntime}} only when you need to
-clear REPL bindings explicitly. Session switches, branches, trees and shutdown
-also discard the runtime. After compaction, call
-`await cua.rewriteDocumentation()` to refresh docs without clearing bindings.
-This runtime helper is available even though the generated `cua` interface omits
-it. Increase `timeout_ms` only for known slow operations. It does not establish
-whether interrupted input ran.
+JavaScript errors need no reset. If a timeout reset the kernel, reacquire and
+observe the app. Call {{skylightTool}} with {{resetRuntime}} only to clear
+bindings explicitly. Session switches, branches, trees, and shutdown discard the
+runtime. After compaction, `await cua.rewriteDocumentation()` refreshes docs
+without clearing bindings, though the generated interface omits it. Increase
+`timeout_ms` only for known slow operations, never to infer whether input ran.

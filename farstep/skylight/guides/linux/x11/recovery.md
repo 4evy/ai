@@ -1,21 +1,18 @@
 # Observe before retrying
 
-After interruption, inspect the error and observe before resending: input may
-have executed. Sky's window-targeted input does not fall back to desktop input
-or activating a window. If a window closes or its identity changes, discover
-and select the intended window again.
+Interrupted input may have run. Inspect the error and observe before resending.
+Sky never falls back to desktop input or window activation. If the window closes
+or changes identity, rediscover and reselect it.
 
-JavaScript errors need no reset. Call {{skylightTool}} with {{resetRuntime}} to
-clear bindings, then initialize and observe again. Finish drag handles and held
-keys in finally blocks while their runtime is available.
+JavaScript errors need no reset. To clear bindings, call {{skylightTool}} with
+{{resetRuntime}}, then initialize and observe. Finish drags and held keys in
+`finally` while their runtime exists.
 
-For setup failures, check `DISPLAY`, X11 authentication and the graphical user's
-session bus on the selected machine. Window text input also needs the AT-SPI
-accessibility bus and the app's accessibility tree. A screenshot or successful
-keyboard request does not prove text input is available. A successful SSH
-connection does not grant access to an X11 display. Wayland and Xwayland do not
-provide a complete X11 desktop. Do not switch backends to bypass consent or a
-revoked session.
+Check `DISPLAY`, X11 authentication, and the graphical user’s session bus on
+the target. Window text input also requires the AT-SPI bus and app tree;
+screenshots and successful key requests prove neither. SSH access does not grant
+display access. Wayland and Xwayland lack a full X11 desktop. Never switch
+backends to bypass consent or revocation.
 
-Set timeout_ms for known slow operations. A larger cell budget does not change
-Sky's native helper deadlines. Read "api" for the pinned runtime's reference.
+Set `timeout_ms` for known slow operations. It cannot extend native helper
+deadlines. See "api" for the pinned reference.

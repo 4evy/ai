@@ -2,6 +2,5 @@
 
 ## import
 
-Import a verified file atomically. Set expectedSha256:null only for a missing
-destination. Otherwise, provide the destination's current digest. The
-destination parent directory must already exist
+Import a verified file atomically into an existing parent directory. To create
+a file, set expectedSha256:null. To replace a file, supply its current digest

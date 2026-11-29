@@ -1,7 +1,8 @@
 # Control macOS apps with Skylight
 
-Use Skylight for macOS UI when a dedicated API or CLI does not suffice. Call
-{{guideTool}} with {{startGuide}} first. Its Node REPL has persistent bindings,
-and cua supplies API documentation. Select an app, inspect, act, then observe
-with fresh targets. Inspect after uncertain input. Honor the user's permissions
-and app-access policy.
+Use Skylight for macOS UI tasks beyond a dedicated API or CLI. Respect user
+permissions and app-access policy.
+
+Call {{guideTool}} with {{startGuide}} first. The Node REPL retains bindings;
+`cua` documents the API. Select, inspect, act on fresh targets, and observe.
+Inspect after uncertain input.

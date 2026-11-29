@@ -1,20 +1,19 @@
 # Observe after uncertain input
 
-After interrupted or timed-out input, fetch fresh state before resuming because
-input may have executed. If app-name lookup fails, use `cua.listApps()` for its
-identifier. Stop when the user stops or intervenes. Physical Escape stops
-Windows Computer Use. Do not reset the runtime to bypass that stop. Locked
-screens and pending permissions need user attention. Resolve permission or
-version failures before continuing.
+Interrupted input may have run. Inspect fresh state before resuming. If name
+lookup fails, find the identifier with `cua.listApps()`.
 
-JavaScript errors need no reset. Call {{skylightTool}} with {{resetRuntime}} to
-clear REPL bindings. Reacquire apps with "start" and observe their current
-state. Session switches, branches, trees and shutdown discard the runtime. After
-compaction, call `await cua.rewriteDocumentation()` to refresh docs without
-clearing bindings. This runtime helper is available even though the generated
-cua interface omits it. Increase `timeout_ms` only for known slow operations.
-It does not establish whether interrupted input ran.
+Stop on user intervention. Physical Escape stops Windows Computer Use; never
+reset to bypass it. Locked screens and pending permissions require user
+attention. Resolve permission or version failures before continuing.
 
-The Windows download links publish the latest MSIX packages. If a checksum
-changes, refresh the repository's pins with `just sky update`. Do not disable
-checksum verification or repeatedly restart a failed installation.
+JavaScript errors need no reset. To clear bindings, call {{skylightTool}} with
+{{resetRuntime}}, then reacquire and observe apps with "start". Session
+switches, branches, trees, and shutdown discard the runtime. After compaction,
+`await cua.rewriteDocumentation()` refreshes docs without clearing bindings,
+though the generated interface omits it. Increase `timeout_ms` only for known
+slow operations, never to infer whether input ran.
+
+Windows links serve the latest MSIX packages. For a changed checksum, refresh
+pins with `just sky update`. Never disable verification or repeatedly restart a
+failed installation.

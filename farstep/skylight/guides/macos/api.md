@@ -2,13 +2,11 @@
 
 Source: {{referencePath}}
 
-Before using this reference, call {{guideTool}} with {{startGuide}}. Follow
-cua's documentation for the selected app. `cua_repl` here means
-{{skylightTool}}.
+Call {{guideTool}} with {{startGuide}} first. Follow the selected app’s `cua`
+documentation. Here `cua_repl` means {{skylightTool}}.
 
-Use CUA's bound app methods for selection, observations and ordinary input. The
-Sky reference covers the lower-level API behind those methods and optional
-capabilities. Use the pinned runtime's methods rather than rebuilding its app
-selection, accessibility handling, pasteboard restoration or screenshot logic.
+Use bound CUA methods for selection, observation, and input. Consult Sky for
+lower-level or optional capabilities. Keep the pinned runtime’s app selection,
+accessibility handling, pasteboard restoration, and screenshot logic.
 
 {{reference}}

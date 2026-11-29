@@ -1,37 +1,35 @@
 # Select and observe an app
 
-For browser work, call {{guideTool}} with {{browserGuide}} instead of selecting
-the browser as a native app. Browser inventory identifies available providers
-and profiles.
+For browsers, call {{guideTool}} with {{browserGuide}} to discover providers and
+profiles instead of selecting a native app.
 
-In {{skylightTool}}'s `code` parameter, begin a fresh runtime with one entry
-point. cua is initialized automatically. Use the requested app's name, bundle
-ID or full path. For example, select Calculator:
+Start a fresh {{skylightTool}} runtime with one `code` entry point. Skylight
+initializes `cua`. Select the requested app by name, bundle ID, or full path,
+for example:
 
 ``` js
 var app = await cua.getApp("com.apple.calculator");
 ```
 
-If the target is unknown, begin with inventory instead:
+For an unknown target, start with inventory instead:
 
 ``` js
 var inventory = await cua.getState();
 ```
 
-Read returned documentation and state before another call. Inventory can include
-errors or apps without windows. Failure does not prove absence. Inspect missing
-or ambiguous matches. If copies share a bundle ID, select the intended `.app`
-by its full path rather than retrying that ID. A bare executable is not
-necessarily a selectable app. Name lookup can find an installed copy instead
-of a development build, so verify the returned app and window.
+Read returned state and documentation before continuing. Inventory can contain
+errors or windowless apps; failure does not prove absence. Inspect missing or
+ambiguous matches. For duplicate IDs, specify the intended `.app` path. A bare
+executable may not be selectable. Verify the app and window: name lookup may
+select an installed copy over a development build.
 
-`getApp` launches in the background if needed, not just attaches. Actions can
-change focus. Apps are not isolated in another Space.
+`getApp` launches in the background if necessary. Actions can change focus; apps
+share the current Space.
 
-Observations emit output automatically. `getAXStateAndScreenshot` also emits an
-image. Do not wrap observations in `nodeRepl.write` or `nodeRepl.emitImage`.
-Use fresh targets and methods exposed for the selected app. Read "actions"
-before input.
+Observations display automatically, including images from
+`getAXStateAndScreenshot`. Do not wrap them in `nodeRepl.write` or
+`nodeRepl.emitImage`. Read "actions" before input. Use fresh targets and the
+selected app’s methods.
 
-Use var for reusable top-level bindings and const inside loops. The REPL runs
+Use `var` for reusable bindings and `const` inside loops. The REPL runs
 JavaScript, not TypeScript.
