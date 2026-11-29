@@ -1,45 +1,13 @@
 diff --git a/packages/coding-agent/src/modes/rpc/rpc-compat.ts b/packages/coding-agent/src/modes/rpc/rpc-compat.ts
 --- a/packages/coding-agent/src/modes/rpc/rpc-compat.ts
 +++ b/packages/coding-agent/src/modes/rpc/rpc-compat.ts
-@@ -1,4 +1,37 @@
-+import type { AgentMessage } from "@oh-my-pi/pi-agent-core";
-+import { isRecord } from "@oh-my-pi/pi-utils";
+@@ -1,4 +1,5 @@
  import type { SessionEntry } from "../../session/session-entries";
++import { presentRpcMessage } from "./rpc-message-display";
  
-+const superChat = process.env.SUPER_ENGINEERING_MANAGED_AGENT === "1";
-+
-+/** Replace only an opted-in text-only result, leaving side channels intact */
-+export function presentRpcToolResult<T>(result: T): T {
-+	if (!superChat || !isRecord(result) || !isRecord(result.details)) return result;
-+	const { content } = result;
-+	if (!Array.isArray(content) || !content.length || content.some(block => block?.type !== "text")) return result;
-+	if (typeof result.details.rpcDisplay !== "string") return result;
-+	const { rpcDisplay, ...details } = result.details;
-+	return { ...result, details, content: [{ type: "text", text: rpcDisplay }] };
-+}
-+
-+/** Project an extension's opt-in text for RPC hosts that cannot run its renderer */
-+export function presentRpcMessage<T extends AgentMessage | SessionEntry>(message: T): T {
-+	if ("type" in message && message.type === "message" && message.message.role === "toolResult") {
-+		const result = presentRpcToolResult(message.message);
-+		return result === message.message ? message : { ...message, message: result };
-+	}
-+	if ("role" in message && message.role === "toolResult") return presentRpcToolResult(message);
-+	if (
-+		(("role" in message && message.role === "custom") ||
-+			("type" in message && message.type === "custom_message")) &&
-+		message.display &&
-+		isRecord(message.details) &&
-+		typeof message.details.rpcDisplay === "string"
-+	) {
-+		return { ...message, content: message.details.rpcDisplay };
-+	}
-+	return message;
-+}
-+
  /**
   * Slice canonical append-history for the Pi-compatible `get_entries` command.
-@@ -9,15 +42,16 @@
+@@ -9,15 +10,16 @@
   * - no `since` → all entries in append order;
   * - `since` → entries strictly after the matching durable entry;
   * - unknown `since` → throws; the caller maps it to an explicit RPC failure;
@@ -64,7 +32,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-messages.ts b/packages/codi
 @@ -1,5 +1,6 @@
  import type { AgentMessage } from "@oh-my-pi/pi-agent-core";
  import { isRecord } from "@oh-my-pi/pi-utils";
-+import { presentRpcMessage } from "./rpc-compat";
++import { presentRpcMessage } from "./rpc-message-display";
  
  const DEFAULT_RPC_MESSAGE_PAGE_LIMIT = 100;
  const MAX_RPC_MESSAGE_PAGE_LIMIT = 256;
@@ -80,16 +48,15 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-messages.ts b/packages/codi
 diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 --- a/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 +++ b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
-@@ -73,7 +73,7 @@
- import { cfgSttEnabled } from "../../stt/settings";
+@@ -74,6 +74,7 @@
  import { defaultLoadModeForToolName } from "../../tools/essential-tools";
  import type { EventBus } from "../../utils/event-bus";
--import { selectRpcEntries } from "./rpc-compat";
-+import { presentRpcMessage, selectRpcEntries } from "./rpc-compat";
+ import { selectRpcEntries } from "./rpc-compat";
++import { presentRpcMessage } from "./rpc-message-display";
  import { calculateTokensPerSecond } from "../../utils/token-rate";
  import {
  	formatPersistenceDurabilityFailure,
-@@ -2942,7 +2942,7 @@
+@@ -2942,7 +2943,7 @@
  			// =================================================================
  
  			case "get_messages": {
@@ -105,37 +72,46 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts b/package
  import type { AssistantMessage, AssistantMessageEvent } from "@oh-my-pi/pi-ai";
  import type { AgentSessionEvent } from "../../session/agent-session";
  import { toWireEvent, type WireSessionEvent } from "../../session/loop-end-wire";
-+import { presentRpcMessage, presentRpcToolResult } from "./rpc-compat";
++import { RpcThoughtDisplay } from "./rpc-message-display";
  import type {
  	RpcAgentSessionEventFrame,
  	RpcDeltaAssistantMessageEvent,
-@@ -110,6 +111,29 @@
- 			});
+@@ -82,6 +83,7 @@
+  */
+ export class RpcSessionEventForwarder {
++	readonly #display = new RpcThoughtDisplay();
+ 	#filter: Set<string> | undefined;
+ 	#messageUpdates: RpcMessageUpdates = "full";
+ 	#messageCount = 0;
+ 	/** Ids of started, unfinished messages. External records (advisor cards, IRC) nest inside a streaming reply. */
+@@ -102,6 +104,10 @@
+ 	forward(event: AgentSessionEvent): void {
+ 		const frame = this.#stamp(toWireEvent(event));
++		this.#display.forward(frame, this.#send);
++	}
++
++	readonly #send = (frame: RpcAgentSessionEventFrame): void => {
+ 		if (this.#filter && !this.#filter.has(frame.type)) return;
+ 		if (frame.type === "message_update" && this.#messageUpdates === "delta") {
+ 			this.#output({
+ 				...frame,
+@@ -111,7 +117,7 @@
  			return;
  		}
-+		if (frame.type === "message_start" || frame.type === "message_end") {
-+			const message = presentRpcMessage(frame.message);
-+			this.#output(message === frame.message ? frame : { ...frame, message });
-+			return;
-+		}
-+		if (frame.type === "agent_end") {
-+			this.#output({ ...frame, messages: frame.messages.map(presentRpcMessage) });
-+			return;
-+		}
-+		if (frame.type === "tool_execution_update") {
-+			const partialResult = presentRpcToolResult(frame.partialResult);
-+			this.#output(partialResult === frame.partialResult ? frame : { ...frame, partialResult });
-+			return;
-+		}
-+		if (frame.type === "tool_execution_end") {
-+			const result = presentRpcToolResult(frame.result);
-+			this.#output(result === frame.result ? frame : { ...frame, result });
-+			return;
-+		}
-+		if (frame.type === "turn_end" && frame.toolResults.length) {
-+			this.#output({ ...frame, toolResults: frame.toolResults.map(presentRpcToolResult) });
-+			return;
-+		}
  		this.#output(frame);
- 	}
+-	}
++	};
+ 
+ 	#stamp(event: WireSessionEvent): RpcAgentSessionEventFrame {
+ 		switch (event.type) {
+diff --git a/packages/ai/src/providers/openai-shared.ts b/packages/ai/src/providers/openai-shared.ts
+--- a/packages/ai/src/providers/openai-shared.ts
++++ b/packages/ai/src/providers/openai-shared.ts
+@@ -3267,6 +3267,7 @@
+ 	if (!block.thinking) delta = delta.replace(/^\n+/, "");
+ 	if (!delta) return;
+ 	block.thinking += delta;
++	block.summary = true;
+ 	stream.push({ type: "thinking_delta", contentIndex, delta, partial: output });
+ }
  
