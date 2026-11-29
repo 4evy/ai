@@ -613,7 +613,7 @@ stays native because the library materializes file symlinks instead of
 preserving them.
 
 The runtime profile exposes `/goal` to RPC hosts through the
-[goal patch](../apps/omp/runtime/patches/ui/goal.patch). For automatic goal
+[goal patch](../apps/omp/runtime/patches/ui/rpc/goal.patch). For automatic goal
 continuation, add `rpc` to `goal.continuationModes` in a host-specific
 `--config` overlay. Keep `interactive` in the list to retain terminal
 continuation, and avoid enabling it globally for unrelated RPC clients.

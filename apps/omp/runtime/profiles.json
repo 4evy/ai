@@ -13,7 +13,7 @@
       "ui/tools/cards.patch",
       "ui/clipboard.patch",
       "ui/keybindings/tips.patch",
-      "ui/goal.patch",
+      "ui/rpc/goal.patch",
       "ui/rpc-message-display.patch",
       "ui/super/dialog.patch",
       "ui/session/model.patch",
@@ -32,6 +32,11 @@
   },
   "dependencies": {},
   "overlays": [
+    {
+      "source": "overlays/ui/rpc/goal.ts",
+      "target": "packages/coding-agent/src/modes/rpc/rpc-goal-command.ts",
+      "profiles": ["runtime"]
+    },
     {
       "source": "overlays/ui/tools/preview.ts",
       "target": "packages/coding-agent/src/ui/styles/tools/tool-preview.ts",
