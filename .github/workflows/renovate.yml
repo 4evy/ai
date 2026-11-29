@@ -35,6 +35,6 @@ jobs:
       - name: Run Renovate with the repository toolchain
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          RENOVATE_CONFIG_FILE: .github/renovate-runner.mjs
+          RENOVATE_CONFIG_FILE: .github/scripts/renovate/runner.mjs
           LOG_LEVEL: info
         run: bun .github/scripts/renovate/renovate.ts
