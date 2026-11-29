@@ -1,3 +1,4 @@
+import { KITTY_FUNCTIONS } from "./data/kitty";
 import {
   KEY_MODIFIERS,
   TERMINAL_KEY_DEFINITIONS as KEYS,
@@ -23,32 +24,6 @@ const NON_TEXT_MODIFIERS =
   KEY_MODIFIERS.hyper |
   KEY_MODIFIERS.meta;
 const LOCK_MODIFIERS = KEY_MODIFIERS.capslock | KEY_MODIFIERS.numlock;
-
-const KITTY_FUNCTIONS: Readonly<Record<number, readonly [number, string]>> = {
-  [KEYS.insert.code]: [2, "~"],
-  [KEYS.delete.code]: [3, "~"],
-  [KEYS.left.code]: [1, "D"],
-  [KEYS.right.code]: [1, "C"],
-  [KEYS.up.code]: [1, "A"],
-  [KEYS.down.code]: [1, "B"],
-  [KEYS.pageup.code]: [5, "~"],
-  [KEYS.pagedown.code]: [6, "~"],
-  [KEYS.home.code]: [1, "H"],
-  [KEYS.end.code]: [1, "F"],
-  [KEYS.f1.code]: [1, "P"],
-  [KEYS.f2.code]: [1, "Q"],
-  [KEYS.f3.code]: [13, "~"],
-  [KEYS.f4.code]: [1, "S"],
-  [KEYS.f5.code]: [15, "~"],
-  [KEYS.f6.code]: [17, "~"],
-  [KEYS.f7.code]: [18, "~"],
-  [KEYS.f8.code]: [19, "~"],
-  [KEYS.f9.code]: [20, "~"],
-  [KEYS.f10.code]: [21, "~"],
-  [KEYS.f11.code]: [23, "~"],
-  [KEYS.f12.code]: [24, "~"],
-  [KEYS.kpbegin.code]: [1, "E"],
-};
 
 type KeyFallback = { bytes: string | undefined };
 

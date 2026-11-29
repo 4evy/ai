@@ -1,3 +1,4 @@
+import { CONTROL_BYTES } from "./data/legacy";
 import {
   KEY_MODIFIERS,
   TERMINAL_KEY_DEFINITIONS as KEYS,
@@ -8,25 +9,6 @@ import {
 import type { TerminalKeyboardModes } from "./modes";
 import type { TerminalKey } from "./parser";
 
-const CONTROL_BYTES: Readonly<Record<string, number>> = {
-  " ": 0,
-  "2": 0,
-  "3": 27,
-  "4": 28,
-  "5": 29,
-  "6": 30,
-  "7": 31,
-  "8": 127,
-  "@": 0,
-  "[": 27,
-  "\\": 28,
-  "]": 29,
-  "^": 30,
-  _: 31,
-  "/": 31,
-  "?": 127,
-  "~": 30,
-};
 function legacyLiteral(key: TerminalKey, prefix: string): string | undefined {
   if (key.literal === undefined || key.modifiers & KEY_MODIFIERS.meta) return undefined;
   if (!(key.modifiers & KEY_MODIFIERS.ctrl))

@@ -1,6 +1,7 @@
 import { Option, Record as Records } from "effect";
 import { closestMatch } from "leven";
 import { TERMINAL_KEYS } from "#farstep/client/terminal/keys/keys";
+import { CHARACTER_NAMES, MODIFIERS, SHIFTED } from "./data/parser";
 import {
   KEY_MODIFIERS,
   TERMINAL_KEY_DEFINITIONS as KEYS,
@@ -9,68 +10,6 @@ import {
   type TerminalKeyName,
 } from "./keys";
 
-const MODIFIERS: Readonly<Record<string, number>> = {
-  shift: KEY_MODIFIERS.shift,
-  alt: KEY_MODIFIERS.alt,
-  option: KEY_MODIFIERS.alt,
-  opt: KEY_MODIFIERS.alt,
-  ctrl: KEY_MODIFIERS.ctrl,
-  control: KEY_MODIFIERS.ctrl,
-  ctl: KEY_MODIFIERS.ctrl,
-  super: KEY_MODIFIERS.super,
-  cmd: KEY_MODIFIERS.super,
-  command: KEY_MODIFIERS.super,
-  win: KEY_MODIFIERS.super,
-  windows: KEY_MODIFIERS.super,
-  hyper: KEY_MODIFIERS.hyper,
-  meta: KEY_MODIFIERS.meta,
-  capslock: KEY_MODIFIERS.capslock,
-  numlock: KEY_MODIFIERS.numlock,
-};
-
-const CHARACTER_NAMES: Readonly<Record<string, string>> = {
-  plus: "+",
-  minus: "-",
-  equal: "=",
-  equals: "=",
-  comma: ",",
-  period: ".",
-  dot: ".",
-  slash: "/",
-  backslash: "\\",
-  semicolon: ";",
-  quote: "'",
-  apostrophe: "'",
-  backtick: "`",
-  grave: "`",
-  leftbracket: "[",
-  rightbracket: "]",
-};
-
-// Shifted punctuation uses the US ASCII layout; Unicode literals need no layout
-const SHIFTED: Readonly<Record<string, string>> = {
-  "`": "~",
-  "1": "!",
-  "2": "@",
-  "3": "#",
-  "4": "$",
-  "5": "%",
-  "6": "^",
-  "7": "&",
-  "8": "*",
-  "9": "(",
-  "0": ")",
-  "-": "_",
-  "=": "+",
-  "[": "{",
-  "]": "}",
-  "\\": "|",
-  ";": ":",
-  "'": '"',
-  ",": "<",
-  ".": ">",
-  "/": "?",
-};
 const UNSHIFTED: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(SHIFTED).map(([base, shifted]) => [shifted, base]),
 );
