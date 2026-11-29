@@ -1,7 +1,7 @@
 {
-  // Run all gates with bun x fallow@3.33.1 --fail-on-issues
-  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/v3.33.1/schema.json",
-  "minimumVersion": "3.33.1",
+  // Run all gates with bun x fallow@3.51.0 --fail-on-issues
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/v3.51.0/schema.json",
+  "minimumVersion": "3.51.0",
   "entry": [
     "apps/browser/chromium/chromium.ts",
     "apps/browser/firefox/firefox.ts",
