@@ -120,7 +120,8 @@ const publishExports = Effect.fnUntraced(function* (
     // npm publishes the source imports but rewrites their types to dist/types
     const old = v.parse(manifestExports, JSON.parse(original)).exports;
     const next = v.parse(manifestExports, JSON.parse(patched)).exports;
-    const manifest = v.parse(fields, await Bun.file(published).json());
+    const publishedSource = await Bun.file(published).text();
+    const manifest = v.parse(fields, JSON.parse(publishedSource));
     const { exports } = v.parse(manifestExports, manifest);
     for (const [key, value] of Object.entries(old)) {
       if (JSON.stringify(next[key]) !== JSON.stringify(value))
@@ -140,9 +141,14 @@ const publishExports = Effect.fnUntraced(function* (
           .replace(/\.tsx?$/, ".d.ts"),
       };
     }
+    // Keep the npm diff limited to the added exports
+    const indent = /^\{\r?\n([\t ]+)"/.exec(publishedSource)?.[1] ?? "  ";
+    const newline = publishedSource.includes("\r\n") ? "\r\n" : "\n";
+    const trailing = publishedSource.endsWith("\n") ? newline : "";
     await writeFile(
       published,
-      `${JSON.stringify({ ...manifest, exports }, null, 2)}\n`,
+      JSON.stringify({ ...manifest, exports }, null, indent).replaceAll("\n", newline) +
+        trailing,
     );
   });
 });
