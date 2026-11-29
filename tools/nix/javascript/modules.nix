@@ -20,6 +20,7 @@ stdenvNoCC.mkDerivation {
     paths
     ++ [
       ../../../tsconfig.json
+      ../../scripts/vite/data/projects.ts
       ../../scripts/vite/projects.ts
       ../../scripts/vite/vite.ts
       ../../scripts/vite/options.ts

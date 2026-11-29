@@ -88,8 +88,8 @@ Protocol code imports neither clients nor implementations. Clients and runtime
 may use transport but do not import each other. Use workspace package exports
 across workspaces, and relative imports or workspace aliases within them. Check
 [Farstep exports](../farstep/package.json) before adding an entry point.
-Register new subprocess entry points in
-[vite.config.ts](../farstep/vite.config.ts).
+Register subprocess entry points in
+[projects.ts](../tools/scripts/vite/projects.ts).
 
 [Farstep's Nix JavaScript package](../farstep/nix/javascript.nix) compiles the
 wire, client and machine runtime sources separately, then assembles one
