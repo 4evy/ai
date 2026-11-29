@@ -89,7 +89,10 @@ may use transport but do not import each other. Use workspace package exports
 across workspaces, and relative imports or workspace aliases within them. Check
 [Farstep exports](../farstep/package.json) before adding an entry point.
 Register subprocess entry points in
-[projects.ts](../tools/scripts/vite/projects.ts).
+[projects.ts](../tools/scripts/vite/projects.ts). The
+[Nix package](../farstep/nix/javascript.nix) compiles each component from its
+own source roots. For example, a transport edit rebuilds transport and the
+assembled package, not protocol or the machine runtime.
 
 [Farstep's Nix JavaScript package](../farstep/nix/javascript.nix) compiles the
 wire, client and machine runtime sources separately, then assembles one

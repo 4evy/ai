@@ -8,21 +8,19 @@ let
   metadata = lib.trivial.importJSON ../package.json;
   source = import ../../tools/nix/source/source.nix { inherit lib; };
   parts = {
-    wire = [
-      "installation.ts"
-      "protocol"
-      "transport"
-    ];
-    client = [
+    protocol = [ "protocol" ];
+    transport = [ "transport" ];
+    client = [ "client" ];
+    remote = [ "remote" ];
+    skylight = [ "skylight" ];
+    integration = [
       "farstep.ts"
-      "client"
-      "remote"
-      "skylight"
       "integration"
     ];
+    packaging = [ "packaging" ];
     runtime = [
+      "installation.ts"
       "runtime"
-      "packaging"
     ];
   };
   components = lib.mapAttrs (
@@ -49,7 +47,7 @@ let
     runCommand "farstep-modules-${metadata.version}"
       {
         passthru = { inherit components; };
-        inherit (components.wire) meta;
+        inherit (components.protocol) meta;
       }
       ''
         mkdir -p "$out"
