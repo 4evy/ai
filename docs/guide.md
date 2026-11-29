@@ -1,52 +1,50 @@
-# Setup and development
+# Develop and maintain the AI tools
 
-Run commands from the repository root. Read the relevant implementation before
-changing behavior, and take versions from manifests and pins. Keep
-implementation details in nearby comments or docstrings, not in this guide.
+Use this guide to [set up a checkout](#set-up-a-checkout),
+[find the code to change](#choose-where-a-change-belongs), and
+[check your work](#check-and-format-changes). Run commands from the repository
+root unless noted. For an installed system, see
+[installation](#install-and-activate) or [OMP workflows](#use-omp-workflows).
 
-## Set up and find commands
+## Set up a checkout
 
-Use the versions declared by the
-[Nix development shell](../tools/nix/dev/dev.nix) and
-[package.json](../package.json):
+Enter the [Nix development shell](../tools/nix/dev/dev.nix), then install
+the versions pinned in [package.json](../package.json):
 
 ```sh
 just dev
 just install
 ```
 
-The [Nix shell](../tools/nix/dev/dev.nix) supplies the development tools. Run a
-single command with `just dev just check types`. Without Nix, install the
-declared Bun version, Just, and the task's native dependencies, then run
-`just install`. Prefer Linux for Linux builds and Nix work, and macOS for Darwin
-work.
+Run one command in the shell with `just dev just check types`. Without Nix,
+install the pinned Bun, Just, and the native dependencies your task needs,
+then run `just install`. Prefer Linux for Linux builds and Nix work; use macOS
+for Darwin builds.
 
-For native-only work, use `nix develop .#native`. On Darwin, it inherits the
-[desktop package's toolchain](../farstep/nix/native/native.nix) and linker settings.
-This includes SwiftPM and SDK Swift overlays required by the Rust bridge crates.
+`just install` uses frozen lockfiles and skips lifecycle scripts. Workspaces
+share the root `bun.lock`. `tools/runtime/`, `farstep/dependencies/`,
+`apps/omp/runtime/upstream/`, and the
+[Nix module compiler](../tools/nix/javascript/compiler/bun.lock) have
+separate lockfiles.
 
-For experimental Rust development on Apple silicon and ARM64 Linux, use the
-pinned [Blaze release][blaze-release] in `nix develop .#blaze`. The shell adds
-missing toolchain records to `~/.blaze/v2/toolchain`. This release has no
-x86-64 binary.
+For native work, use `nix develop .#native`. On Darwin it includes the
+[desktop toolchain](../farstep/nix/native/native.nix), linker settings, SwiftPM,
+and SDK Swift overlays for the Rust bridge crates.
 
-From the repository root, check the Rust protocol crate with:
+For experimental Rust work on Apple silicon or ARM64 Linux, try:
 
 ```sh
 nix develop .#blaze -c blaze test -p farstep-protocol --workers 2
 ```
 
-Blaze uses its own compiler. The full workspace check on macOS fails on
-Swift bridge build scripts and `rmcp` macro expansions in this release. Use
-Cargo for authoritative checks and Nix for release packages.
+The [pinned Blaze release][blaze-release] has no x86-64 binary. Its shell
+adds missing records to `~/.blaze/v2/toolchain`. Blaze's compiler cannot
+check the full macOS workspace (Swift bridge build scripts and `rmcp` macro
+expansions). Use Cargo for definitive checks and Nix for releases.
 
 [blaze-release]: https://redirect.github.com/indexable-inc/blaze/releases/tag/v0.20261127.0
 
-`just install` uses frozen lockfiles without lifecycle scripts. Root workspaces
-share `bun.lock`. Distribution manifests under `tools/runtime/`,
-`farstep/dependencies/`, and `apps/omp/runtime/upstream/` have separate
-lockfiles. Nix uses a separate
-[module compiler lockfile](../tools/nix/javascript/compiler/bun.lock).
+### Find a command
 
 | Command                                      | Purpose                               |
 | -------------------------------------------- | ------------------------------------- |
@@ -58,12 +56,10 @@ lockfiles. Nix uses a separate
 
 ## Choose where a change belongs
 
-Keep machine behavior in Farstep, harness policy and presentation in the app
-adapter, deterministic transforms in values, resource ownership in runtime,
-and shared tool/MCP semantics in toolkit. Runtime imports values. Toolkit
-imports runtime and values. Apps and Farstep may import all three through
-their explicit package exports. Shared packages import neither apps nor
-Farstep.
+Read the owning implementation before editing. Import shared packages through
+their explicit exports: runtime can import values; toolkit can import both.
+Apps and Farstep can import all three. Shared packages must not import apps
+or Farstep.
 
 | Path                                    | Owns                                                                      |
 | --------------------------------------- | ------------------------------------------------------------------------- |
@@ -84,128 +80,101 @@ Farstep.
 | `farstep/native/`                       | Rust protocol, desktop backends, privileged service                       |
 | `farstep/packaging/`, `farstep/sky/`    | Platform payloads and generated Sky declarations                          |
 
-Protocol code imports neither clients nor implementations. Clients and runtime
-may use transport but do not import each other. Use workspace package exports
-across workspaces, and relative imports or workspace aliases within them. Check
-[Farstep exports](../farstep/package.json) before adding an entry point.
-
 Group related source files under a feature directory. Name the main file after
 the directory: `foo/{foo,bar,boom}.ts`, not `foo-bar.ts` or `fooBar.ts`. Keep
 filenames required by tools, published artifacts, or upstream code.
 
+Within a workspace, use relative imports or workspace aliases. Across
+workspaces, use package exports. Farstep protocol imports neither clients nor
+implementations; clients and runtime can import transport, not each other. Check
+[Farstep exports](../farstep/package.json) before adding an entry point.
 Register subprocess entry points in
 [projects.ts](../tools/scripts/vite/projects.ts). The
 [Nix package](../farstep/nix/javascript.nix) compiles each component from its
 own source roots. For example, a transport edit rebuilds transport and the
 assembled package, not protocol or the machine runtime.
 
-[Farstep's Nix JavaScript package](../farstep/nix/javascript.nix) compiles the
-wire, client and machine runtime sources separately, then assembles one
-package so imports and resource paths stay the same. The app bundle and the
-helper both reuse those compiled modules.
+### Find the owner of a Farstep change
 
-Keep workflow scheduling and child lifetimes in the
-[`worker`](../farstep/runtime/jobs/workflow/worker.ts). The
-[`ledger`](../farstep/runtime/jobs/workflow/ledger.ts) owns execution claiming,
-serialized journal writes, recovery and result finalization. Import record types
-and storage operations from their owning modules, not the workflow service.
+- **Workflows:** the [worker](../farstep/runtime/jobs/workflow/worker.ts)
+  schedules work and owns child lifetimes. The
+  [ledger](../farstep/runtime/jobs/workflow/ledger.ts) claims execution,
+  serializes journal writes, recovers jobs, and finalizes results. Import
+  record types and storage operations from their owners, not the service.
+- **Desktop:** the [Rust workspace](../Cargo.toml) places desktop contracts in
+  `api`, bounded PNG processing in `image`, MCP routing in `runtime`, backends
+  in `platform`, and the executable in `cli`, under `farstep/native/desktop/`.
+  Keep native MCP schemas, metadata, and encoding in
+  [tools.rs](../farstep/native/desktop/runtime/src/server/tools.rs); keep
+  ownership, consent, and input in
+  [session.rs](../farstep/native/desktop/runtime/src/server/session.rs).
+  Helper negotiation and workspace leases have sibling modules.
+  `farstep/native/systemd/` owns systemd commands.
+- **Wire changes:** update the Rust and TypeScript contracts together.
+  Negotiate identity, protocol major, and capabilities before operations.
+  Before launching user code, verify the versioned script API and the
+  [runner generation](../farstep/runtime/jobs/script/runner.ts). A helper
+  version or installation ID alone does not identify the active runner.
 
-Keep native MCP schemas, tool metadata and response encoding in
-[`tools.rs`](../farstep/native/desktop/runtime/src/server/tools.rs). Session
-ownership, consent gates and input belong in
-[`session.rs`](../farstep/native/desktop/runtime/src/server/session.rs).
-Helper negotiation and workspace leases have separate modules alongside them.
+### Preserve execution and recovery guarantees
 
-The [Rust workspace](../Cargo.toml) groups desktop crates under
-`farstep/native/desktop/{api,image,runtime,platform,cli}`. Backend contracts
-belong in `api`, bounded PNG processing in `image`, MCP routing in `runtime`,
-native implementations in `platform`, and the executable entry point in `cli`.
-The independent `farstep/native/systemd/` crate owns systemd commands.
-
-For execution changes, preserve these ownership and recovery rules:
-
-- The job broker owns processes and output. Gateways connect clients to it.
-  Persistent jobs can outlive a connection or RPC wait.
-- Presence leases do not establish whether an OS process stopped.
-- A timeout does not prove an action failed. Query job state or receipts before
-  retrying, and never replay commands or desktop input automatically.
-- Completion delivery requires acknowledgement of its stable completion ID.
-- Desktop input uses frame IDs to reject stale captures. Input acknowledgement
-  does not prove the application finished its action.
-- Negotiate identity, protocol major, and capabilities before issuing
-  operations. Update both Rust and TypeScript wire contracts when changing
-  shared fields.
-- Require the versioned script API and the verified runner generation before
-  launching user code. Helper version and installation identity alone do not
-  prove which runner a gateway uses. See
-  [runner verification](../farstep/runtime/jobs/script/runner.ts).
-
-### Execution and desktop boundaries
-
-Scripts preserve an explicitly assigned `process.exitCode`. An uncaught error
-still fails the script, and an uncaught zx child failure preserves the child's
-exit status. Await every zx command before returning.
-
-Helper startup failures fail the connection before protocol traffic starts.
-Closing request input still lets the helper flush its final response and exit.
-A native PTY setup failure releases the startup wait with the original error
-after the broker records the failed job.
-
-Reconnecting restores job routes and completion subscriptions, not the agent's
-conversation or model loop. Persistent jobs can survive transport loss. They
-do not promise continuation after a supervisor crash or reboot. An interrupted
-supervisor can leave the outcome unknown, so inspect the existing handle rather
-than launching the operation again.
-
-Workflow inspection reads existing records without creating locks or starting
-a broker. Its `observation` separates durable journal state from broker or
-start-fence evidence. Missing completion evidence stays unknown, even when
-the native root exited successfully. Launch contention waits within a bounded
-pre-start budget. Only failures before the start fence can be reported as
-definitely not started.
-
-Desktop opening follows the helper's advertised `open` availability. The native
-backend still enforces its prerequisites and reports failures with their
-original codes and text-input receipts. An isolated workspace is not a security
-sandbox or a guarantee of background input. Frame-bound input rejects stale
-captures but does not make observation and action atomic.
+- **Launch:** helper startup errors fail the connection before protocol
+  traffic. Closing request input must let the helper flush its final response.
+  On PTY setup failure, the broker records the failed job, then releases the
+  startup wait with the original error.
+- **Exit status:** await every zx command. Preserve an explicit
+  `process.exitCode`. Uncaught errors fail the script; uncaught zx child
+  failures retain the child's exit status.
+- **Reconnect:** the broker owns processes and output. Gateways restore job
+  routes and completion subscriptions, not the conversation or model loop.
+  Persistent jobs can outlive a connection or RPC wait, not necessarily a
+  supervisor crash or reboot. A lease is not proof of process liveness.
+  Inspect the existing handle or receipt; never replay commands or input.
+- **Inspect:** workflow inspection reads records without creating locks or
+  starting a broker. `observation` distinguishes durable journal state from
+  broker or start-fence evidence. Even exit 0 on the native root doesn't
+  prove completion. Launch contention waits only within the pre-start budget.
+  Only failures before the start fence establish that work never started.
+  Acknowledge delivery with the stable completion ID.
+- **Desktop:** offer `open` only when the helper advertises it. The native
+  backend enforces prerequisites and preserves error codes and text-input
+  receipts. An isolated workspace is neither a sandbox nor a guarantee of
+  background input. Frame IDs reject stale captures; they don't make input
+  atomic with observation or prove the app acted on it.
 
 ## Inspect Farstep without starting work
+
+Run these read-only commands in a checkout, or use `farstep doctor` and
+`farstep work list` with an installed helper:
 
 ```sh
 bun farstep/runtime/main.ts doctor --command bun
 bun farstep/runtime/main.ts work list --project "$PWD" --limit 20
 ```
 
-Installed helpers expose the same routes as `farstep doctor` and
-`farstep work list`. Doctor inspects existing state without starting a broker,
-loading a shell environment, requesting desktop authorization, or capturing a
-screen. Use `--scope SCOPE_ID` to inspect a recorded scope's endpoint.
-
-Work list reads actionable coordination by default. Add `--history` for
-completed work, terminal jobs, stale sessions, expired stored claims, and
-acknowledged handoffs. Agent snapshots expose the same choice as
-`history: true`. Follow `pagination.nextCursor` while `pagination.hasMore`
-is true. Without `--project`, work list includes all projects. Each collection
-uses the same page offset, and pages are not a frozen snapshot.
-
-Only an initial actionable agent snapshot refreshes native job observations,
-bounded to the oldest 100 nonterminal records. Continuations and history
-requests read stored state without refreshing the registry again. Live claims
-and jobs can keep a disconnected owner relevant. See
-[coordination views](../farstep/runtime/coordination/views.ts).
-
-Record age and presence are not process liveness. The output separates recorded
-state from current state, which remains unknown without a live observation.
-Matching durable completion events identify unacknowledged delivery. An empty
-queue does not prove acknowledgment, because an explicit unsubscribe can also
-clear it. Handoffs and resource claims remain separate from job-control rights.
+- **Inspect a helper:** `doctor` doesn't start a broker, load a shell,
+  request desktop access, or capture a screen. Use `--scope SCOPE_ID` to
+  inspect a recorded endpoint.
+- **List work:** the default shows actionable records. Omit `--project` to
+  include all projects. Add `--history` (agent snapshot: `history: true`)
+  for completed work, terminal jobs, stale sessions, expired claims, and
+  acknowledged handoffs. Follow `pagination.nextCursor` while
+  `pagination.hasMore` is true. Collections share the page offset; records
+  can change between pages.
+- **Interpret state:** only the initial actionable agent snapshot refreshes
+  native observations, for at most the 100 oldest nonterminal records.
+  Continuations and history read stored state. Live claims or jobs can keep a
+  disconnected owner visible. Neither age nor presence proves current process
+  state. Matching durable completion events show pending delivery; an empty
+  queue can also mean unsubscribe, not acknowledgement. Claims and handoffs
+  don't confer job control. See
+  [coordination views](../farstep/runtime/coordination/views.ts).
 
 ## Use Farstep from a shell-based harness
 
-The small JSON CLI shares Farstep's gateway and recovery code without importing
-OMP. It needs Bun, Bash, and an activated compatible helper. SSH targets also
-need OpenSSH batch authentication. It does not install or activate anything.
+Use the JSON CLI to run Farstep without OMP. Install Bun, Bash, and a
+compatible activated helper first. For SSH, configure OpenSSH batch
+authentication. The CLI doesn't install or activate the helper.
 
 ```sh
 bun run farstep:tools --help
@@ -213,35 +182,30 @@ bun run farstep:tools --discover
 bun run farstep:tools --state /tmp/farstep-work < request.json
 ```
 
-`--discover` publishes the validated action schema and existing discoverable
-tool metadata. Installed workspace packages also expose `farstep-tools`.
-Keep the private state directory between invocations. It pins the helper
-installation, execution scope, owner, launch specification, and native job
-identity. Launch intent is flushed before execution, and launch names are
-single-use. After a lost launch reply, observe the same name instead of
-launching again.
+`--discover` prints the validated action schema and discoverable tool
+metadata. Installed workspace packages expose the same CLI as `farstep-tools`.
+Keep the private `--state` directory: it pins the installation, scope, owner,
+launch specification, and native job ID. The CLI records intent before
+launch. Names are single-use: if a reply is lost, observe the same name.
 
-For a remote-development workflow, send these actions in order:
+To run a service remotely and inspect its result locally:
 
-1. `connect` with an OpenSSH `target` and absolute `cwd`
-2. `launch` with `name`, TypeScript `script`, and
-   `ready: {"port": 38475, "host": "127.0.0.1"}`. The service must bind its own
-   loopback listener. Jobs persist after the CLI disconnects
-3. `observe` with the same `name` from a fresh invocation. `reconnect` verifies
-   the saved helper identity without launching work
-4. `forward` with the same `name` and `localPort: 38476`, kept running in a
-   separate local process. Inspect `http://127.0.0.1:38476` from the Mac
-5. `retrieve` with the job `name`, absolute remote `source`, local
-   `destination`, and `expectedSha256: null` for a new destination. Supply the
-   current destination's SHA-256 to replace it. Transfers verify both ends and
-   are limited to regular files of at most 16 MiB
-6. `stop` with the same `name`, then observe that the forward exits
-
-Forwarding binds only `127.0.0.1` and follows the owning job's identity and
-state. Stopping the forward process releases the listener but does not stop the
-service. Job exit or an inspection failure closes the listener and SSH channels.
-Retrieval verifies transport integrity, not whether an application has finished
-writing its result.
+1. Send `connect` with an OpenSSH `target` and absolute `cwd`.
+2. Send `launch` with a `name`, TypeScript `script`, and
+   `ready: {"port": 38475, "host": "127.0.0.1"}`. The service must bind its
+   own loopback listener. The job persists after the CLI disconnects.
+3. Send `observe` with the same `name` from a fresh invocation. Use `reconnect`
+   to verify the saved helper identity without starting work.
+4. Run `forward` in a separate local process with that `name` and
+   `localPort: 38476`. Inspect `http://127.0.0.1:38476` on the Mac.
+5. Once the application finishes writing, send `retrieve` with the job `name`,
+   absolute remote `source`, local `destination`, and `expectedSha256: null`
+   for a new file, or the current destination hash for replacement. Transfers
+   verify both ends, not application completion. Limit: regular files ≤16 MiB.
+6. Send `stop` with the same `name` and verify that the forward exits.
+   Stopping just the forward closes the listener, not the service. Forwarding
+   binds only `127.0.0.1`; job exit or inspection failure closes the listener
+   and SSH channels.
 
 The shell CLI uses `farstep jobs` without a shared registry: its jobs don't
 appear in `farstep work list`. OMP passes `--coordination` to publish its
@@ -249,133 +213,107 @@ session and job metadata for claims and handoffs. Both modes use the same
 broker and verify job identity on reconnect. Upgrade client and helper
 together when leaving a release that required coordination for every launch.
 
-## Bound job output without discarding recovery records
+## Store job output and recovery records
 
-Each job bounds pending output persistence to 1 MiB and 256 chunks. Pipe
-readers await storage. PTY callbacks cannot wait, so overflow or a storage
-failure fails the job and stops its producer instead of silently dropping
-output. Completion publication waits for settled output and durable metadata.
-Recorded storage diagnostics include queue peaks, rejected bytes, retained
-bytes, and failures.
+Each job queues at most 1 MiB and 256 chunks for persistence. Pipe readers
+wait for storage; PTY callbacks can't. Overflow or storage failure fails
+the job and stops its producer instead of dropping output. Publish completion
+only after output settles and metadata is durable. Diagnostics record queue
+peaks, rejected and retained bytes, and failures.
 
-Output rotates through two generations of at most 25 MiB each. Job metadata,
-single-use name reservations, pending completions, and action receipts remain
-retained indefinitely. Their storage can therefore grow, but rotation does not
-discard unresolved outcomes or shorten deduplication.
+Output rotates through two generations of up to 25 MiB each. Job metadata,
+single-use names, pending completions, and action receipts don't expire.
+Storage for these records can grow; rotation must not lose unresolved outcomes
+or shorten deduplication.
 
-Durable broker records live under the execution scope's `broker/jobs`
-directory. Short-lived sockets, PID files, and tokens remain in the short
-runtime directory. Existing runtime job records migrate through synced staging
-before the old copy is removed. An explicit supervisor shutdown waits for owned
-jobs and output persistence. A killed supervisor still yields an unknown
-outcome on recovery rather than adopting surviving processes or replaying work.
+Store durable records in the execution scope's `broker/jobs` directory;
+keep sockets, PID files, and tokens in the short runtime directory. Migrate
+old records through synced staging before removing the originals. Explicit
+shutdown waits for owned jobs and output persistence. If the supervisor is
+killed, report unknown outcomes; don't adopt processes or replay work.
 
-## Read Farstep job cards in OMP
+## Read job results in OMP
 
-Farstep job cards show lifecycle status, exit code, duration, and batch step
-results separately from command output. Foreground observation refreshes the
-card without consuming the final output. Background completion shows one line
-with the outcome, job name, exit code, and elapsed time when available.
+The job card separates status, exit code, duration, and step results from
+output. Foreground observation refreshes the card without consuming final
+output. Background completion shows the outcome, job name, exit code, and
+elapsed time when available.
 
-The [model-facing result](../apps/omp/extensions/remote/jobs/output.ts) starts
-with a JSON metadata line for job identity, lifecycle, observation, readiness,
-and output cursors. Workflow and step-output JSON lines follow. Successful
-non-PTY runs include stdout, stderr, and retained-file metadata. JSON and JSONL
-results expose parsed values or records without repeating raw stdout. Parse
-errors retain their raw preview. Large workflow previews report omitted output
-explicitly, with full workflow details kept in the card.
+- **Terminal:** expand the result (**Ctrl+O** by default) for retained files,
+  logs, and metadata. Native terminals have a separate **Args** view for
+  Farstep management and Skylight calls. Both terminal types use the same
+  [presenters](../apps/omp/extensions/remote/jobs/render.ts). Parse errors,
+  truncation, readiness failures, and unknown state remain visible when
+  collapsed.
+- **super.engineering Chat UI:** inspect the named job with `job`. Chat
+  notices omit logs and recovery details; the agent receives the structured
+  completion, including its stable ID.
+- **Model output:** the
+  [first JSON line](../apps/omp/extensions/remote/jobs/output.ts) contains
+  identity, lifecycle, observation, readiness, and cursors. Workflow and step
+  lines follow. Successful non-PTY runs include stdout, stderr, and file
+  metadata. JSON/JSONL results show parsed values without repeating stdout;
+  parse errors retain a raw preview. Large previews flag omissions; the card
+  keeps full workflow details.
 
-Preview, persistence, and parsing states are independent. A clipped preview
-can still have a complete retained artifact, and successful execution does not
-establish successful parsing. Recovery metadata identifies the existing job,
-step, cursor, and artifact. Explicit cursor reads page forward through displayed
-bytes instead of repeatedly returning the same tail. Never rerun a producer to
-recover omitted output.
-
-An observation timeout does not imply command failure. Readiness wait expiry,
-readiness probe failure, incomplete output, and unknown process state remain
-distinct. Background completions include their stable completion ID. Processed
-input receipts establish broker acceptance, not application acknowledgement.
-
-Use the tool's **Expand** shortcut (**Ctrl+O** by default) to inspect retained
-files and job metadata. Parse errors, truncated capture, readiness failures,
-and uncertain process state stay visible without expansion. The
-[tool presenters](../apps/omp/extensions/remote/jobs/render.ts) feed the same
-view to ordinary and native terminals without changing model-facing output.
-
-Expand a completion in the terminal for output and metadata. In
-super.engineering's Chat UI, use the `job` tool to inspect the named job. The
-chat notice does not contain logs or recovery metadata; the agent still
-receives the structured completion.
-
-Farstep management tools and Skylight retain their full arguments in the
-result card. Expand **Args** in native terminals, or expand the result in an
-ordinary terminal. This does not change the model-facing result.
+Check preview, persistence, and parsing separately. A clipped preview may have
+a complete artifact; exit 0 doesn't prove parsing succeeded. Use the recovery
+job, step, cursor, and artifact to read omitted bytes. Explicit cursor reads
+advance through output. Don't rerun the producer. An observation timeout
+doesn't prove command failure: distinguish readiness expiry, a failed probe,
+incomplete output, and unknown process state. Processed input receipts prove
+broker acceptance, not application acknowledgement.
 
 ## Parse TypeScript CLI arguments
 
-Use Optique for CLI options, positional arguments, and subcommands. Follow the
-existing [Optique parsers](../farstep/runtime/cli/cli.ts), using `parseSync` or
-`runParserSync` and `formatMessage` for errors. Use defaulted greedy
-`passThrough` for forwarded arguments so downstream flags and literal `--`
-tokens remain intact.
-
-Keep third-party launchers transparent when they do not interpret arguments.
+Use [Optique parsers](../farstep/runtime/cli/cli.ts) for options, positionals,
+and subcommands: `parseSync` or `runParserSync`, and `formatMessage` for
+errors. Use defaulted greedy `passThrough` to forward flags and literal `--`
+tokens intact. If a third-party launcher doesn't interpret arguments, pass
+them through unchanged.
 Validate arguments before starting work or changing machine state.
 
 ## Compose Effect at runtime boundaries
 
-Use the installed Effect version's source and examples under
-`node_modules/effect/src/` and `node_modules/effect/ai-docs/`. Keep pure
-transformations, schemas, and host-specific callbacks in their native form.
+Use the installed version's `node_modules/effect/src/` and
+`node_modules/effect/ai-docs/` as references. Leave pure transforms, schemas,
+and host callbacks in their native form.
 
-Compose internal operations before crossing a Promise boundary. Use the shared
-[`run`, `attempt`, and `Lifetime`](../packages/runtime/effect/effect.ts)
-integration to preserve native errors, cancellation, and tracing. Use
-`awaitOnInterrupt` when a native operation must settle before releasing its
-resources or reporting cancellation. Keep operation spans sanitized through
-`operationEffect`.
-
-Use `Lifetime.acquire` or `acquireEffect` for startup that transfers scoped
-resources into a longer-lived owner. Failed or cancelled startup closes the
-whole lifetime before returning. Use `run` or `runEffect` for ordinary
-operations that must not revoke the owner on failure.
-
-Let scopes own resources with `Effect.acquireRelease` or
-`Effect.acquireDisposable`, and scoped fibers own background work. Prefer
-Effect's existing stream operators and the shared
-[process](../packages/runtime/effect/process/process.ts) and
-[file](../packages/runtime/effect/fs/fs.ts) resources over hand-written cleanup.
-Choose concurrency explicitly with `Effect.all` or `Effect.forEach`. Do not
-add retries around commands, file writes, or desktop input whose outcome may
-already have taken effect.
-
-Bridge one-shot native responses with `Effect.callback`. Complete an existing
-shared `Deferred` from a synchronous host callback with `Deferred.doneUnsafe`,
-without starting a separate Effect runner. Keep owned work as fibers until a
-Promise boundary actually needs the result.
-
-Use TypeScript's inferred predicates when filtering optional values instead of
-asserting the result type. Use `using` or `await using` for native disposable
-resources instead of cleanup-only `finally` blocks. Keep explicit cleanup when
-it also enforces publication, rollback, or process-termination ordering.
-
-Bind each job record domain's directory-flush depth once with
-[`durableJsonWriter`](../farstep/runtime/state.ts). The shared writer retains
-private atomic publication and then flushes directory entries nearest-first.
-Immutable workflow reservations still use exclusive hard-link publication.
-
-Acquire MCP clients with
-[`McpSession.acquireEffect`](../packages/toolkit/mcp/session/session.ts).
-The caller supplies protocol negotiation, while the acquisition scope owns
-startup, immediate rollback, and the negotiated session's lifetime.
-
-Compile tool definitions with
-[`compileSchemaTool` or `compileEffectTool`](../packages/toolkit/tool/tool.ts).
-Host adapters register compiled tools instead of projecting and parsing schemas
-again. Name a handler's result type when its progress callback makes inference
-circular. Toolkit carries that result type through progress and completion, so
-adapters must explicitly map content their host cannot represent.
+- **Promise boundaries:** compose operations first, then use shared
+  [`run`, `attempt`, or `Lifetime`](../packages/runtime/effect/effect.ts) to
+  preserve native errors, cancellation, and tracing. Keep spans sanitized
+  with `operationEffect`. Use `awaitOnInterrupt` if a native operation must
+  settle before releasing resources or reporting cancellation.
+- **Ownership:** use `Lifetime.acquire` or `acquireEffect` when startup
+  transfers scoped resources to a longer-lived owner. Failure or cancellation
+  closes the lifetime. Use `run` or `runEffect` for operations that must
+  leave the owner intact on failure.
+- **Resources:** use `Effect.acquireRelease` or `Effect.acquireDisposable`
+  in a scope and scoped fibers for background work. Reuse stream operators
+  and shared [process](../packages/runtime/effect/process/process.ts) and
+  [file](../packages/runtime/effect/fs/fs.ts) resources. Set concurrency in
+  `Effect.all` or `Effect.forEach`. Don't retry commands, writes, or input
+  that may already have taken effect.
+- **Native callbacks:** bridge one response with `Effect.callback`. Complete
+  a shared `Deferred` from a synchronous callback with `Deferred.doneUnsafe`,
+  not another runner. Keep owned work in fibers until a caller needs a Promise.
+- **TypeScript:** prefer inferred predicates when filtering optional values.
+  Use `using` or `await using` for disposable resources. Retain explicit cleanup
+  when order matters for publication, rollback, or termination.
+- **Durable writes:** bind directory-flush depth once per record domain with
+  [`durableJsonWriter`](../farstep/runtime/state.ts). It publishes privately
+  and atomically, then flushes directory entries nearest-first. Immutable
+  workflow reservations still publish through exclusive hard links.
+- **MCP:** acquire clients with
+  [`McpSession.acquireEffect`](../packages/toolkit/mcp/session/session.ts).
+  The caller negotiates the protocol; the scope owns startup, rollback,
+  and the session lifetime.
+- **Tool definitions:** use
+  [`compileSchemaTool` or `compileEffectTool`](../packages/toolkit/tool/tool.ts).
+  Register compiled tools in adapters; don't project and parse schemas again.
+  Name the handler result type if its progress callback makes inference
+  circular. Map unsupported content explicitly; toolkit carries the result type
+  through progress and completion.
 
 ## Check and format changes
 
@@ -397,43 +335,45 @@ modify tests only when Evy asks.
 | `just check powershell`                | PowerShell analysis, run separately                     |
 | `just nix eval`, `just nix check`      | Nix evaluation and current-platform checks              |
 
-`just check` runs the root checks, excluding PowerShell and Nix. See
-[package.json](../package.json) and [check.just](../tools/just/check/check.just)
-for exact commands. For a focused build or typecheck, run `bun run build` or
-`bun run typecheck` in the workspace directory.
+`just check` runs root checks except PowerShell and Nix. See
+[package.json](../package.json) and
+[check.just](../tools/just/check/check.just). For one workspace, run
+`bun run build` or `bun run typecheck` in its directory.
 
-Use `just fmt` (`nix fmt`) for formatting, or target this guide with:
+Format with `just fmt` (`nix fmt`), or target one file:
 
 ```sh
 just fmt all --no-cache docs/guide.md
 ```
 
-Markdown uses rumdl with 80-column prose reflow and aligned tables. Run
-`rumdl check` after formatting. Treefmt's `--fail-on-change` modifies the
-working copy before reporting changes. The flake's `treefmt` check uses a
-temporary copy instead.
+Use rumdl's 80-column prose reflow and aligned tables, then run `rumdl check`.
+Treefmt's `--fail-on-change` writes changes before reporting them; the
+flake's `treefmt` check uses a temporary copy.
 
-Edit maintained sources and regenerate their output with the owning command.
-Keep build output, credentials, sessions, databases, and personal records out of
-the tracked repository.
+Edit maintained sources, then regenerate outputs with their owning command.
+Don't track build output, credentials, sessions, databases, or personal
+records. Keep implementation notes in nearby comments or docstrings.
 
-Keep agent guides in Markdown and render changing facts from their owning
-implementation with `{{name}}` placeholders. Use
-[`readGuide`](../packages/toolkit/guide/guide.ts) for full guides and
-[`readText`](../packages/toolkit/text/text.ts) for named text sections. Keep
-`readText` section headings unchanged because callers use them as keys.
-Generate request examples with `guideExample` so schemas validate them before
-rendering. Derive limits, tool names, and action lists from their source
-constants or schemas, not a second set of literals. Keep stable instructions
-in prose and link to source files in documents, like this one, that have no
-template-rendering step.
+### Edit text consumed by tools
+
+Write stable instructions in Markdown. Render changing facts with `{{name}}`
+placeholders from the owning schema or constants. Load guides with
+[`readGuide`](../packages/toolkit/guide/guide.ts), and use `guideExample` to
+validate examples before rendering. Load named text sections with
+[`readText`](../packages/toolkit/text/text.ts). **Keep their headings intact:**
+callers use them as lookup keys. In unrendered guides like this one, link to
+source rather than copying limits or action lists.
 
 ## Install and activate
 
-`nix profile add .#ai-tools` installs the launcher bundle. `ai setup` and
-`ai update` install upstream CLIs through Bun and prepare OMP's pinned patched
-runtime in the user cache. Use `ai update TOOL` for one tool and `--dry-run` to
-preview package changes. See [setup.ts](../tools/scripts/setup/setup.ts).
+To install the launcher bundle directly:
+
+1. Run `nix profile add .#ai-tools`. To build without installing, use
+   `just nix build OUTPUT --no-link`.
+2. Run `ai setup` to install upstream CLIs with Bun and prepare OMP's patched
+   runtime in the user cache. Use `ai update` for all tools or `ai update TOOL`
+   for one; preview package changes with `--dry-run`. See
+   [setup.ts](../tools/scripts/setup/setup.ts).
 
 Nix builds use the official NixOS cache. The flake also offers the
 [Nix Community cache](https://nix-community.org/cache/) for dependencies not
@@ -444,40 +384,29 @@ between CI jobs.
 
 [nix-cache]: https://nix.dev/guides/recipes/add-binary-cache.html
 
-Build without installing with `just nix build OUTPUT --no-link`. Outputs include
-`ai-tools`, `ai-javascript`, `ai-shared`, `farstep`, `farstep-modules`,
-`farstep-javascript`, `farstep-desktop`, `farstep-service`, `farstep-sky`,
-`ai-configs`, and `chatgpt`. Linux also exposes `farstep-extensions` and
-`farstep-kde-bridge`.
-
 For declarative settings, import `ai.homeManagerModules.default`,
 `ai.nixosModules.default`, or `ai.darwinModules.default`. Set
-`programs.ai.enable`, then override individual tools as needed. ChatGPT and
-Farstep desktop are enabled separately. On nix-darwin, enable
-`programs.ai.user.enable` and declare the primary user's home to activate
-settings. See [options](../tools/nix/common/common.nix) and the
+`programs.ai.enable`, then override tools as needed. Enable ChatGPT and Farstep
+desktop separately. On nix-darwin, set `programs.ai.user.enable` and declare the
+primary user's home. See [options](../tools/nix/common/common.nix) and the
 [Darwin adapter](../tools/nix/darwin/darwin.nix).
 
-Set `programs.ai.package` to replace the launcher bundle and its bundled data
-without changing the separately configurable Farstep or ChatGPT packages.
+Override `programs.ai.package` to replace the launcher and its data without
+replacing the Farstep or ChatGPT packages. Activation preserves undeclared
+writable settings. `just config generate` and `just config export` stage
+settings for inspection; neither activates them.
 
-Activation preserves undeclared writable settings. `just config generate` and
-`just config export` stage settings for inspection, not activation.
+The [browser policy](../config/settings/settings.nix) exports
+`.codex/browser/config.toml`. Its saved grants allow raw CDP on HTTP(S) origins,
+including non-default ports, without per-request approval claims. Managed policy
+and saved denials still apply. For narrower grants, override `full_cdp.allowed`
+at the destination. See the
+[browser guide](../farstep/skylight/guides/browser.md).
 
-The [browser policy](../config/settings/settings.nix) also exports
-`.codex/browser/config.toml`. It preauthorizes raw CDP on HTTP(S) origins
-through the runtime's saved grants, including non-default ports, without a
-per-request claim of user approval. Managed policy and saved denials still
-apply. Restrict `full_cdp.allowed` with a destination override when broad
-web-origin access is not intended. See the
-[browser guide](../farstep/skylight/guides/browser.md) for the permission
-boundary.
-
-OpenCode quota v6 reads
-[`opencode-quota/settings.jsonc`](../config/settings/opencode.nix) under the
-OpenCode config directory, replacing `quota-toast.json`. The managed settings
-export and Home Manager module use the new path. V6 no longer supports disabling
-maintainer notices, which are bundled into its Plugin tab.
+OpenCode quota v6 uses
+[`opencode-quota/settings.jsonc`](../config/settings/opencode.nix) in the
+OpenCode config directory, not `quota-toast.json`. The export and Home Manager
+use the new path. Maintainer notices in the Plugin tab can't be disabled.
 
 ### Build Farstep components independently
 
@@ -498,276 +427,215 @@ assembly separately:
 | `ai-app-modules`             | Root tooling and app compilation, without recompiling shared packages or Farstep      |
 | `ai-javascript`              | Aggregate distribution assembled from app, shared, and Farstep outputs                |
 
-For example, `just nix build farstep-service --no-link` builds the service
-without compiling desktop or JavaScript code. Build `farstep-javascript` to
-exercise the runnable JavaScript tree, rather than the compile-only
-`farstep-modules` output.
+Other installable outputs include `ai-tools`, `ai-configs`, `farstep-sky`,
+and `chatgpt`. The extensions and KDE bridge are Linux-only.
 
-Source changes propagate through their owning component and its assemblers.
-An OMP implementation edit does not rebuild Farstep. A service implementation
-edit rebuilds the service and final Farstep assembly, not desktop code. An
-extension or bridge edit rebuilds that component and final assembly, not the
-JavaScript runtime. Core implementation edits rebuild core and runtime
-assemblies, not Farstep or app module compilation.
-
-Standalone Farstep installs its runtime dependencies from the same
-[lockfile](../farstep/dependencies/bun.lock) as the Windows distribution.
-The module compiler uses its own lockfile. Changes to the root workspace
-lockfile or OMP patches no longer invalidate either input. The aggregate
-`ai-javascript` distribution still uses the root lockfile. Run
-`just nix deps` after updating a lockfile used by Nix.
-
-The [native builder](../farstep/nix/native/native.nix) uses Crane to cache external
-Rust dependencies, protocol, backend API, image processing, MCP runtime, and
-host-platform implementation separately. CLI edits reuse every library cache.
-Image and MCP edits preserve each other's caches. Linux systemd edits rebuild
-systemd and the CLI, not the desktop backend. Platform sources for other hosts
-do not enter the build. The [service](../farstep/nix/service.nix) has a separate
-dependency cache without graphical libraries.
-
-Rust builds still share workspace manifests, `Cargo.lock`, and release
-settings. Changes to those inputs or actual shared dependencies can rebuild
-their consumers. Final executable linking retains release-profile LTO.
-
-The [module compiler](../tools/nix/javascript/modules.nix) selects Vite projects
-with `AI_BUILD_PROJECTS`. The
-[installer](../tools/scripts/vite/install.ts) supports `--modules-only` for
-compilation outputs. Default workspace builds still include distribution
-resources. Typechecking remains a separate workspace CI gate rather than a
-dependency of every component build.
+- **Pick the narrowest build.** `just nix build farstep-service --no-link`
+  needs neither desktop nor JavaScript. Use `farstep-javascript` to exercise
+  runnable JavaScript; `farstep-modules` compiles only. Source edits rebuild
+  their owner and its assemblers. An OMP edit doesn't rebuild Farstep; service
+  and extension edits don't rebuild each other. Shared implementation edits
+  rebuild core/runtime assemblies, not Farstep or app module compilation.
+- **Update dependencies.** Standalone Farstep and the Windows distribution
+  share a [lockfile](../farstep/dependencies/bun.lock). The compiler has its
+  own; neither depends on the root lockfile or OMP patches. `ai-javascript`
+  still uses the root lockfile. Run `just nix deps` after changing a Nix input
+  lockfile.
+- **Native caches.** The [Crane builder](../farstep/nix/native/native.nix)
+  caches external Rust dependencies, protocol, backend API, image processing,
+  MCP runtime, and the host platform separately. CLI edits reuse all library
+  caches; image and MCP edits preserve each other's. Linux systemd edits rebuild
+  systemd and CLI, not desktop. Other platforms' sources stay out. The
+  [service cache](../farstep/nix/service.nix) excludes graphical libraries.
+  Manifests, `Cargo.lock`, release settings, and shared dependencies still
+  affect consumers. Final linking uses release-profile LTO.
+- **JavaScript compilation.** The
+  [compiler](../tools/nix/javascript/modules.nix) selects Vite projects with
+  `AI_BUILD_PROJECTS`. The [installer](../tools/scripts/vite/install.ts) accepts
+  `--modules-only`; default workspace builds include distribution resources.
+  Typechecking is a separate workspace CI check.
 
 ## Maintain integrations and pins
 
-| Task                                        | Command or source                                                      |
-| ------------------------------------------- | ---------------------------------------------------------------------- |
-| Check or regenerate OMP patches             | `just omp patches check`, `just omp patches sync`                      |
-| Update OMP's pinned release                 | `just omp update VERSION`                                              |
-| Bundle Linux desktop extensions             | `just farstep extensions --out .generated/extensions`                  |
-| Build native Rust code                      | `just rust build --release`, `just rust test`                          |
-| Package Farstep                             | `just farstep package --help`                                          |
-| Configure ChatGPT plugins and policy        | `ai chatgpt configure`                                                 |
-| Check or regenerate pinned Sky declarations | `just sky check`, `just sky sync`                                      |
-| Verify downloads or update Sky pins         | `just sky verify`, `just sky update`                                   |
-| Select a macOS ChatGPT archive              | `just nix update chatgpt --version=MAJOR.MINOR.BUILD`                  |
-| Refresh Bun hashes or PowerShell analyzer   | `just nix update bun` or `powershell-analyzer`                         |
-| Regenerate Bun-to-Nix dependencies          | `just nix deps`                                                        |
-| Refresh flake inputs                        | `nix flake update`                                                     |
+| Task                                        | Command or source                                     |
+| ------------------------------------------- | ----------------------------------------------------- |
+| Check or regenerate OMP patches             | `just omp patches check`, `just omp patches sync`     |
+| Update OMP's pinned release                 | `just omp update VERSION`                             |
+| Bundle Linux desktop extensions             | `just farstep extensions --out .generated/extensions` |
+| Build native Rust code                      | `just rust build --release`, `just rust test`         |
+| Package Farstep                             | `just farstep package --help`                         |
+| Configure ChatGPT plugins and policy        | `ai chatgpt configure`                                |
+| Check or regenerate pinned Sky declarations | `just sky check`, `just sky sync`                     |
+| Verify downloads or update Sky pins         | `just sky verify`, `just sky update`                  |
+| Select a macOS ChatGPT archive              | `just nix update chatgpt --version=MAJOR.MINOR.BUILD` |
+| Refresh Bun hashes or PowerShell analyzer   | `just nix update bun` or `powershell-analyzer`        |
+| Regenerate Bun-to-Nix dependencies          | `just nix deps`                                       |
+| Refresh flake inputs                        | `nix flake update`                                    |
 
-Keep OMP patches small, independently applicable, and zero-fuzz. Prefer
-extensions for tools and presentation. The
-[profiles](../apps/omp/runtime/profiles.json) separate shared SDK hooks from
-runtime-only host changes. Keep observer ownership, transcript framing,
-clipboard integration, and keybinding-tip changes in their own patches.
+### Update OMP patches
 
-Keep the Puppeteer overrides in the [root manifest](../package.json) and
-[runtime closure](../apps/omp/runtime/upstream/package.json) aligned with the
-[OMP development dependency](../apps/omp/package.json). The browser adapter
-crosses those package boundaries, so separate versions produce incompatible
-private browser types. Refresh both lockfiles and regenerate Nix dependencies
-after changing the shared version.
+1. Prefer an extension when the host exposes the inputs. Keep patches small,
+   independently applicable, and zero-fuzz. The
+   [profiles](../apps/omp/runtime/profiles.json) separate shared SDK hooks from
+   runtime-only changes. Keep observer, transcript, clipboard, and
+   keybinding-tip patches separate. Use overlays for helpers called by native
+   code; patch only call sites and host state.
+2. Regenerate edited hunks against pristine pinned source. Refresh the
+   Puppeteer overrides in the [root](../package.json) and
+   [runtime closure](../apps/omp/runtime/upstream/package.json) together with
+   the [OMP development dependency](../apps/omp/package.json). Different
+   versions have incompatible private browser types. Refresh both lockfiles
+   and regenerate Nix dependencies.
+3. Run `just omp patches check` to check hunk coordinates, apply both profiles,
+   and check generated npm patches. After an upgrade, launch a fresh interactive
+   session and send its first message. Inspect stderr for fallback to an older
+   cache. See [patch maintenance](../tools/scripts/omp/patches/patches.ts) and
+   [runtime launch](../tools/scripts/omp/runtime/launch.ts).
 
-The [compact extension](../apps/omp/extensions/compact/index.ts) installs footer
-segments, billing and effort labels, tool previews, live HUD summaries, and
-ribbon painting. It uses the host's semantic checklist and composer shape
-hooks without changing the saved shape ID. Core patches retain transcript
-framing, visual clipping, and session-owned observer hooks. Keep presentation
-policy in the extension and reuse upstream presenters and width bounds where
-they fit.
+### Find an OMP integration
 
-Transparent tool backgrounds belong in managed themes: set `toolPendingBg`,
-`toolSuccessBg`, and `toolErrorBg` to empty strings. Other themes retain their
-own backgrounds instead of inheriting a process-wide override.
+- **Display:** the [compact extension](../apps/omp/extensions/compact/index.ts)
+  owns footer segments, billing and effort labels, previews, HUD summaries,
+  and ribbon painting. Use the host's checklist and composer shape hooks
+  without changing the saved shape ID. Reuse upstream presenters and widths.
+  Core retains transcript framing, clipping, and session-owned observers.
+  For transparent tool backgrounds, set `toolPendingBg`, `toolSuccessBg`, and
+  `toolErrorBg` to empty strings in managed themes, not globally.
+- **Browser and transfers:** the
+  [browser adapter](../apps/omp/runtime/overlays/workspace/adapter.ts)
+  and [transfer policy](../apps/omp/runtime/overlays/compression/compression.ts)
+  load before extensions so browser, auth, file, and blob paths share policy.
+  Core owns browsers and file staging. Network transfers need zstd at both ends;
+  same-machine SSH streams uncompressed. Compress the entire bounded read,
+  including fallbacks, and propagate producer failures.
+- **MCP:** the [extension](../apps/omp/extensions/mcp/index.ts) registers once
+  and uses the current session manager. Status includes disabled servers
+  without starting them. Lifecycle actions wait for handshake and catalog
+  refresh. Canceling observation doesn't undo an accepted start, stop, or
+  restart.
+- **Output spills:** allocate `local://N.log` without a tool-name prefix.
+  Keep allocation and metadata on the same session, as in the
+  [sudo adapter](../apps/omp/extensions/remote/sudo/sudo.ts).
+- **Archives:** [`extractArchive`](../tools/scripts/archive/archive.ts) stages
+  extraction and checks for a single root before moving children. Pass
+  `false` only for a flat payload. Use the archive library for ZIP, native
+  extraction for tar so file symlinks remain symlinks.
+- **RPC goals:** the [goal patch](../apps/omp/runtime/patches/ui/rpc/goal.patch)
+  exposes `/goal`. To continue goals automatically, add `rpc` to
+  `goal.continuationModes` in a host-specific `--config` overlay, not
+  globally. Keep `interactive` for terminal continuation.
+- **Forms:** super.engineering Chat UI displays `ask` fields one at a time as
+  native prompts. The
+  [compatibility patch](../apps/omp/runtime/patches/ui/super/dialog.patch)
+  preserves OMP's named return values.
 
-The [browser adapter](../apps/omp/runtime/overlays/workspace/adapter.ts)
-and [transfer policy](../apps/omp/runtime/overlays/compression/compression.ts)
-load statically, before extension startup, so native browser, auth, file, and
-blob paths share deployment policy. Browser ownership and file staging remain
-in core. Network transfers require zstd on both endpoints, while same-machine
-SSH uses an uncompressed stream. Compress the entire bounded read command,
-including its fallback branches, without hiding producer failures.
+### Deploy Farstep, ChatGPT, or Ghidra
 
-The [MCP extension](../apps/omp/extensions/mcp/index.ts) registers once and
-uses the current session's manager. Status is read-only and includes disabled
-configurations without starting servers. Lifecycle actions await the native
-handshake and catalog refresh. An accepted start, stop, or restart finishes
-even if its caller cancels observation, so cancellation is not rollback.
-
-OMP session output spills use `local://N.log`. Extensions allocate them without
-a tool-name prefix, as in the
-[sudo adapter](../apps/omp/extensions/remote/sudo/sudo.ts). Keep spill
-allocation and output metadata on the same session.
-
-`just omp patches check` verifies source hunks at their exact pinned
-coordinates, applies both profiles, and checks generated npm patches. Regenerate
-edited hunks against pristine source rather than retaining coordinates from
-earlier releases. After an upgrade, check a fresh interactive launch and first
-message. Inspect launcher stderr for fallback to an older cached runtime. See
-[patch maintenance](../tools/scripts/omp/patches/patches.ts) and
-[runtime launch](../tools/scripts/omp/runtime/launch.ts).
-
-Use the shared [`extractArchive`](../tools/scripts/archive/archive.ts) for
-maintenance payloads. It stages extraction before validating the single-root
-layout and moving children into the destination. Pass `false` only for flat
-payloads. ZIP extraction uses the installed archive library. Tar extraction
-stays native because the library materializes file symlinks instead of
-preserving them.
-
-The runtime profile exposes `/goal` to RPC hosts through the
-[goal patch](../apps/omp/runtime/patches/ui/rpc/goal.patch). For automatic goal
-continuation, add `rpc` to `goal.continuationModes` in a host-specific
-`--config` overlay. Keep `interactive` in the list to retain terminal
-continuation, and avoid enabling it globally for unrelated RPC clients.
-
-In super.engineering Chat UI, OMP shows `ask` forms as native prompts, one field
-at a time. The [compatibility patch] does not change the named form values OMP
-returns.
-
-[compatibility patch]: ../apps/omp/runtime/patches/ui/super/dialog.patch
-
-Build Farstep on its target platform. On nix-darwin, system activation selects
-the Farstep job runner, ahead of any older per-user installation. Update it
-through the system configuration rather than the standalone installer.
-For standalone Unix installs, build `.#farstep` with Nix and run the output's
-`bin/farstep install --package-path /nix/store/...`. Remote installs require
-a trusted store output on the target. Windows packaging requires Bun, Rust,
-.NET, and WiX. Read [packaging](../farstep/packaging/) before deployment.
-
-`ai chatgpt configure` modifies plugins and app policy. Relaunch ChatGPT after
-launcher environment changes. Sky archives and checksums live in
-[pins.json](../farstep/runtime/sky/runtime/pins.json). Platforms release
-independently, so a version string alone does not establish matching artifacts.
-
-Install and update Ghidra, its extensions, and its MCP servers through
-[ghidra-nix]. The `ai ghidra` commands and `programs.ai.ghidra` options have
-been removed. Use `programs.ghidra` on Linux or macOS; on Windows, run the
-Linux tools in WSL. For macOS shared-cache images, use `ipsw dyld extract`
-and import the resulting Mach-O in Ghidra.
-
-Use the `ghidra-*` AI client launchers from [ghidra-nix]. For OMP's
-Ghidra-backed `read` and `dsm`, use `ghidra-omp` from a revision with native
-runtime selection; older launchers only configure MCP. To use the MCP server
-in ordinary clients, set `programs.ai.host.ghidraBridge` to
-`programs.ghidra.ai.enabledServers.ghidra.command` from a configured Ghidra
-profile. The `ai` module does not start a separate backend.
+- **Farstep:** build on the target platform. On nix-darwin, system activation
+  selects the runner ahead of older user installs; update through system
+  configuration. For standalone Unix, build `.#farstep` with Nix and run the
+  output's `bin/farstep install --package-path /nix/store/...`. A remote
+  install needs a trusted store output on the target. Windows packaging needs
+  Bun, Rust, .NET, and WiX. Read [packaging](../farstep/packaging/) before
+  deployment.
+- **ChatGPT:** `ai chatgpt configure` changes plugins and policy. Relaunch
+  after launcher environment changes. Check Sky archives and checksums in
+  [pins.json](../farstep/runtime/sky/runtime/pins.json): platform releases
+  are independent, so matching version strings don't prove matching artifacts.
+- **Ghidra:** use [ghidra-nix] for Ghidra, extensions, MCP servers, and
+  `ghidra-*` AI launchers. Configure `programs.ghidra` on Linux or macOS;
+  use WSL on Windows. `ai ghidra` and `programs.ai.ghidra` no longer exist.
+  For macOS shared caches, import the Mach-O from `ipsw dyld extract`.
+  For OMP `read` and `dsm`, use `ghidra-omp` with native runtime selection;
+  older launchers only configure MCP. For ordinary MCP clients, set
+  `programs.ai.host.ghidraBridge` to the configured profile's
+  `programs.ghidra.ai.enabledServers.ghidra.command`. The `ai` module
+  doesn't start another backend.
 
 [ghidra-nix]: https://redirect.github.com/4evy/ghidra-nix
 
-Review pin, hash, lockfile, and generated-file changes together. Renovate's
-[artifact workflow](../tools/scripts/renovate/artifacts.ts) synchronizes derived
-inputs. Read the [runner](../.github/scripts/renovate/renovate.ts) before
-changing automation.
+### Review automated dependency updates
 
-The scheduled Renovate workflow uses its built-in `GITHUB_TOKEN`, so PRs belong
-to `github-actions[bot]`. It needs contents, pull requests, and issues write
-permissions, and the repository's Actions policy must allow creating pull
-requests. No personal token or separate GitHub App credentials are used.
-The runner only runs in Actions and overrides inherited Renovate and GitHub
-CLI tokens with the workflow token.
+Review pins, hashes, lockfiles, and generated files together. The
+[artifact workflow](../tools/scripts/renovate/artifacts.ts) syncs derived
+inputs. Read the [Renovate runner](../.github/scripts/renovate/renovate.ts)
+before changing automation.
 
-GitHub does not trigger normal PR workflows for changes made with
-`GITHUB_TOKEN`, and that token cannot push workflow-file updates. Run the
-relevant checks manually for bot PRs and update workflow pins outside Renovate.
+Scheduled Renovate runs only in Actions. It overrides inherited Renovate and
+GitHub CLI tokens with `GITHUB_TOKEN`, so PRs belong to `github-actions[bot]`.
+Grant contents, pull requests, and issues write permissions and allow Actions
+to create PRs. No personal token or separate GitHub App is required.
+`GITHUB_TOKEN` doesn't trigger normal PR workflows or push workflow-file
+updates. Run relevant bot PR checks manually; update workflow pins separately.
 
-## Commit changes by domain in OMP
+## Use OMP workflows
 
-Use `/commit` to have the current AI review `jj diff` and `jj st`, group the
-working-copy changes by purpose, and create a separate `jj commit` for each
-domain. Add scope with `/commit <instructions>`, such as
-`/commit only the remote execution changes`.
+`/commit` and `/rebase` are file-based prompts, not deterministic Git
+commands. They use the session's tools and repository instructions. Shared
+settings install them under `~/.omp/agent/commands/`. For a checkout-only
+setup, copy the corresponding command into `.omp/commands/` and reload OMP.
 
-The [file-based command](../apps/omp/commands/commit.md) keeps related code,
-tests, documentation, and generated files together. It requires selective
-commits when files span domains, stops rather than creating empty commits or
-committing conflicts or suspected secrets, and reports commit IDs and remaining
-changes. It does not push or move bookmarks.
+### Commit by purpose
 
-This is a prompt workflow, not a plugin or a deterministic commit engine. The
-AI uses the current session's tools and repository instructions. The shared
-OMP settings module installs it at `~/.omp/agent/commands/commit.md`. For a
-checkout-only setup, copy the command into the target repository's
-`.omp/commands/commit.md`, then reload OMP.
-
-The patched runtime exposes OMP's built-in selective Git commit workflow as
-`/agent-commit` so it does not shadow `/commit`. The eval `commit` API is
+Run `/commit` or narrow its scope, for example
+`/commit only the remote execution changes`. The
+[command](../apps/omp/commands/commit.md) inspects `jj diff` and `jj st`, groups
+related changes across files, and selects hunks in mixed files. It reports
+commit IDs and remaining work. Unresolved conflicts or suspected secrets stop
+the operation. It won't push, move bookmarks, or create empty commits. For the
+built-in selective Git workflow use `/agent-commit`; the eval `commit` API is
 unchanged.
 
-## Rebase onto the updated remote base in OMP
+### Rebase local work
 
-Use `/rebase` to update the remote base and rebase the current local stack,
-including working-copy changes, onto it. Add context with
-`/rebase <instructions>`, such as `/rebase use the work remote`.
+Run `/rebase` or select a remote with `/rebase use the work remote`. The
+[command](../apps/omp/commands/rebase.md) uses `gh api` to find the remote
+base. For a fork, it first merges the upstream base on GitHub and verifies
+the sync, preserving fork-only commits even if the branch names differ.
+You need GitHub authentication and fork update permission. Invoking the
+command authorizes that sync, not a force reset, push of local work, or PR edit.
 
-The [file-based command](../apps/omp/commands/rebase.md) uses `gh api` to
-discover whether the selected GitHub remote is a fork and which `main` or
-`master` branch it uses. For a fork, it first merges the latest corresponding
-upstream branch into the fork's base branch on GitHub, preserving fork-only
-commits. This also handles forks whose base branch has a different name from
-upstream. It verifies the sync before running `jj git fetch`, then rebases onto
-the freshly fetched remote bookmark.
+After `jj git fetch`, the command rebases the local stack, including
+working-copy changes, onto the fresh remote bookmark. It checks all affected
+revisions for conflicts and restores the original working-copy change. When
+branch selection, sync, or conflict resolution needs a decision, it asks.
 
-Invoking `/rebase` authorizes that fork-base sync. It does not authorize
-force-resetting the fork, pushing local work, or changing pull requests. GitHub
-authentication and permission to update the fork are required. Ambiguous
-branches, failed syncs, and destructive choices must be resolved before the
-command fetches or rebases.
+### Start a quick chat
 
-The AI resolves conflicts throughout the rebased stack, restores the original
-working-copy change, and verifies that no affected revision remains conflicted.
-This is a prompt workflow, like `/commit`, not an automatic merge algorithm.
-If a conflict needs a decision the AI cannot safely infer, it asks rather than
-discarding either side or claiming completion.
+Use `/quick` to start an empty chat with `openai-codex/gpt-6-luna`. The
+[quick extension](../apps/omp/extensions/quick/index.ts) preserves the
+previous conversation and leaves the default and last-used models unchanged.
+`/new` or reopening OMP restores the normal model, even on resuming the quick
+chat. The extension ships by default and needs the pinned patched runtime.
+To use a checkout, run `omp -e ./apps/omp/extensions/quick/index.ts`.
 
-The shared OMP settings module installs it at
-`~/.omp/agent/commands/rebase.md`. For a checkout-only setup, copy the command
-into `.omp/commands/rebase.md` in the target repository, then reload OMP.
+### Improve a draft before sending
 
-## Start a quick chat in OMP
+1. Write a draft in OMP's interactive editor and press **Alt+I**, or use
+   `/improve <prompt>`. `/improve` without an argument opens a draft editor.
+2. Review and edit the suggestion. Press **Ctrl+Shift+Enter** to put it back
+   in the composer, then submit normally. **Escape** during generation or
+   review keeps the original. Switching sessions, branches, or tree positions
+   cancels improvement.
 
-Use `/quick` to start a new, empty chat with `openai-codex/gpt-6-luna`.
-The [quick extension](../apps/omp/extensions/quick/index.ts) keeps the
-previous conversation intact and selects Luna only for the new chat. It
-does not update the configured default or last-used model. Closing and
-reopening OMP restores the normal model, including when resuming this chat.
-Starting another chat with `/new` also leaves the quick model behind.
+Like [Super's enhancement action][super-enhance], the
+[extension](../apps/omp/extensions/improve/index.ts) clarifies the deliverable
+and success criteria. It uses the branch's recorded conversation in a
+tool-free request. It doesn't add chat messages, inspect unread files,
+discover instruction files, or change chat settings.
 
-The extension ships with the default OMP extensions and requires the pinned
-patched runtime. For a checkout-only run, load it with
-`omp -e ./apps/omp/extensions/quick/index.ts`.
+The rewrite must preserve file and model mentions, skill and attachment
+chips, links, and leading slash commands. Backticks around file mentions
+and new punctuation adjacent to links don't count as changed references.
+If references change, the provider fails, or Luna is unavailable, the
+original stays intact. There's no fallback model. Shell input starting with
+`!` or `$` is never rewritten.
 
-## Improve a prompt before sending
-
-In OMP's interactive editor, write a draft and press **Alt+I**. The
-[prompt-improvement extension](../apps/omp/extensions/improve/index.ts) uses
-**GPT-6 Luna at low effort with Standard service**, independently of the main
-chat's model, effort, and `/fast` setting. Review or edit the result, then
-press **Ctrl+Shift+Enter** to put it back in the composer. It is not sent
-until you submit it normally.
-Press **Escape** during generation or review to keep your original draft.
-Provider errors also leave the original intact. The rewrite must preserve file
-and model mentions, skill and attachment chips, links, and leading slash
-commands. If the model changes those references, the original draft is kept.
-Backticks around file mentions and newly adjacent prose punctuation after
-links do not count as changed references. Shell input (`!` and `$` prefixes)
-is not rewritten.
-
-Like [Super's enhancement action][super-enhance], improvement aims to clarify
-the deliverable and make success concrete, not just paraphrase. Its isolated,
-tool-free request uses the current branch's recorded conversation context,
-without adding chat messages or changing the main agent's settings. It does
-not run a separate repository-research pass or invent facts about unread
-files. If Luna is unavailable or the request fails, the original draft is
-kept rather than silently falling back to an expensive model.
-
-Switching sessions, branches, or tree positions cancels an open improvement.
-The isolated request does not discover repository instruction files.
-
-You can also use `/improve <prompt>`, or `/improve` to open a draft editor.
-The extension ships with the default OMP extensions. For a checkout-only run,
-load it with `omp -e ./apps/omp/extensions/improve/index.ts`.
-
-Override only the rewrite route with `--improve-model PROVIDER/MODEL` (or a
-configured model-role alias). Add `--improve-fast` only when you deliberately
-want premium Fast service for rewriting. Neither option changes the main
-chat. The generation indicator shows the rewrite model and service tier.
+The default is GPT-6 Luna, low effort, Standard service, independent of the
+chat's model, effort, and `/fast`. Override only the rewrite route with
+`--improve-model PROVIDER/MODEL` or a model-role alias. Use `--improve-fast`
+for premium Fast service. The indicator shows the rewrite model and tier.
+The extension ships by default; load a checkout with
+`omp -e ./apps/omp/extensions/improve/index.ts`.
 
 [super-enhance]: https://super.engineering/docs/terminal-and-chat/#enhance-a-prompt
