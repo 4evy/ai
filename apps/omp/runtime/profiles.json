@@ -9,7 +9,7 @@
       "quota/quota.patch",
       "schema/schema.patch",
       "ui/hud.patch",
-      "ui/renderer-hooks.patch",
+      "ui/renderer/hooks.patch",
       "ui/tools/cards.patch",
       "ui/clipboard.patch",
       "ui/keybindings/tips.patch",
@@ -26,12 +26,17 @@
       "mcp/mcp.patch",
       "ui/session/model.patch",
       "ui/ribbon.patch",
-      "ui/renderer-hooks.patch",
+      "ui/renderer/hooks.patch",
       "ui/extensions/views.patch"
     ]
   },
   "dependencies": {},
   "overlays": [
+    {
+      "source": "overlays/ui/tools/preview.ts",
+      "target": "packages/coding-agent/src/ui/styles/tools/tool-preview.ts",
+      "profiles": ["runtime", "sdk"]
+    },
     {
       "source": "overlays/workspace/workspace.ts",
       "target": "packages/coding-agent/src/tools/browser/launch-policy.ts",

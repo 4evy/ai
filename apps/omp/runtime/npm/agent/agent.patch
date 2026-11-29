@@ -548,7 +548,15 @@ new file mode 100644
 diff --git a/dist/types/ui/styles/tools/code-cell.d.ts b/dist/types/ui/styles/tools/code-cell.d.ts
 --- a/dist/types/ui/styles/tools/code-cell.d.ts
 +++ b/dist/types/ui/styles/tools/code-cell.d.ts
-@@ -13,9 +13,14 @@
+@@ -1,5 +1,7 @@
+ import type { PaintContext } from "@oh-my-pi/pi-tui/term/paint";
+ import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
++import { sourcePreview } from "./tool-preview.js";
++export { sourcePreview };
+ /** A cell's state. */
+ export type CellStatus = "pending" | "running" | "warning" | "complete" | "error";
+ /** What a cell shows. */
+@@ -13,9 +15,14 @@
      readonly status?: CellStatus;
      readonly duration?: number;
      readonly output?: string;
@@ -564,14 +572,12 @@ diff --git a/dist/types/ui/styles/tools/code-cell.d.ts b/dist/types/ui/styles/to
      readonly codeTail?: boolean;
      readonly expanded: boolean;
      /** Lead the head with the language icon. */
-@@ -36,8 +41,10 @@
+@@ -36,8 +43,8 @@
  };
  /** A cell's output section lines: the head `outputMaxLines` lines (all when expanded) and a hidden-line note. */
  export declare function cellOutputLines(theme: Theme, output: string | undefined, expanded: boolean, maxLines: number): string[];
 -/** The source rows of a code cell at the frame's inner width. */
 -export declare function codeCellLines(cx: PaintContext, cell: CodeCell, width: number): string[];
-+/** Wrap and bound a source preview; a minified line cannot fill the viewport */
-+export declare function sourcePreview(theme: Theme, lines: readonly string[], limit: number, width: number, tail: boolean, hidden?: number, pad?: string): string[];
 +/** The source rows of a code cell at the frame's inner width */
 +export declare function codeCellLines(cx: PaintContext, cell: CodeCell, width: number): readonly string[];
  /** A framed code cell at `width`. */
@@ -619,6 +625,20 @@ diff --git a/dist/types/ui/styles/tools/json-tree.d.ts b/dist/types/ui/styles/to
  /** Limits of an expanded tree. */
  export declare const EXPANDED_TREE: JsonTreeLimits;
  /** Limits of a collapsed tree. */
+diff --git a/dist/types/ui/styles/tools/tool-preview.d.ts b/dist/types/ui/styles/tools/tool-preview.d.ts
+new file mode 100644
+--- /dev/null
++++ b/dist/types/ui/styles/tools/tool-preview.d.ts
+@@ -0,0 +1,9 @@
++import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
++export declare function moreLines(count: number): string;
++/** Wrap and bound a source preview; a minified line cannot fill the viewport */
++export declare function sourcePreview(theme: Theme, lines: readonly string[], limit: number, width: number, tail: boolean, hidden?: number, pad?: string): string[];
++/** Count wrapped rows while retaining only the requested preview edge */
++export declare function visualWindow(lines: readonly string[], limit: number, width: number, head?: boolean): {
++    rows: string[];
++    skipped: number;
++};
 diff --git a/dist/types/ui/tools/bash.d.ts b/dist/types/ui/tools/bash.d.ts
 --- a/dist/types/ui/tools/bash.d.ts
 +++ b/dist/types/ui/tools/bash.d.ts
@@ -3218,7 +3238,7 @@ diff --git a/src/ui/styles/tools/bash.ts b/src/ui/styles/tools/bash.ts
  import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
  import type { ShellVizPresentation } from "@oh-my-pi/pi-wire";
  import type { BashStat, BashTerm } from "../../tools/bash";
-+import { sourcePreview } from "./code-cell";
++import { sourcePreview } from "./tool-preview";
  import { resultPictures, withoutDrawnPlaceholders } from "./file-common";
  import {
  	bracketed,
@@ -3260,19 +3280,22 @@ diff --git a/src/ui/styles/tools/bash.ts b/src/ui/styles/tools/bash.ts
 diff --git a/src/ui/styles/tools/code-cell.ts b/src/ui/styles/tools/code-cell.ts
 --- a/src/ui/styles/tools/code-cell.ts
 +++ b/src/ui/styles/tools/code-cell.ts
-@@ -5,9 +5,10 @@
+@@ -5,11 +5,14 @@
   * Shared by the read and eval looks.
   */
  import { formatDuration } from "@oh-my-pi/pi-utils";
 +import { LRUCache } from "@oh-my-pi/pi-utils/lru";
  import type { PaintContext } from "@oh-my-pi/pi-tui/term/paint";
  import { highlightCode } from "@oh-my-pi/pi-tui/text/highlight";
--import { replaceTabs } from "@oh-my-pi/pi-tui/text/width";
-+import { replaceTabs, truncate, wrap } from "@oh-my-pi/pi-tui/text/width";
+ import { replaceTabs } from "@oh-my-pi/pi-tui/text/width";
  import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
  import { expandHint, frameInner, frameRows, hangingWrap, statusIcon } from "./frame";
++import { moreLines, sourcePreview } from "./tool-preview";
++export { sourcePreview };
  
-@@ -25,9 +26,14 @@
+ /** A cell's state. */
+ export type CellStatus = "pending" | "running" | "warning" | "complete" | "error";
+@@ -25,9 +28,14 @@
  	readonly status?: CellStatus;
  	readonly duration?: number;
  	readonly output?: string;
@@ -3288,51 +3311,23 @@ diff --git a/src/ui/styles/tools/code-cell.ts b/src/ui/styles/tools/code-cell.ts
  	readonly codeTail?: boolean;
  	readonly expanded: boolean;
  	/** Lead the head with the language icon. */
-@@ -122,14 +128,82 @@
+@@ -50,10 +58,6 @@
+ 	return normalized.includes("\x1b[") ? normalized : theme.fg("toolOutput", normalized);
+ }
+ 
+-function moreLines(count: number): string {
+-	return `… ${count} more ${count === 1 ? "line" : "lines"}`;
+-}
+-
+ /** The cell's head: language icon, status (with its word while active), `[i/n]`, title; and the duration meta. */
+ export function cellHead(cx: PaintContext, cell: Omit<CodeCell, "code" | "expanded">): string {
+ 	const theme = cx.theme;
+@@ -122,14 +126,43 @@
  	return [...shown, theme.fg("dim", `${moreLines(hidden)} ${expandHint(theme)}`)];
  }
  
 -/** The source rows of a code cell at the frame's inner width. */
 -export function codeCellLines(cx: PaintContext, cell: CodeCell, width: number): string[] {
-+/** Wrap and bound a source preview; a minified line cannot fill the viewport */
-+export function sourcePreview(
-+	theme: Theme,
-+	lines: readonly string[],
-+	limit: number,
-+	width: number,
-+	tail: boolean,
-+	hidden = 0,
-+	pad = "",
-+): string[] {
-+	width = Math.max(1, width);
-+	const shown: string[] = [];
-+	let clipped = false;
-+	for (let i = 0; i < lines.length; i++) {
-+		const row = lines[tail ? lines.length - i - 1 : i]!;
-+		const available = limit - shown.length;
-+		if (available <= 0) {
-+			clipped = true;
-+			break;
-+		}
-+		const wrapped = row ? wrap(row, width) : [""];
-+		clipped ||= wrapped.length > available;
-+		if (tail) {
-+			for (let j = wrapped.length - 1; j >= Math.max(0, wrapped.length - available); j--) shown.push(wrapped[j]!);
-+		} else {
-+			for (let j = 0; j < Math.min(wrapped.length, available); j++) shown.push(wrapped[j]!);
-+		}
-+		if (clipped) break;
-+	}
-+	if (tail) shown.reverse();
-+	if (clipped || hidden > 0) {
-+		const label = clipped ? (tail ? "Earlier source" : "More source") : tail ? `… ${hidden} earlier ${hidden === 1 ? "line" : "lines"}` : moreLines(hidden);
-+		const marker = truncate(theme.fg("dim", pad + label) + " " + expandHint(theme), width);
-+		if (tail) shown.unshift(marker);
-+		else shown.push(marker);
-+	}
-+	return shown;
-+}
-+
 +interface CellSourceMemo {
 +	readonly theme: Theme;
 +	readonly width: number;
@@ -3374,7 +3369,7 @@ diff --git a/src/ui/styles/tools/code-cell.ts b/src/ui/styles/tools/code-cell.ts
  	const start = tail ? raw.length - shownCount : 0;
  	const code = highlightCode(raw.slice(start, start + shownCount).join("\n"), cell.language, theme);
  	let numbers: readonly (number | null)[] | undefined;
-@@ -150,19 +224,14 @@
+@@ -150,19 +183,14 @@
  			lines.push(...hangingWrap(theme.fg("dim", `${label} `), " ".repeat(gutter + 1), code[i]!, frameInner(width)));
  		}
  	} else lines.push(...code);
@@ -3404,7 +3399,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  import { replaceTabs, truncate, visibleWidth, wrap } from "@oh-my-pi/pi-tui/text/width";
  import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
  import { formatDuration, formatNumber, sanitizeText } from "@oh-my-pi/pi-utils";
-+import { LRUCache } from "@oh-my-pi/pi-utils/lru";
++import { visualWindow } from "./tool-preview";
  import { type EvalStatusEvent, splitEvalOutput } from "../../../tools/details/eval";
  import { formatArtifactErrorNotice, formatTruncationMetaNotice } from "../../../tools/output-meta-format";
  import { FEED_MODEL_BADGE_WIDTH, isFeedModelBadgeEnabled, shortenPath } from "../../../utils/render-utils";
@@ -3448,67 +3443,27 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  		rows.push(`${branch} ${lines[0]}`);
  		const cont = theme.fg("dim", last ? "   " : `${tree.vertical}  `);
  		for (const line of lines.slice(1)) rows.push(`${cont}${line}`);
-@@ -243,20 +244,51 @@
+@@ -243,19 +244,6 @@
  	return rows;
  }
  
 -/** Wrap rows at `width` and keep the last `limit` visual rows; the skipped count. */
 -function visualTail(lines: readonly string[], limit: number, width: number): { rows: string[]; skipped: number } {
-+/** Count the wrapped rows while retaining only the requested preview edge */
-+function visualWindow(
-+	lines: readonly string[], limit: number, width: number, head = false,
-+): { rows: string[]; skipped: number } {
- 	const rows: string[] = [];
-+	let count = 0;
- 	for (const line of lines) {
- 		const wrapped = wrap(line, Math.max(1, width));
+-	const rows: string[] = [];
+-	for (const line of lines) {
+-		const wrapped = wrap(line, Math.max(1, width));
 -		rows.push(...(wrapped.length > 0 ? wrapped : [""]));
-+		for (const row of wrapped.length > 0 ? wrapped : [""]) {
-+			if (limit > 0 && (!head || count < limit)) rows[count % limit] = row;
-+			count++;
-+		}
- 	}
+-	}
 -	if (rows.length <= limit) return { rows, skipped: 0 };
 -	return {
 -		rows: rows.slice(rows.length - limit),
 -		skipped: rows.length - limit,
 -	};
-+	if (head || count <= limit || limit <= 0) return { rows, skipped: Math.max(0, count - limit) };
-+	const at = count % limit;
-+	return { rows: at ? [...rows.slice(at), ...rows.slice(0, at)] : rows, skipped: count - limit };
- }
+-}
  
-+interface CellOutputMemo {
-+	readonly theme: Theme;
-+	readonly width: number;
-+	readonly expanded: boolean;
-+	readonly previewLines: number;
-+	readonly presentation?: EvalRendererOptions;
-+	readonly output: { rows: string[]; hidden: number };
-+}
-+
-+const cellOutputs = new LRUCache<EvalTermCell, CellOutputMemo>({
-+	max: 128,
-+	maxSize: 2 * 1024 * 1024,
-+	sizeCalculation: (memo, cell) => memo.output.rows.reduce((size, row) => size + row.length, (cell.output?.length ?? 0) + 1),
-+});
-+
-+function renderCellOutput(
-+	theme: Theme, cell: EvalTermCell, expanded: boolean, previewLines: number, width: number,
-+	presentation?: EvalRendererOptions,
-+): { rows: string[]; hidden: number } {
-+	const memo = cellOutputs.get(cell);
-+	if (memo?.theme === theme && memo.width === width && memo.expanded === expanded &&
-+		memo.previewLines === previewLines && memo.presentation === presentation) return memo.output;
-+	const output = renderCellOutput(theme, cell, expanded, previewLines, width, presentation);
-+	cellOutputs.set(cell, { theme, width, expanded, previewLines, presentation, output });
-+	return output;
-+}
-+
  /** A cell's output rows (text in the output or error color, views as trees / Markdown), tail-capped while collapsed. */
  function cellOutputRows(
- 	theme: Theme,
-@@ -264,10 +296,12 @@
+@@ -264,10 +252,12 @@
  	expanded: boolean,
  	previewLines: number,
  	width: number,
@@ -3521,7 +3476,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  	const style = (line: string): string =>
  		theme.fg(cell.status === "error" ? "error" : "toolOutput", replaceTabs(line));
  	const parts = splitEvalOutput(
-@@ -283,36 +317,43 @@
+@@ -283,36 +273,43 @@
  			}
  			const view = part.view;
  			if (view.kind === "json") {
@@ -3578,7 +3533,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  		const text = (key: string): string | undefined => {
  			const value = event[key];
  			return typeof value === "string" && value.length > 0 ? value : undefined;
-@@ -325,7 +366,7 @@
+@@ -325,7 +322,7 @@
  			status === "completed"
  				? theme.fg("accent", symbol("tool.eval"))
  				: status === "running"
@@ -3587,7 +3542,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  					: status === "failed"
  						? theme.fg("error", symbol("status.error"))
  						: status === "aborted"
-@@ -424,6 +465,10 @@
+@@ -424,6 +421,10 @@
  	const width = cx.width;
  	const expanded = term.cellsExpanded ?? isExpanded(props);
  	const cells = term.cells;
@@ -3598,7 +3553,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  	if (term.phase === "call") {
  		if (cells.length === 0)
  			return {
-@@ -443,8 +488,9 @@
+@@ -443,8 +444,9 @@
  						total: cells.length,
  						...(cell.title !== undefined ? { title: cell.title } : {}),
  						status: cx.reduceMotion ? "pending" : "running",
@@ -3610,7 +3565,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  						expanded,
  					},
  					width,
-@@ -458,13 +504,17 @@
+@@ -458,13 +460,17 @@
  	if (term.phase === "cells") {
  		const rows: string[] = [];
  		cells.forEach((cell, i) => {
@@ -3632,7 +3587,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  				lines.push(...status);
  			}
  			rows.push(
-@@ -479,15 +529,16 @@
+@@ -479,15 +485,16 @@
  						...(cell.title !== undefined ? { title: cell.title } : {}),
  						...(cell.status ? { status: cell.status } : {}),
  						...(cell.durationMs !== undefined ? { duration: cell.durationMs } : {}),
@@ -3653,7 +3608,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  			if (i < cells.length - 1) rows.push("");
  		});
  		return { rows: [...rows, ...imagePlaceholderRows(node, cx), ...notes] };
-@@ -497,17 +548,20 @@
+@@ -497,17 +504,20 @@
  		props.term?.imageLinks,
  		resultPictures(node, cx).length,
  	).trimEnd();
@@ -3854,6 +3809,98 @@ diff --git a/src/ui/styles/tools/tool-command.ts b/src/ui/styles/tools/tool-comm
  	if (term.mode === "legacy") return { rows: legacyPartRows(cx, term.parts ?? [], cx.width) };
  	const inner = term.inner && term.inner !== "default" ? toolLook(term.inner) : undefined;
  	if (inner) return inner.paint(node, cx);
+diff --git a/src/ui/styles/tools/tool-preview.ts b/src/ui/styles/tools/tool-preview.ts
+new file mode 100644
+--- /dev/null
++++ b/src/ui/styles/tools/tool-preview.ts
+@@ -0,0 +1,87 @@
++import { expandHint } from "@oh-my-pi/pi-coding-agent/ui/styles/tools/frame";
++import { truncate, wrap } from "@oh-my-pi/pi-tui/text/width";
++import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
++
++export function moreLines(count: number): string {
++  return `… ${count} more ${count === 1 ? "line" : "lines"}`;
++}
++
++/** Wrap and bound a source preview; a minified line cannot fill the viewport */
++export function sourcePreview(
++  theme: Theme,
++  lines: readonly string[],
++  limit: number,
++  width: number,
++  tail: boolean,
++  hidden = 0,
++  pad = "",
++): string[] {
++  width = Math.max(1, width);
++  const shown: string[] = [];
++  let clipped = false;
++  for (let i = 0; i < lines.length; i++) {
++    const row = lines[tail ? lines.length - i - 1 : i] ?? "";
++    const available = limit - shown.length;
++    if (available <= 0) {
++      clipped = true;
++      break;
++    }
++    const wrapped = row ? wrap(row, width) : [""];
++    clipped ||= wrapped.length > available;
++    if (tail) {
++      for (
++        let j = wrapped.length - 1;
++        j >= Math.max(0, wrapped.length - available);
++        j--
++      ) {
++        shown.push(wrapped[j] ?? "");
++      }
++    } else {
++      for (let j = 0; j < Math.min(wrapped.length, available); j++)
++        shown.push(wrapped[j] ?? "");
++    }
++    if (clipped) break;
++  }
++  if (tail) shown.reverse();
++  if (clipped || hidden > 0) {
++    const label = clipped
++      ? tail
++        ? "Earlier source"
++        : "More source"
++      : tail
++        ? `… ${hidden} earlier ${hidden === 1 ? "line" : "lines"}`
++        : moreLines(hidden);
++    const marker = truncate(
++      `${theme.fg("dim", pad + label)} ${expandHint(theme)}`,
++      width,
++    );
++    if (tail) shown.unshift(marker);
++    else shown.push(marker);
++  }
++  return shown;
++}
++
++/** Count wrapped rows while retaining only the requested preview edge */
++export function visualWindow(
++  lines: readonly string[],
++  limit: number,
++  width: number,
++  head = false,
++): { rows: string[]; skipped: number } {
++  const rows: string[] = [];
++  let count = 0;
++  for (const line of lines) {
++    const wrapped = wrap(line, Math.max(1, width));
++    for (const row of wrapped.length > 0 ? wrapped : [""]) {
++      if (limit > 0 && (!head || count < limit)) rows[count % limit] = row;
++      count++;
++    }
++  }
++  if (head || count <= limit || limit <= 0)
++    return { rows, skipped: Math.max(0, count - limit) };
++  const at = count % limit;
++  return {
++    rows: at ? [...rows.slice(at), ...rows.slice(0, at)] : rows,
++    skipped: count - limit,
++  };
++}
 diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
 --- a/src/ui/tools/bash.tsx
 +++ b/src/ui/tools/bash.tsx

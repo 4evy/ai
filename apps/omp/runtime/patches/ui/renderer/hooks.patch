@@ -115,7 +115,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/bash.ts b/packages/coding
  import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
  import type { ShellVizPresentation } from "@oh-my-pi/pi-wire";
  import type { BashStat, BashTerm } from "../../tools/bash";
-+import { sourcePreview } from "./code-cell";
++import { sourcePreview } from "./tool-preview";
  import { resultPictures, withoutDrawnPlaceholders } from "./file-common";
  import {
  	bracketed,
@@ -157,19 +157,22 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/bash.ts b/packages/coding
 diff --git a/packages/coding-agent/src/ui/styles/tools/code-cell.ts b/packages/coding-agent/src/ui/styles/tools/code-cell.ts
 --- a/packages/coding-agent/src/ui/styles/tools/code-cell.ts
 +++ b/packages/coding-agent/src/ui/styles/tools/code-cell.ts
-@@ -5,9 +5,10 @@
+@@ -5,11 +5,14 @@
   * Shared by the read and eval looks.
   */
  import { formatDuration } from "@oh-my-pi/pi-utils";
 +import { LRUCache } from "@oh-my-pi/pi-utils/lru";
  import type { PaintContext } from "@oh-my-pi/pi-tui/term/paint";
  import { highlightCode } from "@oh-my-pi/pi-tui/text/highlight";
--import { replaceTabs } from "@oh-my-pi/pi-tui/text/width";
-+import { replaceTabs, truncate, wrap } from "@oh-my-pi/pi-tui/text/width";
+ import { replaceTabs } from "@oh-my-pi/pi-tui/text/width";
  import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
  import { expandHint, frameInner, frameRows, hangingWrap, statusIcon } from "./frame";
++import { moreLines, sourcePreview } from "./tool-preview";
++export { sourcePreview };
  
-@@ -25,9 +26,14 @@ export interface CodeCell {
+ /** A cell's state. */
+ export type CellStatus = "pending" | "running" | "warning" | "complete" | "error";
+@@ -25,9 +28,14 @@ export interface CodeCell {
  	readonly status?: CellStatus;
  	readonly duration?: number;
  	readonly output?: string;
@@ -185,51 +188,23 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/code-cell.ts b/packages/c
  	readonly codeTail?: boolean;
  	readonly expanded: boolean;
  	/** Lead the head with the language icon. */
-@@ -122,14 +128,82 @@ export function cellOutputLines(
+@@ -50,10 +58,6 @@ export function outputLine(theme: Theme, line: string): string {
+ 	return normalized.includes("\x1b[") ? normalized : theme.fg("toolOutput", normalized);
+ }
+ 
+-function moreLines(count: number): string {
+-	return `… ${count} more ${count === 1 ? "line" : "lines"}`;
+-}
+-
+ /** The cell's head: language icon, status (with its word while active), `[i/n]`, title; and the duration meta. */
+ export function cellHead(cx: PaintContext, cell: Omit<CodeCell, "code" | "expanded">): string {
+ 	const theme = cx.theme;
+@@ -122,14 +126,43 @@ export function cellOutputLines(
  	return [...shown, theme.fg("dim", `${moreLines(hidden)} ${expandHint(theme)}`)];
  }
  
 -/** The source rows of a code cell at the frame's inner width. */
 -export function codeCellLines(cx: PaintContext, cell: CodeCell, width: number): string[] {
-+/** Wrap and bound a source preview; a minified line cannot fill the viewport */
-+export function sourcePreview(
-+	theme: Theme,
-+	lines: readonly string[],
-+	limit: number,
-+	width: number,
-+	tail: boolean,
-+	hidden = 0,
-+	pad = "",
-+): string[] {
-+	width = Math.max(1, width);
-+	const shown: string[] = [];
-+	let clipped = false;
-+	for (let i = 0; i < lines.length; i++) {
-+		const row = lines[tail ? lines.length - i - 1 : i]!;
-+		const available = limit - shown.length;
-+		if (available <= 0) {
-+			clipped = true;
-+			break;
-+		}
-+		const wrapped = row ? wrap(row, width) : [""];
-+		clipped ||= wrapped.length > available;
-+		if (tail) {
-+			for (let j = wrapped.length - 1; j >= Math.max(0, wrapped.length - available); j--) shown.push(wrapped[j]!);
-+		} else {
-+			for (let j = 0; j < Math.min(wrapped.length, available); j++) shown.push(wrapped[j]!);
-+		}
-+		if (clipped) break;
-+	}
-+	if (tail) shown.reverse();
-+	if (clipped || hidden > 0) {
-+		const label = clipped ? (tail ? "Earlier source" : "More source") : tail ? `… ${hidden} earlier ${hidden === 1 ? "line" : "lines"}` : moreLines(hidden);
-+		const marker = truncate(theme.fg("dim", pad + label) + " " + expandHint(theme), width);
-+		if (tail) shown.unshift(marker);
-+		else shown.push(marker);
-+	}
-+	return shown;
-+}
-+
 +interface CellSourceMemo {
 +	readonly theme: Theme;
 +	readonly width: number;
@@ -271,7 +246,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/code-cell.ts b/packages/c
  	const start = tail ? raw.length - shownCount : 0;
  	const code = highlightCode(raw.slice(start, start + shownCount).join("\n"), cell.language, theme);
  	let numbers: readonly (number | null)[] | undefined;
-@@ -150,19 +224,14 @@ export function codeCellLines(cx: PaintContext, cell: CodeCell, width: number):
+@@ -150,19 +183,14 @@ export function codeCellLines(cx: PaintContext, cell: CodeCell, width: number):
  			lines.push(...hangingWrap(theme.fg("dim", `${label} `), " ".repeat(gutter + 1), code[i]!, frameInner(width)));
  		}
  	} else lines.push(...code);
@@ -301,7 +276,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  import { replaceTabs, truncate, visibleWidth, wrap } from "@oh-my-pi/pi-tui/text/width";
  import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
  import { formatDuration, formatNumber, sanitizeText } from "@oh-my-pi/pi-utils";
-+import { LRUCache } from "@oh-my-pi/pi-utils/lru";
++import { visualWindow } from "./tool-preview";
  import { type EvalStatusEvent, splitEvalOutput } from "../../../tools/details/eval";
  import { formatArtifactErrorNotice, formatTruncationMetaNotice } from "../../../tools/output-meta-format";
  import { FEED_MODEL_BADGE_WIDTH, isFeedModelBadgeEnabled, shortenPath } from "../../../utils/render-utils";
@@ -345,65 +320,27 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  		rows.push(`${branch} ${lines[0]}`);
  		const cont = theme.fg("dim", last ? "   " : `${tree.vertical}  `);
  		for (const line of lines.slice(1)) rows.push(`${cont}${line}`);
-@@ -243,18 +244,49 @@ function statusRows(theme: Theme, events: readonly EvalStatusEvent[], expanded:
+@@ -243,19 +244,6 @@ function statusRows(theme: Theme, events: readonly EvalStatusEvent[], expanded:
  	return rows;
  }
  
 -/** Wrap rows at `width` and keep the last `limit` visual rows; the skipped count. */
 -function visualTail(lines: readonly string[], limit: number, width: number): { rows: string[]; skipped: number } {
-+/** Count the wrapped rows while retaining only the requested preview edge */
-+function visualWindow(
-+	lines: readonly string[], limit: number, width: number, head = false,
-+): { rows: string[]; skipped: number } {
- 	const rows: string[] = [];
-+	let count = 0;
- 	for (const line of lines) {
- 		const wrapped = wrap(line, Math.max(1, width));
+-	const rows: string[] = [];
+-	for (const line of lines) {
+-		const wrapped = wrap(line, Math.max(1, width));
 -		rows.push(...(wrapped.length > 0 ? wrapped : [""]));
-+		for (const row of wrapped.length > 0 ? wrapped : [""]) {
-+			if (limit > 0 && (!head || count < limit)) rows[count % limit] = row;
-+			count++;
-+		}
- 	}
+-	}
 -	if (rows.length <= limit) return { rows, skipped: 0 };
 -	return {
 -		rows: rows.slice(rows.length - limit),
 -		skipped: rows.length - limit,
 -	};
-+	if (head || count <= limit || limit <= 0) return { rows, skipped: Math.max(0, count - limit) };
-+	const at = count % limit;
-+	return { rows: at ? [...rows.slice(at), ...rows.slice(0, at)] : rows, skipped: count - limit };
-+}
-+
-+interface CellOutputMemo {
-+	readonly theme: Theme;
-+	readonly width: number;
-+	readonly expanded: boolean;
-+	readonly previewLines: number;
-+	readonly presentation?: EvalRendererOptions;
-+	readonly output: { rows: string[]; hidden: number };
-+}
-+
-+const cellOutputs = new LRUCache<EvalTermCell, CellOutputMemo>({
-+	max: 128,
-+	maxSize: 2 * 1024 * 1024,
-+	sizeCalculation: (memo, cell) => memo.output.rows.reduce((size, row) => size + row.length, (cell.output?.length ?? 0) + 1),
-+});
-+
-+function renderCellOutput(
-+	theme: Theme, cell: EvalTermCell, expanded: boolean, previewLines: number, width: number,
-+	presentation?: EvalRendererOptions,
-+): { rows: string[]; hidden: number } {
-+	const memo = cellOutputs.get(cell);
-+	if (memo?.theme === theme && memo.width === width && memo.expanded === expanded &&
-+		memo.previewLines === previewLines && memo.presentation === presentation) return memo.output;
-+	const output = renderCellOutput(theme, cell, expanded, previewLines, width, presentation);
-+	cellOutputs.set(cell, { theme, width, expanded, previewLines, presentation, output });
-+	return output;
- }
+-}
  
  /** A cell's output rows (text in the output or error color, views as trees / Markdown), tail-capped while collapsed. */
-@@ -264,10 +296,12 @@ function cellOutputRows(
+ function cellOutputRows(
+@@ -264,10 +252,12 @@ function cellOutputRows(
  	expanded: boolean,
  	previewLines: number,
  	width: number,
@@ -416,7 +353,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  	const style = (line: string): string =>
  		theme.fg(cell.status === "error" ? "error" : "toolOutput", replaceTabs(line));
  	const parts = splitEvalOutput(
-@@ -283,36 +317,43 @@ function cellOutputRows(
+@@ -283,36 +273,43 @@ function cellOutputRows(
  			}
  			const view = part.view;
  			if (view.kind === "json") {
@@ -473,7 +410,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  		const text = (key: string): string | undefined => {
  			const value = event[key];
  			return typeof value === "string" && value.length > 0 ? value : undefined;
-@@ -325,7 +366,7 @@ function agentRows(cx: PaintContext, events: readonly EvalStatusEvent[], width:
+@@ -325,7 +322,7 @@ function agentRows(cx: PaintContext, events: readonly EvalStatusEvent[], width:
  			status === "completed"
  				? theme.fg("accent", symbol("tool.eval"))
  				: status === "running"
@@ -482,7 +419,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  					: status === "failed"
  						? theme.fg("error", symbol("status.error"))
  						: status === "aborted"
-@@ -424,6 +465,10 @@ function paintEval(node: UiNode, cx: PaintContext): Block {
+@@ -424,6 +421,10 @@ function paintEval(node: UiNode, cx: PaintContext): Block {
  	const width = cx.width;
  	const expanded = term.cellsExpanded ?? isExpanded(props);
  	const cells = term.cells;
@@ -493,7 +430,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  	if (term.phase === "call") {
  		if (cells.length === 0)
  			return {
-@@ -443,8 +488,9 @@ function paintEval(node: UiNode, cx: PaintContext): Block {
+@@ -443,8 +444,9 @@ function paintEval(node: UiNode, cx: PaintContext): Block {
  						total: cells.length,
  						...(cell.title !== undefined ? { title: cell.title } : {}),
  						status: cx.reduceMotion ? "pending" : "running",
@@ -505,7 +442,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  						expanded,
  					},
  					width,
-@@ -458,13 +504,17 @@ function paintEval(node: UiNode, cx: PaintContext): Block {
+@@ -458,13 +460,17 @@ function paintEval(node: UiNode, cx: PaintContext): Block {
  	if (term.phase === "cells") {
  		const rows: string[] = [];
  		cells.forEach((cell, i) => {
@@ -527,7 +464,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  				lines.push(...status);
  			}
  			rows.push(
-@@ -479,15 +529,16 @@ function paintEval(node: UiNode, cx: PaintContext): Block {
+@@ -479,15 +485,16 @@ function paintEval(node: UiNode, cx: PaintContext): Block {
  						...(cell.title !== undefined ? { title: cell.title } : {}),
  						...(cell.status ? { status: cell.status } : {}),
  						...(cell.durationMs !== undefined ? { duration: cell.durationMs } : {}),
@@ -548,7 +485,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  			if (i < cells.length - 1) rows.push("");
  		});
  		return { rows: [...rows, ...imagePlaceholderRows(node, cx), ...notes] };
-@@ -497,17 +548,20 @@ function paintEval(node: UiNode, cx: PaintContext): Block {
+@@ -497,17 +504,20 @@ function paintEval(node: UiNode, cx: PaintContext): Block {
  		props.term?.imageLinks,
  		resultPictures(node, cx).length,
  	).trimEnd();
