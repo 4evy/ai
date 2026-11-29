@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { isRecord } from "@oh-my-pi/pi-utils/type-guards";
 import { createSkyFleet } from "farstep/client/sky/sky";
@@ -36,10 +35,7 @@ export default function skylight(api: ExtensionAPI) {
     );
   }
   api.on("agent_start", (_event, ctx) => {
-    fleet.beginTurn({
-      sessionId: ctx.sessionManager.getSessionId(),
-      turnId: randomUUID(),
-    });
+    fleet.beginTurn(ctx.sessionManager.getSessionId());
   });
   api.on("agent_end", async (event) => {
     if (!event.willContinue) await fleet.endTurn();

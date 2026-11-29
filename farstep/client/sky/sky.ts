@@ -30,9 +30,12 @@ class SkyFleet {
   private lifetime = new AbortController();
   constructor(private readonly options: FleetOptions) {}
 
-  readonly beginTurn = (turn: SkyTurn): void => {
+  readonly beginTurn = (sessionId: string): void => {
     if (this.closing) throw new Error("Sky fleet is closing");
-    this.turn = { ...turn };
+    // A resumed model loop is still part of the same browser cleanup boundary
+    if (this.turn && this.turn.sessionId !== sessionId)
+      throw new Error("End the active Sky turn before switching sessions");
+    this.turn ??= { sessionId, turnId: randomUUID() };
   };
 
   readonly endTurn = (): Promise<void> => {
@@ -130,7 +133,7 @@ class SkyFleet {
     if (this.closing) throw new Error("Sky fleet is closing");
     if (code !== undefined && !this.turn) {
       this.standaloneSessionId ??= randomUUID();
-      this.turn = { sessionId: this.standaloneSessionId, turnId: randomUUID() };
+      this.beginTurn(this.standaloneSessionId);
     }
     const turn = code === undefined ? undefined : this.turn;
     return this.withChannel(
