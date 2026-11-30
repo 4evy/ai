@@ -81,7 +81,7 @@ checkTargets() {
     if [[ -e "$destination" || -L "$destination" ]]; then
       if [[ -L "$destination" && $(readlink -- "$destination") == "$source" ]] ||
         isOwned "$path" ||
-        { [[ -f "$destination" && -f "$source" ]] && cmp -s -- "$destination" "$source"; }; then
+        { [[ ! -L "$destination" && -f "$destination" && -f "$source" ]] && cmp -s -- "$destination" "$source"; }; then
         continue
       fi
       echo "Refusing to replace unmanaged AI file at $destination" >&2
@@ -113,7 +113,8 @@ for path in "${!newLinks[@]}"; do
   if [[ -L "$destination" && $(readlink -- "$destination") == "$source" ]]; then
     continue
   fi
-  if ! isForced "$path" && [[ -f "$destination" && -f "$source" ]] &&
+  # Equal bytes preserve regular files, but managed symlinks must change targets
+  if ! isForced "$path" && [[ ! -L "$destination" && -f "$destination" && -f "$source" ]] &&
     cmp -s -- "$destination" "$source"; then
     continue
   fi
