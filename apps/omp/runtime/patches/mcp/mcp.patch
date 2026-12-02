@@ -127,7 +127,7 @@ diff --git a/packages/coding-agent/src/discovery/omp-plugins.ts b/packages/codin
 diff --git a/packages/coding-agent/src/extensibility/extensions/runner.ts b/packages/coding-agent/src/extensibility/extensions/runner.ts
 --- a/packages/coding-agent/src/extensibility/extensions/runner.ts
 +++ b/packages/coding-agent/src/extensibility/extensions/runner.ts
-@@ -615,6 +615,7 @@
+@@ -630,6 +630,7 @@
  }
  
  export class ExtensionRunner {
@@ -135,7 +135,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/runner.ts b/pack
  	#uiContext: ExtensionHostUIContext;
  	#ownedUi = new Map<string, ExtensionUIContext>();
  	#mode: ExtensionMode = "print";
-@@ -2127,6 +2128,7 @@
+@@ -2150,6 +2151,7 @@
  			cwd: this.cwd,
  			sessionManager: this.sessionManager,
  			modelRegistry: this.modelRegistry,
@@ -146,7 +146,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/runner.ts b/pack
 diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packages/coding-agent/src/extensibility/extensions/types.ts
 --- a/packages/coding-agent/src/extensibility/extensions/types.ts
 +++ b/packages/coding-agent/src/extensibility/extensions/types.ts
-@@ -102,6 +102,7 @@
+@@ -103,6 +103,7 @@
  import type { LocalProtocolOptions } from "../../internal-urls/local-protocol";
  import type { LoopLimitConfig } from "../../modes/loop-limit";
  import type { MemoryRuntimeContext } from "../../memory-backend";
@@ -154,7 +154,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
  import type { AsyncJobSnapshot, SendUserMessageOptions } from "../../session/agent-session";
  import type { EphemeralTurnOptions, EphemeralTurnResult } from "../../session/agent-session-types";
  import type { CompactMode } from "../../session/compact-modes";
-@@ -861,6 +862,8 @@
+@@ -875,6 +876,8 @@
  	sessionManager: ReadonlySessionManager;
  	/** Model registry for API key resolution */
  	modelRegistry: ModelRegistry;
@@ -166,7 +166,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
 diff --git a/packages/coding-agent/src/mcp/client.ts b/packages/coding-agent/src/mcp/client.ts
 --- a/packages/coding-agent/src/mcp/client.ts
 +++ b/packages/coding-agent/src/mcp/client.ts
-@@ -118,6 +118,8 @@
+@@ -123,6 +123,8 @@
  	instance?: string;
  	/** Linger of an unleased modern unit, in milliseconds. */
  	idleMs?: number;
@@ -175,7 +175,7 @@ diff --git a/packages/coding-agent/src/mcp/client.ts b/packages/coding-agent/src
  	/** Roots the server may ask for, read at each ask. */
  	roots?: () => MCPRoot[];
  	/** Where the units live; the process-wide host by default. */
-@@ -462,6 +464,7 @@
+@@ -467,6 +469,7 @@
  		instance: options?.instance ?? Bun.randomUUIDv7(),
  		roots,
  		idleMs: options?.idleMs ?? MCP_DEFAULT_IDLE_MS,
@@ -183,7 +183,7 @@ diff --git a/packages/coding-agent/src/mcp/client.ts b/packages/coding-agent/src
  		timeout: config.timeout,
  		access: options?.access,
  	});
-@@ -509,7 +512,8 @@
+@@ -514,7 +517,8 @@
  	} catch (error) {
  		controller.abort(error);
  		listens.close();
@@ -1181,7 +1181,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
 diff --git a/packages/coding-agent/src/mcp/tool-bridge.ts b/packages/coding-agent/src/mcp/tool-bridge.ts
 --- a/packages/coding-agent/src/mcp/tool-bridge.ts
 +++ b/packages/coding-agent/src/mcp/tool-bridge.ts
-@@ -397,6 +397,9 @@
+@@ -402,6 +402,9 @@
  	);
  }
  
@@ -1194,7 +1194,7 @@ diff --git a/packages/coding-agent/src/mcp/tool-bridge.ts b/packages/coding-agen
 diff --git a/packages/coding-agent/src/mcp/types.ts b/packages/coding-agent/src/mcp/types.ts
 --- a/packages/coding-agent/src/mcp/types.ts
 +++ b/packages/coding-agent/src/mcp/types.ts
-@@ -74,6 +74,10 @@
+@@ -75,6 +75,10 @@
  interface MCPServerConfigBase {
  	/** Whether this server is enabled (default: true) */
  	enabled?: boolean;
@@ -1264,7 +1264,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/mcp-command-controller.
 diff --git a/packages/coding-agent/src/sdk.ts b/packages/coding-agent/src/sdk.ts
 --- a/packages/coding-agent/src/sdk.ts
 +++ b/packages/coding-agent/src/sdk.ts
-@@ -4044,6 +4044,7 @@
+@@ -4054,6 +4054,7 @@
  			}),
  			createAnnotationsAPI,
  		);
@@ -1272,7 +1272,7 @@ diff --git a/packages/coding-agent/src/sdk.ts b/packages/coding-agent/src/sdk.ts
  		// A dialog waits for the user, not the agent: the session lets the display sleep while one is open.
  		const trackUserWait: UserWaitTracker = dialog => (hasSession ? session.waitForUser(dialog) : dialog());
  		extensionRunner.setUserWaitTracker(trackUserWait);
-@@ -5711,6 +5712,7 @@
+@@ -5722,6 +5723,7 @@
  				hostMcpServerInstructions = source;
  			},
  			disconnectOwnedMcpManager: ownedMcpManager ? () => ownedMcpManager.disconnectAll() : undefined,
@@ -1295,7 +1295,7 @@ diff --git a/packages/coding-agent/src/session/agent-session-types.ts b/packages
 diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/coding-agent/src/session/agent-session.ts
 --- a/packages/coding-agent/src/session/agent-session.ts
 +++ b/packages/coding-agent/src/session/agent-session.ts
-@@ -1193,6 +1193,8 @@
+@@ -1203,6 +1203,8 @@
  	/** Settles when the open run ends or is abandoned; see {@link waitForRunEnd}. */
  	#runEnded: PromiseWithResolvers<void> | undefined;
  	#runCheckScheduled = false;
@@ -1304,7 +1304,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  	/** In-flight settle-callback flushes; the stranded-message drain after each may still start a loop. */
  	#settleCallbackFlushes = 0;
  	#commandMetadataChangedListeners: CommandMetadataChangedListener[] = [];
-@@ -1415,6 +1417,7 @@
+@@ -1431,6 +1433,7 @@
  	#onSseEvent: SimpleStreamOptions["onSseEvent"] | undefined;
  	#sideStreamFn: StreamFn;
  	#disconnectOwnedMcpManager: (() => Promise<void>) | undefined;
@@ -1312,7 +1312,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  	#reloadOwnedMcpServers: (() => Promise<MCPLoadResult | undefined>) | undefined;
  	#projectScopeRefresher: (() => Promise<void>) | undefined;
  	#projectScopeRefresh: Promise<void> = Promise.resolve();
-@@ -1985,7 +1988,9 @@
+@@ -2131,7 +2134,9 @@
  		// advertise one yield schema while the runtime enforces the other, so join
  		// the transition before building the turn from a consistent contract.
  		void this.whenWorkPoolYieldSettled()
@@ -1323,7 +1323,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  				// Synchronous ownership check, atomic with the dispatch below:
  				// agent.prompt() claims streaming with no await in between, and the
  				// yield contract above mutates synchronously, so no install can
-@@ -2721,6 +2726,8 @@
+@@ -2877,6 +2882,8 @@
  			// either settles, so an async result cannot inject a prompt ahead of it.
  			isStreaming: () => this.isStreaming || this.isSessionTransitioning || this.#pendingAgentContinueCount > 0,
  			injectIdle: async delivered => {
@@ -1331,8 +1331,8 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
 +				if (this.#isDisposed) return;
  				const first = delivered[0];
  				if (!first) return;
- 				// A background job may have made a prelude's first call: its guide rides the job's delivery.
-@@ -2913,6 +2920,7 @@
+ 				const messages = this.#withPreludeGuide(delivered);
+@@ -3050,6 +3057,7 @@
  			skillsReloadable: config.skillsReloadable,
  		});
  		this.#disconnectOwnedMcpManager = config.disconnectOwnedMcpManager;
@@ -1340,7 +1340,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  		this.#reloadOwnedMcpServers = config.reloadOwnedMcpServers;
  		const ttsrHost: TtsrCoordinatorHost = {
  			agent: this.agent,
-@@ -4117,6 +4125,7 @@
+@@ -4279,6 +4287,7 @@
  	async #admitSubmission<T>(work: () => Promise<T>): Promise<T> {
  		this.#admittedSubmissionCount++;
  		try {
@@ -1348,7 +1348,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  			if (this.hasPendingDeferredExtensions) await this.loadDeferredExtensions();
  			return await this.#inLogContext(work);
  		} finally {
-@@ -5979,6 +5988,7 @@
+@@ -6141,6 +6150,7 @@
  		onStart?: () => void,
  	): Promise<AgentContinueOutcome> {
  		try {
@@ -1356,7 +1356,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  			// During an automatic-retry saga the primary model's selector cooldown
  			// can expire while a chain-tail fallback is still mid-backoff. Restoring
  			// the primary then would reset the retry budget and re-enter a model
-@@ -6506,7 +6516,7 @@
+@@ -6668,7 +6678,7 @@
  	 * without writing) therefore ends it here.
  	 */
  	#checkRun(): void {
@@ -1365,7 +1365,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  		if (this.isStreaming || this.#postPromptTasks.size > 0 || this.#abortUnwinds.size > 0) return;
  		if (this.#admittedSubmissionCount > 0 || this.#settleCallbackFlushes > 0) return;
  		// Transitions and `/compact` detach the agent while they abort and rebuild; the
-@@ -6532,16 +6542,57 @@
+@@ -6694,16 +6704,57 @@
  			return;
  		}
  		const end = this.#loopEnd;
@@ -1430,7 +1430,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  	/** Whether the latest model turn ended on its own with an answer: no error, abort, or stop mid-tool-use. */
  	#lastTurnSettledCleanly(): boolean {
  		const last = this.getLastAssistantMessage();
-@@ -7274,7 +7325,7 @@
+@@ -7436,7 +7487,7 @@
  	beginDispose(): void {
  		this.#isDisposed = true;
  		for (const dispose of this.#disposers.splice(0)) dispose();
@@ -1439,7 +1439,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  		this.#modelDiscoveryAbortController.abort();
  		this.#queuedMessageDrainBlocked = false;
  		this.#usagePreflightReadyForNextModelCall = false;
-@@ -7419,7 +7470,7 @@
+@@ -7581,7 +7632,7 @@
  		try {
  			await withTimeout(
  				this.#disconnectOwnedMcpManager(),
@@ -1448,7 +1448,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  				"Timed out disconnecting owned MCP manager during dispose",
  			);
  		} catch (error) {
-@@ -7441,6 +7492,7 @@
+@@ -7603,6 +7654,7 @@
  
  	async #doDispose(options: AgentSessionDisposeOptions = {}): Promise<void> {
  		this.beginDispose();
@@ -1456,7 +1456,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  		// Stop cache warming before the drain windows below: an armed tick firing
  		// mid-dispose would issue a paid warm request and persist usage into the
  		// closing session writer.
-@@ -10224,6 +10276,10 @@
+@@ -10426,6 +10478,10 @@
  		const setupAbort = new AbortController();
  		this.#promptSetupAbortController = setupAbort;
  		try {
@@ -1467,7 +1467,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  			options?.onPromptAdmitted?.();
  			await this.#recovery.maybeRestoreRetryFallbackPrimary();
  			// Auto-prewalk: return from the previous task's handoff before the usage preflight checks the model,
-@@ -11463,6 +11519,8 @@
+@@ -11709,6 +11765,8 @@
  		const setupAbort = new AbortController();
  		this.#promptSetupAbortController = setupAbort;
  		try {

@@ -306,77 +306,77 @@
     url = "https://registry.npmjs.org/@nodelib/fs.walk/-/fs.walk-3.0.1.tgz";
     hash = "sha512-nIh/M6Kh3ZtOmlY00DaUYB4xeeV6F3/ts1l29iwl3/cfyY/OuCfUx+v08zgx8TKPTifXRcjjqVQ4KB2zOYSbyw==";
   };
-  "@oh-my-pi/omp-stats@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/omp-stats/-/omp-stats-19.4.0.tgz";
-    hash = "sha512-ez8nI5MY6E6xENyerJcShxSCnxjzVZ1c/xBsDDuJTdDWWJ5ZXb7LFVjpWPr2YOU2fzZH8wzE5FxDn4JDlOKXPg==";
+  "@oh-my-pi/omp-stats@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/omp-stats/-/omp-stats-19.4.1.tgz";
+    hash = "sha512-/xLIiu5BsndEysUjNPLLmfjhVQSDg8UE4uL91MAnJZ9gHDxaKRfJxJf9T3kR3s2m4VnY22zPYp6L8MqnfA26Zw==";
   };
-  "@oh-my-pi/omptype@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/omptype/-/omptype-19.4.0.tgz";
-    hash = "sha512-dwi/UI3lREdOIB8+j9Vrpszmt+wxLYmYLK4CiDOAnlVL+/Bdg765lYMhg4MOF08tJ4PYe+bp4XddkJeEkh6Auw==";
+  "@oh-my-pi/omptype@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/omptype/-/omptype-19.4.1.tgz";
+    hash = "sha512-GzWC8wsFlysrp1a1KXBbFLovnY3mcJHTuakzbZbQ96ZvQs8HlVS5g18O+zRbK8fzzTQ9S2R5wHbHxm0G9SjfbQ==";
   };
-  "@oh-my-pi/pi-agent-core@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/pi-agent-core/-/pi-agent-core-19.4.0.tgz";
-    hash = "sha512-y9gYlnSvW4tvPxmK2SZn10du/xaGzMhCQBSYiBEm++dpIQO6Qjl//Btlq+PIpDfTreq+2Jpi6CHLJebjMrlwFw==";
+  "@oh-my-pi/pi-agent-core@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/pi-agent-core/-/pi-agent-core-19.4.1.tgz";
+    hash = "sha512-jOuQ1eWOCxMz/R7QSR6TEupfiLQD3on0dUhOHHNnlOGG6TBT025lHXmryGWw4A4NAlydA5MV77n73xY1wgWXbQ==";
   };
-  "@oh-my-pi/pi-ai@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/pi-ai/-/pi-ai-19.4.0.tgz";
-    hash = "sha512-X7MKkdWxnJ0AHFsCbfVp2JsO00pjjk51qfe9ScYv4KunSgM7XnOUia4InzEGbqt43+yW5+WakSyvHO1rhIMDBg==";
+  "@oh-my-pi/pi-ai@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/pi-ai/-/pi-ai-19.4.1.tgz";
+    hash = "sha512-RfAZ8JiZLpxeh7wBaADFk1Dt6agPrNF0JCVY/CWotv7tgiKMJdFoOgvk2QvDiHWhDT0Zp1qnTqCzK8QOfMw0ww==";
   };
-  "@oh-my-pi/pi-catalog@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/pi-catalog/-/pi-catalog-19.4.0.tgz";
-    hash = "sha512-U+mIuOaWzueziEt8xjp03F9DaVLpcyEV+K7PF075p55mSYWxvkWfqHSvaJZKY2QlcxB9F4veNjS/lF6+w0VDaQ==";
+  "@oh-my-pi/pi-catalog@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/pi-catalog/-/pi-catalog-19.4.1.tgz";
+    hash = "sha512-2MUIucC2XzTaWtVZSQkbNgDwp8KFZ8q7mvWTpb9KbTIj813zSpA/q1El79vGwZr99cbzjrPTzbzPrVTHpi5Fcw==";
   };
-  "@oh-my-pi/pi-coding-agent@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/pi-coding-agent/-/pi-coding-agent-19.4.0.tgz";
-    hash = "sha512-xkOAaiXQnWy9sIsR350t/1UyRSOUCWEqeRqGm+QI5VpfTXS+3S0tStQqXOxwVrQiWS9UgJOwKJBBbMoyvEE17w==";
+  "@oh-my-pi/pi-coding-agent@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/pi-coding-agent/-/pi-coding-agent-19.4.1.tgz";
+    hash = "sha512-jNxDgRsnDA1WExHatbEsxwvLKWvUR+XFEpCmR1zyLcMHxeTza0JhL+xeQ2AJs7PDf7p8GG22pEPpAs/ewC6jyA==";
   };
-  "@oh-my-pi/pi-mnemopi@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/pi-mnemopi/-/pi-mnemopi-19.4.0.tgz";
-    hash = "sha512-rj9Ae4rk7y5kLTdhdLoUYtO152S1fzwA+AszM3OGiDAcuhSGAjyTgKRyEN1XH3neovjPUS3U74Cwfa1/L3AVlg==";
+  "@oh-my-pi/pi-mnemopi@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/pi-mnemopi/-/pi-mnemopi-19.4.1.tgz";
+    hash = "sha512-kNaseYHJ+s1snW+LYF6VZni/QgcFfi9fCWatEJg/YpqC96P3osZAsIthBReKVO6MLPRSDVMDIfIMtv8dpAywTw==";
   };
-  "@oh-my-pi/pi-natives-darwin-arm64@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/pi-natives-darwin-arm64/-/pi-natives-darwin-arm64-19.4.0.tgz";
-    hash = "sha512-h26ovZyZpG2sGWu0DR+1wNqSQ+4ei1d0a3By4k3e6uGOYCnOkF4bmLPG3qAONPVo4vRrQPihWF3hswoBqmXPmA==";
+  "@oh-my-pi/pi-natives-darwin-arm64@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/pi-natives-darwin-arm64/-/pi-natives-darwin-arm64-19.4.1.tgz";
+    hash = "sha512-P38pcY2YWl9eVAjmgYKETAHMwFoWm+AHZZf5b7l9ZmfFBnnCr3B+zt/r6HYstBE2xzZvJdgkBMaAPK9IjC7dIw==";
   };
-  "@oh-my-pi/pi-natives-darwin-x64@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/pi-natives-darwin-x64/-/pi-natives-darwin-x64-19.4.0.tgz";
-    hash = "sha512-UfHGzhXh/n8rP2gATOWGoNveV+XxIypcKluza994XrC5aWhk+lieSJyCVJul6XI1dOqhANTImROiYNkGndIN6Q==";
+  "@oh-my-pi/pi-natives-darwin-x64@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/pi-natives-darwin-x64/-/pi-natives-darwin-x64-19.4.1.tgz";
+    hash = "sha512-eGPH7Yfvc0oWbz/E7ePEzgzBu7wYWlt6R81JXZuJtmkki3H+aaIzaZ6EY86DGlF07DyZmSJlqcUZJ/0rZm/RjA==";
   };
-  "@oh-my-pi/pi-natives-linux-arm64@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/pi-natives-linux-arm64/-/pi-natives-linux-arm64-19.4.0.tgz";
-    hash = "sha512-O9Ml6NxrVsuTr9Z82t96qKoT2UXB+3JeTmXJXBIz0cbjbPkgN8/knuSRNMBS8LybnCiRusIdfKs5qpozzW/2rA==";
+  "@oh-my-pi/pi-natives-linux-arm64@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/pi-natives-linux-arm64/-/pi-natives-linux-arm64-19.4.1.tgz";
+    hash = "sha512-qizgrtbVj/TyythyUaiuY7o/0J6cY4EwLHOpD0mo/X0SEabNTc+I71bEWCCqIGAS6IeX+Lk1o3ziK3JLGKyfwg==";
   };
-  "@oh-my-pi/pi-natives-linux-x64@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/pi-natives-linux-x64/-/pi-natives-linux-x64-19.4.0.tgz";
-    hash = "sha512-q5KJnyBv97BIirUyoy9MuH53eTi6TxDzFWHZ2p7RB3Pvcb4fPtenaUP5z1BEsb7mHRsIGBMNl47AtRx26Wb5rQ==";
+  "@oh-my-pi/pi-natives-linux-x64@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/pi-natives-linux-x64/-/pi-natives-linux-x64-19.4.1.tgz";
+    hash = "sha512-PuB6hlcJJQQzBEV1A/h3ipIiaYBrEW+OmA2fdGbuzs2vQxS1mjGCFCTikIV4VsBbEmKx0Nx2+jMuR3dNIN9Dmw==";
   };
-  "@oh-my-pi/pi-natives-win32-arm64@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/pi-natives-win32-arm64/-/pi-natives-win32-arm64-19.4.0.tgz";
-    hash = "sha512-T0uOguyaUo9FiMQ1x0jN6spBL7koJ2I1tsjH4gCaSoBMjJbSuM8b+sxw/JsSsasJMp8r5mBrm1QsKh/0BbC3pg==";
+  "@oh-my-pi/pi-natives-win32-arm64@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/pi-natives-win32-arm64/-/pi-natives-win32-arm64-19.4.1.tgz";
+    hash = "sha512-jJMKdg6GpU5dh1bIwwm78JAwz2Sn2LzP0SqU51nv5h9fH3W/0tzyOjgNW+lbw8bVzxQr6r8ZmheBv1uWr+jgyQ==";
   };
-  "@oh-my-pi/pi-natives-win32-x64@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/pi-natives-win32-x64/-/pi-natives-win32-x64-19.4.0.tgz";
-    hash = "sha512-ZLjfx2pVKdlcAkQinjv9442CasGMvG4jV4G4VnPOjluzV45+kuJRmO6yBFro/rNf/fVSJ1mif2xPEduifXG2uw==";
+  "@oh-my-pi/pi-natives-win32-x64@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/pi-natives-win32-x64/-/pi-natives-win32-x64-19.4.1.tgz";
+    hash = "sha512-h3h3xzgubXJpQ3HdCyKKiJdR3aXTeh2RJrThTCtdicbDPO31g1Oel1rZGfMluEPc/9OTkawN88mVMA/eqtltaw==";
   };
-  "@oh-my-pi/pi-natives@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/pi-natives/-/pi-natives-19.4.0.tgz";
-    hash = "sha512-9yFL9pV91t7fhyVMPm1cIojU45Ggl/8oeevD+5jjo7SwPPNlkrjNA3DGvQ+EvlimuplUwU7HOi8lYf6KI7bB9w==";
+  "@oh-my-pi/pi-natives@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/pi-natives/-/pi-natives-19.4.1.tgz";
+    hash = "sha512-KYd2Zl8E8iEntdsjHIUzSVqalEMpBFTbiahPfDODLWJ1IKTj2b2m3889WrrlT52yNIevmo3ZrsreOVS3lEQP6A==";
   };
-  "@oh-my-pi/pi-tui@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/pi-tui/-/pi-tui-19.4.0.tgz";
-    hash = "sha512-utsNnTxwlUvBm0i3t3zbznVg+GjlKFsIj0qU2aFOvxNlWVJ1NwTDZFsZg3Q9aN9OPGXtWpRnbkSDpyylDEqj1A==";
+  "@oh-my-pi/pi-tui@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/pi-tui/-/pi-tui-19.4.1.tgz";
+    hash = "sha512-5zKrGKb361oeF7uJS3aB7cuS1LMcZt2ODkoQIiqOG/wGYE/8FTW4n4y4kHL4aipKRevs+lfWiX1fjx4B2Y/LwA==";
   };
-  "@oh-my-pi/pi-utils@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/pi-utils/-/pi-utils-19.4.0.tgz";
-    hash = "sha512-40T2nMwASqQnjEhsH+hv0d1kM6DuveMrxWxVbnrN9gHHOraI4ChiNOyvuToVXHJAC9uPcNKApqyeYNyuelt8Qw==";
+  "@oh-my-pi/pi-utils@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/pi-utils/-/pi-utils-19.4.1.tgz";
+    hash = "sha512-1Pn+N9e1xwNmijHYrshCPhxD35/mF9MXdU6VqZTPzlSlzwZBUK62CWD+XUzjwRLW0DZj8+s25XPjAJO+OUJRPA==";
   };
-  "@oh-my-pi/pi-wire@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/pi-wire/-/pi-wire-19.4.0.tgz";
-    hash = "sha512-Oo59EEQdjNO4i7+v6AHYEmSqWw6V/wcRKE52lYE6B+D/vvDdOSmC5LiqpYIehJ+bOu6Rx7IYtrcagbpkCcXRmg==";
+  "@oh-my-pi/pi-wire@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/pi-wire/-/pi-wire-19.4.1.tgz";
+    hash = "sha512-wgF8VCA4J8W2YXsdxU4Q0Uv45ty+wnXb2hKWiIV1d0QPP4UvGvVxg3JYBJSKxJ/NWsuoqMMd78wS6LxX9QpuOw==";
   };
-  "@oh-my-pi/snapcompact@19.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oh-my-pi/snapcompact/-/snapcompact-19.4.0.tgz";
-    hash = "sha512-wRx4gVwFdApiECEVQVDzlQFLvM2OFretgMh5JOHVpkt4dJEDjO72BtuW/J9mZF/8mhRyrVHqEBhP6nBKzwYSqw==";
+  "@oh-my-pi/snapcompact@19.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/@oh-my-pi/snapcompact/-/snapcompact-19.4.1.tgz";
+    hash = "sha512-MmsIJEzriNp//OEmlnHfHvyStWhJQMsLGlVvRpwf8mBEx8NjbupDFhIJWSydUwdZJRvgQHRWIUZFc8r2zWH5wA==";
   };
   "@opentelemetry/api@1.10.0" = fetchurl {
     url = "https://registry.npmjs.org/@opentelemetry/api/-/api-1.10.0.tgz";
@@ -390,6 +390,10 @@
     url = "https://registry.npmjs.org/@opentelemetry/core/-/core-3.1.1.tgz";
     hash = "sha512-6wc9r0zrTsAVOd/5UrZBsrHhXWNfwisolgWxd8o3Eu1HKIz8cAxQjOdGrrJB406ceFiGV+ckTcLdXzB+y/QVTA==";
   };
+  "@opentelemetry/core@3.1.2" = fetchurl {
+    url = "https://registry.npmjs.org/@opentelemetry/core/-/core-3.1.2.tgz";
+    hash = "sha512-Vbur9GXZq8dev/3urTac9519yJjQohCOyWBl1F2wF8oLvBmHo13QYL5VmBJUaU2GVyoGzYwv/tupCv/34s79OQ==";
+  };
   "@opentelemetry/exporter-logs-otlp-proto@0.301.2" = fetchurl {
     url = "https://registry.npmjs.org/@opentelemetry/exporter-logs-otlp-proto/-/exporter-logs-otlp-proto-0.301.2.tgz";
     hash = "sha512-zRsGllN9FdOFIgZQII53tQls8dtCLPejeWvEil5+nY/19irYoCnk569USfH08yObge+LXaLHLQN1n6A8Y3pVvg==";
@@ -402,9 +406,9 @@
     url = "https://registry.npmjs.org/@opentelemetry/exporter-metrics-otlp-proto/-/exporter-metrics-otlp-proto-0.301.2.tgz";
     hash = "sha512-ytTVo6YQgqRXSu5hV4LnqhVYIVlAncqbdmX730pg9g6zAeeIUSmO7/KK3mKjQMT0mPZcoRZlkMHxBqIC78mJLw==";
   };
-  "@opentelemetry/exporter-trace-otlp-http@0.301.2" = fetchurl {
-    url = "https://registry.npmjs.org/@opentelemetry/exporter-trace-otlp-http/-/exporter-trace-otlp-http-0.301.2.tgz";
-    hash = "sha512-mGyy0Jv/jgEnVdLME6SyxzPJgZml2vIZAJTF1/SKoM8baqDFsQSeFQ15vjo3qDxTOnbf04t2Y62oofsUy0ETDw==";
+  "@opentelemetry/exporter-trace-otlp-http@0.302.0" = fetchurl {
+    url = "https://registry.npmjs.org/@opentelemetry/exporter-trace-otlp-http/-/exporter-trace-otlp-http-0.302.0.tgz";
+    hash = "sha512-JIhzcga7ERPg6mi2sV9adK8/QcGitnk8Of7HQMbAnKw4KsDJNOgCtpumSUKKVqbRDsmmGvuKtXVhUh9erdIJWw==";
   };
   "@opentelemetry/exporter-trace-otlp-proto@0.301.2" = fetchurl {
     url = "https://registry.npmjs.org/@opentelemetry/exporter-trace-otlp-proto/-/exporter-trace-otlp-proto-0.301.2.tgz";
@@ -414,25 +418,49 @@
     url = "https://registry.npmjs.org/@opentelemetry/otlp-exporter-base/-/otlp-exporter-base-0.301.2.tgz";
     hash = "sha512-XlC8Mqeqk5vY9/jXU2No4tAPDO4g7d3QqgxznctJrM1wzF/xKUiBvQwlQguGL98nEBweq2NCkXMGj4QIGSpplg==";
   };
+  "@opentelemetry/otlp-exporter-base@0.302.0" = fetchurl {
+    url = "https://registry.npmjs.org/@opentelemetry/otlp-exporter-base/-/otlp-exporter-base-0.302.0.tgz";
+    hash = "sha512-gZhzzeTkN5wc1yPclYCoRcPkqN9ro9ZBP/2GzfVSX3OR5LqmqurnfGCOPLiaPEPxQc3RkMlBQ8vhgDmhVT9SHA==";
+  };
   "@opentelemetry/otlp-transformer@0.301.2" = fetchurl {
     url = "https://registry.npmjs.org/@opentelemetry/otlp-transformer/-/otlp-transformer-0.301.2.tgz";
     hash = "sha512-Ap4MhVvrta1YAXoLKLdX9KuEy8zfupMRaDmbOFm0afxPqe56dAo2cCe52TDN6t175E6i4hnrBMzDXpnDR843eg==";
+  };
+  "@opentelemetry/otlp-transformer@0.302.0" = fetchurl {
+    url = "https://registry.npmjs.org/@opentelemetry/otlp-transformer/-/otlp-transformer-0.302.0.tgz";
+    hash = "sha512-xla6PaPPlqqAGeHWv7c+J1Rk94fgaXynBTbDLnahzoVknyJO12wZ3Kd31+9qHkhefv+bZxjuwOwUFVFutfUPKw==";
   };
   "@opentelemetry/resources@3.1.1" = fetchurl {
     url = "https://registry.npmjs.org/@opentelemetry/resources/-/resources-3.1.1.tgz";
     hash = "sha512-dSd0FI1rfl+WHeaZxCTCEvwv6vcmUqkOHHTGWMkmyHg+PyL/wLbCqgsGKgI0wOwT0KGy9IMPAvY85hT8IPwApA==";
   };
+  "@opentelemetry/resources@3.1.2" = fetchurl {
+    url = "https://registry.npmjs.org/@opentelemetry/resources/-/resources-3.1.2.tgz";
+    hash = "sha512-/ac9vd4ociBgZmFSJp/p6E5FR3FAf2/q0wHpybVZnw7o6Xm4HVNh83HUxvq8LzDftqREtMO8bkyl3bou6Hayiw==";
+  };
   "@opentelemetry/sdk-logs@3.1.1" = fetchurl {
     url = "https://registry.npmjs.org/@opentelemetry/sdk-logs/-/sdk-logs-3.1.1.tgz";
     hash = "sha512-Z2V826tjNXRaCP7EtaJGzNuk16o8rq8OWnYBS60tfCkGyUv3Eugrz3GIj7AiXb5MAyeeOR2PJ9EC8WjeGeAgbg==";
+  };
+  "@opentelemetry/sdk-logs@3.1.2" = fetchurl {
+    url = "https://registry.npmjs.org/@opentelemetry/sdk-logs/-/sdk-logs-3.1.2.tgz";
+    hash = "sha512-7v4vYf/zjc/FH42IhkDoc+cEkAGkkH+40TqOwPoA7zmWxYHFTXe4ForjdiI4jHT84SKoeIOhHLOh2HRVMhs2Ug==";
   };
   "@opentelemetry/sdk-metrics@3.1.1" = fetchurl {
     url = "https://registry.npmjs.org/@opentelemetry/sdk-metrics/-/sdk-metrics-3.1.1.tgz";
     hash = "sha512-QBDkERTMERMxwtH7hHbE6esoo+5Tdb79MtF9lMh1EIFlij39prkSEWlfSD2flUGGv15b0GQ1X2jj/JqG9gQBTw==";
   };
+  "@opentelemetry/sdk-metrics@3.1.2" = fetchurl {
+    url = "https://registry.npmjs.org/@opentelemetry/sdk-metrics/-/sdk-metrics-3.1.2.tgz";
+    hash = "sha512-YtvERiB1MNAU3KXe0f5MEW1ShaVZz4avY8ugM0Tp2BQQ1H1MCMLy4cPmCig48mCsArrsxDxKkASZAw+vTHkGxQ==";
+  };
   "@opentelemetry/sdk-trace@3.1.1" = fetchurl {
     url = "https://registry.npmjs.org/@opentelemetry/sdk-trace/-/sdk-trace-3.1.1.tgz";
     hash = "sha512-DJZXZJu1H3kek9Kh9SqJ46yN3faiNiabnqkEtl9eVnBvs4KuK+ynmk9jOyB0NfWAXWGZlTivCf46uwiXyr2PGA==";
+  };
+  "@opentelemetry/sdk-trace@3.1.2" = fetchurl {
+    url = "https://registry.npmjs.org/@opentelemetry/sdk-trace/-/sdk-trace-3.1.2.tgz";
+    hash = "sha512-zRZ9ECT3aZnBlVW9cuvnHJzs1Vl6nMT3PeeJLzRapCrOJ/Y/MPkkSV0FYu/P3mXSmtf8MSWTxUiwLPppCiJscg==";
   };
   "@opentelemetry/semantic-conventions@1.45.0" = fetchurl {
     url = "https://registry.npmjs.org/@opentelemetry/semantic-conventions/-/semantic-conventions-1.45.0.tgz";
@@ -446,85 +474,81 @@
     url = "https://registry.npmjs.org/@optique/valibot/-/valibot-1.4.0.tgz";
     hash = "sha512-FK1/fjBBn+JeQNot+0TrVFbcR8nXTlq+q8a0+j9vdI7ln+Lxk0BOW3deQtCAilLdNZ8QnqSDK5KUU0SFm0IjPA==";
   };
-  "@oxc-parser/binding-android-arm-eabi@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-android-arm-eabi/-/binding-android-arm-eabi-0.156.0.tgz";
-    hash = "sha512-RMq7DKNzEp1T51QKNLTn0NryNEt2IYfh7mZBlIdi2Ju52ltOEDMeIXv0XBpA6dL7j7ChjlcovtGcc1Jv4qMipg==";
+  "@oxc-parser/binding-android-arm-eabi@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-android-arm-eabi/-/binding-android-arm-eabi-0.160.0.tgz";
+    hash = "sha512-IGhHufQ5uRhivrpzCcUJ92Mj4kYyFVhghaWk9hgZP/b+7WxdzdhFqBbH+PwEcfssDdIW10YHXcFvWib3kMX4Zg==";
   };
-  "@oxc-parser/binding-android-arm64@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-android-arm64/-/binding-android-arm64-0.156.0.tgz";
-    hash = "sha512-mwkWKhOBpmh8fWc3m4MiLsmEAtx0YuHmvyo9ff557cnb3QZ2kt2eauSz75wCGIpiZG3gUsJ4WwzEjm4R4/BHig==";
+  "@oxc-parser/binding-android-arm64@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-android-arm64/-/binding-android-arm64-0.160.0.tgz";
+    hash = "sha512-VxqVDFdTJG/QrJJ5pc/JIocKExtxCGcKf9qBsjIMS2VymVnHNdDu58d35pkgxIMFhxJ92YD79+66SBv86GXfCw==";
   };
-  "@oxc-parser/binding-darwin-arm64@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-darwin-arm64/-/binding-darwin-arm64-0.156.0.tgz";
-    hash = "sha512-6pGR5fUszM9M4eBBapqpGjCRJolFwuCldx8bRQjqXyM09cQysBTWVF2Ttg4UNJVxYSaw5RRINbveCOOCrsuGvA==";
+  "@oxc-parser/binding-darwin-arm64@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-darwin-arm64/-/binding-darwin-arm64-0.160.0.tgz";
+    hash = "sha512-W5ULJkX2YAZAi6h2gkWCZCq1Ws5ZTIejBXjQP3tdf/UOeJaNQes4Vo5659/szYrFoBTef+WWcOU4HaY3TT4OYQ==";
   };
-  "@oxc-parser/binding-darwin-x64@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-darwin-x64/-/binding-darwin-x64-0.156.0.tgz";
-    hash = "sha512-M9QghL7uCAqMKjYJv1rDGblfEvkeQu3QzTPd7Uwo16gG3uO7m9ikVQ9OL8FZTnKzU4vbCEby6kTlEkqN+JeEMA==";
+  "@oxc-parser/binding-darwin-x64@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-darwin-x64/-/binding-darwin-x64-0.160.0.tgz";
+    hash = "sha512-NNV6qakT/DX8SLqpe/gJ2ab2yDVJ+y6DKdJrbyTAdkpMjTP1KljiUxtAwoKVlHVPqfGMFPpSHIU9yL3FAWG/3w==";
   };
-  "@oxc-parser/binding-freebsd-x64@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-freebsd-x64/-/binding-freebsd-x64-0.156.0.tgz";
-    hash = "sha512-lX0ANxSwAOrpOT7NHB+YsrBqDJ8sOVon5m7GS9eQtkuUeNzQMMGpFsJLsStawTbrdwOF5KDVxgPWcKmt/DIZUQ==";
+  "@oxc-parser/binding-freebsd-x64@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-freebsd-x64/-/binding-freebsd-x64-0.160.0.tgz";
+    hash = "sha512-P1Ay7bTnFJarHefoBOOrzZ8ynRluk0w92p/+PwkAYgg38Fh5Z2eQN2slzYqODyNQRDd2YrdecLV038V6KmqfXw==";
   };
-  "@oxc-parser/binding-linux-arm-gnueabihf@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-arm-gnueabihf/-/binding-linux-arm-gnueabihf-0.156.0.tgz";
-    hash = "sha512-iPgYpasRcqk7X3TGncQg7B+6RotDvG8weug0UrgF+FXLf4KmaNDyT91BKONlqbHcNgK9Nryp7AEZGuQn32fP6g==";
+  "@oxc-parser/binding-linux-arm-gnueabihf@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-arm-gnueabihf/-/binding-linux-arm-gnueabihf-0.160.0.tgz";
+    hash = "sha512-jw16rzFMeyaGRTVoHTiKAe5qHa6T5v54GX0TGoAvbEskN+hQcK0pZQ+pi5n3yGZ7b1+vTF2eBuqQP98mgcd6XA==";
   };
-  "@oxc-parser/binding-linux-arm-musleabihf@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-arm-musleabihf/-/binding-linux-arm-musleabihf-0.156.0.tgz";
-    hash = "sha512-sJqJDEZevtkEfoxrXfaRTkSt6Itckr549cIfBbs11UgXv8bFyqQsXTQa6iKm8mTiWYmCDDFJf7TLnqxcbqzPOw==";
+  "@oxc-parser/binding-linux-arm-musleabihf@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-arm-musleabihf/-/binding-linux-arm-musleabihf-0.160.0.tgz";
+    hash = "sha512-B55bnJn8XMC8NDBbEsL6Za2ZuFx6RIG49GMSlHYfpIc2pWQ6sbJRwarP+iKXnPgpJ1N7wfOAotMp58NUYjzQaQ==";
   };
-  "@oxc-parser/binding-linux-arm64-gnu@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-arm64-gnu/-/binding-linux-arm64-gnu-0.156.0.tgz";
-    hash = "sha512-mrQs5OdRiqKskRuWEORPKT6YGIFhrpVvCvL9hqVaIh60EzgR4qjPvSsV6hWZcOfyWHBTbdEvfnDJPh/eQlxPRQ==";
+  "@oxc-parser/binding-linux-arm64-gnu@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-arm64-gnu/-/binding-linux-arm64-gnu-0.160.0.tgz";
+    hash = "sha512-YKVHxONDpWXTPfilLv2MKvaI7VbYnKHARr5wJ3KKKGk0OkauDc0tVFyZlKFwIy9+br46fh8AjTVCnz6+9gKxVA==";
   };
-  "@oxc-parser/binding-linux-arm64-musl@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-arm64-musl/-/binding-linux-arm64-musl-0.156.0.tgz";
-    hash = "sha512-ZtPqgCU3+wpU7dvX7YbaEiw71r0UdguzuPhcx4PIEZSs4XFqc6F5wXCtNdb6M7m3DMErlxrwosryoXrzYOY/Gg==";
+  "@oxc-parser/binding-linux-arm64-musl@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-arm64-musl/-/binding-linux-arm64-musl-0.160.0.tgz";
+    hash = "sha512-uiVA0AemCVB3+oZ3JmjQCSEqiGIgl+o3+bLqORIfviJbyYlVUChoRh6cVbyyDG6zm4fW0RtQIdKq3fVYuNTA3Q==";
   };
-  "@oxc-parser/binding-linux-ppc64-gnu@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-ppc64-gnu/-/binding-linux-ppc64-gnu-0.156.0.tgz";
-    hash = "sha512-ZuGRT/adReZZJn3PYNneb1HQIOH0iIZ2fzFgC1/XJYpMQ5KsRKmWIEzy3wEFsUwIOTomCmnmTZ/zbFYo9z9VeA==";
+  "@oxc-parser/binding-linux-ppc64-gnu@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-ppc64-gnu/-/binding-linux-ppc64-gnu-0.160.0.tgz";
+    hash = "sha512-h/tr4lWGdRXs4rUktl84Z0CprQhdDlxN4D82/cCcoKr0Kb4TEIJriXZVqHPznp12/uBWcV+BiihUBPbeyZm1KQ==";
   };
-  "@oxc-parser/binding-linux-riscv64-gnu@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-riscv64-gnu/-/binding-linux-riscv64-gnu-0.156.0.tgz";
-    hash = "sha512-T+iWCeAOoEAJpHqr6/pogHIv98g9p8Ctccysm/h962hG4ayX5OL2c0Ih4oYe+JuFndLXy/OASvwMlTPe76sIiw==";
+  "@oxc-parser/binding-linux-riscv64-gnu@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-riscv64-gnu/-/binding-linux-riscv64-gnu-0.160.0.tgz";
+    hash = "sha512-bA/Ba24KZYxorIUBHF2NbXM0OVY24xowGu4L0YBzpXhivt+ks1z8BT/c+BYGSfdFFqWrfNkC5TJjQGWdRkUHWQ==";
   };
-  "@oxc-parser/binding-linux-riscv64-musl@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-riscv64-musl/-/binding-linux-riscv64-musl-0.156.0.tgz";
-    hash = "sha512-wL55bI2kVKfwdxScbw60zVgzAqbQbmE5zpSPWPZoZ9RSG8egm6ITE/UWE5mDWlglxz1QElJCcUbpaJCtHD11BQ==";
+  "@oxc-parser/binding-linux-riscv64-musl@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-riscv64-musl/-/binding-linux-riscv64-musl-0.160.0.tgz";
+    hash = "sha512-1uI9RghjO7/JQzkL9M/EDnG0Egy5z4v3k5TCUbPESZVUawHEmC52MMnCLe7f2CjMtiLjsm879CnO2HkRtsECNA==";
   };
-  "@oxc-parser/binding-linux-s390x-gnu@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-s390x-gnu/-/binding-linux-s390x-gnu-0.156.0.tgz";
-    hash = "sha512-+D+JilhLqwrDLODYEl4qtovVwgxKALb23FkAWBiPvgmUWYgjCV83KKuwwxZJM8GCdKlNA1vt3iKtow8HUFjXtg==";
+  "@oxc-parser/binding-linux-s390x-gnu@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-s390x-gnu/-/binding-linux-s390x-gnu-0.160.0.tgz";
+    hash = "sha512-1gaVKLXjT+UML8w8ypK93KUJurvUUmegqgQ/7qijDNpGCuogmTOIu0KgsYqL2hH//amY3AtfQhTTMlw9l363wA==";
   };
-  "@oxc-parser/binding-linux-x64-gnu@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-x64-gnu/-/binding-linux-x64-gnu-0.156.0.tgz";
-    hash = "sha512-jRfwpN4xKrsEpC+SgrUPY5k0mINYZn7aLrt22I3uQFoumiSgHgsLYgS9f84ntbkvSydH4HiwGuDa2b1XCHaJzw==";
+  "@oxc-parser/binding-linux-x64-gnu@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-x64-gnu/-/binding-linux-x64-gnu-0.160.0.tgz";
+    hash = "sha512-v44/JCrzpIof2jAJwF9W1j9l7mZKEaKihd8vBECBaNyIPcOiO4dtkeGX51MxnGmrJbsltdvTJb60VXLyMyAD2w==";
   };
-  "@oxc-parser/binding-linux-x64-musl@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-x64-musl/-/binding-linux-x64-musl-0.156.0.tgz";
-    hash = "sha512-P/ajnypgLmxmuRRyCIZcp2o4lOwmCaXYH5+eqDTcCW+MCTI+csKSw/Zc6GB67jZoVa4ey3q1jXEt7S60adBEMQ==";
+  "@oxc-parser/binding-linux-x64-musl@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-linux-x64-musl/-/binding-linux-x64-musl-0.160.0.tgz";
+    hash = "sha512-NOT9x+x27Aitn+z6PggidaeHiKOpbglRXwzcHg+3VqbMT7nv/C3fnXKeVESy4o0u3Yb3mEocwPrtzlT5O53JSA==";
   };
-  "@oxc-parser/binding-openharmony-arm64@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-openharmony-arm64/-/binding-openharmony-arm64-0.156.0.tgz";
-    hash = "sha512-WSN6rQZZc9KqgZ4lMfjVDvqKhVOCjey/YEZIPisGXmwBqwgWOzru207dyiH50LHcf1n9LO2oceGk/id6RL9v0g==";
+  "@oxc-parser/binding-openharmony-arm64@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-openharmony-arm64/-/binding-openharmony-arm64-0.160.0.tgz";
+    hash = "sha512-kXFdUqEkbB1E66dfqu7sk65w0CaDVp+uPeJ4eOacxBuVgKk/poy+b8/XpFfV443UNB8LUUvzgTzyWLxDQte2Dw==";
   };
-  "@oxc-parser/binding-win32-arm64-msvc@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-win32-arm64-msvc/-/binding-win32-arm64-msvc-0.156.0.tgz";
-    hash = "sha512-l21Tz6tjraGBC3JefVeJZ9pojD0fCiB62PydAv+i9nrqJX7z/pDmyDNYLamDr/PRcQ4UQbFwkSnz7NKBB9UMLw==";
+  "@oxc-parser/binding-win32-arm64-msvc@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-win32-arm64-msvc/-/binding-win32-arm64-msvc-0.160.0.tgz";
+    hash = "sha512-tzYHz6BOwmKCY2c8txeV06CkMzwEVQhFwug8OR75q2UVRMfksf9yD5UBjAeauPEiFhzNogg1RRyk8UZ0bjMXvg==";
   };
-  "@oxc-parser/binding-win32-ia32-msvc@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-win32-ia32-msvc/-/binding-win32-ia32-msvc-0.156.0.tgz";
-    hash = "sha512-CUq0ZFl/RODqPiIgfNNSamkpTj5x8AjBTkR/y1DNVIQiTGnmWqjHcn3o08ZW3q/LgkI4g9G9g6UirmmQFvuOZw==";
+  "@oxc-parser/binding-win32-ia32-msvc@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-win32-ia32-msvc/-/binding-win32-ia32-msvc-0.160.0.tgz";
+    hash = "sha512-vyYZ4gcWUPuPANDj66eBnZ7+CFzUU0pzX28a5armxejWxM7onM3awHkM4PB/al8eEZ3MH8l0AprX/1jXrfGh7Q==";
   };
-  "@oxc-parser/binding-win32-x64-msvc@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-parser/binding-win32-x64-msvc/-/binding-win32-x64-msvc-0.156.0.tgz";
-    hash = "sha512-dcpx5Y1x2v/cs7U/q3SZMvmxfyXjVvqC86jMuw2ZZUbHDd7W2cW7uSMQfg3GLVaE68Su3H9xd/Pc4v6QNyeSRg==";
-  };
-  "@oxc-project/types@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/@oxc-project/types/-/types-0.156.0.tgz";
-    hash = "sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw==";
+  "@oxc-parser/binding-win32-x64-msvc@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/@oxc-parser/binding-win32-x64-msvc/-/binding-win32-x64-msvc-0.160.0.tgz";
+    hash = "sha512-KvENUAjmLfLBJBTF9yQ2wb5/DH41+FPM45oM7NMTgW0R3kN49NUj314SaDqqqkba+4cNTBt8NA2Ux5dekZB68w==";
   };
   "@oxc-project/types@0.160.0" = fetchurl {
     url = "https://registry.npmjs.org/@oxc-project/types/-/types-0.160.0.tgz";
@@ -606,9 +630,9 @@
     url = "https://registry.npmjs.org/@oxc-resolver/binding-win32-x64-msvc/-/binding-win32-x64-msvc-11.24.2.tgz";
     hash = "sha512-UqGPmo56KDfLlfXFAFIrNflHT8tFxWGEivWg3Zeyp4Uy2NlKN1FGPr6/BxcLGG3+kZ6Wp14g5Uj+n71boqZfiw==";
   };
-  "@puppeteer/browsers@3.3.0" = fetchurl {
-    url = "https://registry.npmjs.org/@puppeteer/browsers/-/browsers-3.3.0.tgz";
-    hash = "sha512-ZiOVHQ5KmsinwZJMwRc/a3xsGHbi9dRuAyf2gq4i9J5vRaI4r7SSIaJUniF1JVClG+qNoVdtBBWfL08N9Oib6g==";
+  "@puppeteer/browsers@3.3.1" = fetchurl {
+    url = "https://registry.npmjs.org/@puppeteer/browsers/-/browsers-3.3.1.tgz";
+    hash = "sha512-uPUGYSnpCmCbCgY+eGXeneCDeLmNOjNxeyyXhxPyYRg/E6ZKQqsNDB+njfrtFqRuv3I/n/Gt1xNc+yeqatR3Xw==";
   };
   "@rolldown/binding-android-arm-eabi@1.3.4" = fetchurl {
     url = "https://registry.npmjs.org/@rolldown/binding-android-arm-eabi/-/binding-android-arm-eabi-1.3.4.tgz";
@@ -678,6 +702,10 @@
     url = "https://registry.npmjs.org/@rolldown/pluginutils/-/pluginutils-1.1.1.tgz";
     hash = "sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==";
   };
+  "@standard-schema/spec@1.1.0" = fetchurl {
+    url = "https://registry.npmjs.org/@standard-schema/spec/-/spec-1.1.0.tgz";
+    hash = "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==";
+  };
   "@tailnet/tailscaled@0.1.2" = fetchurl {
     url = "https://registry.npmjs.org/@tailnet/tailscaled/-/tailscaled-0.1.2.tgz";
     hash = "sha512-zVmL05ubIeXaGZqwVb+RI8mfpirgxzSmtmQMcDDSbv+AFwio/G/oHPWYTKzsEV9kYMULhqA4N/WDqmu7Hwshgw==";
@@ -710,33 +738,33 @@
     url = "https://registry.npmjs.org/@types/unist/-/unist-3.0.3.tgz";
     hash = "sha512-ko/gIFJRv177XgZsZcBwnqJN5x/Gien8qNOn0D5bQU/zAzVf9Zt3BlcUiLqhV9y4ARk0GbT3tnUiPNgnTXzc/Q==";
   };
-  "@typescript/typescript-darwin-arm64@7.1.0-dev.20261127.1" = fetchurl {
-    url = "https://registry.npmjs.org/@typescript/typescript-darwin-arm64/-/typescript-darwin-arm64-7.1.0-dev.20261127.1.tgz";
-    hash = "sha512-6ftgF201D1NdUOnWUlxUmI43p8IcthK08NqH5z3/qY/F58LgJANI7deZR/IRleU5A1PWXXwFCj8FG58Q1iFMwg==";
+  "@typescript/typescript-darwin-arm64@7.1.0-dev.20261202.1" = fetchurl {
+    url = "https://registry.npmjs.org/@typescript/typescript-darwin-arm64/-/typescript-darwin-arm64-7.1.0-dev.20261202.1.tgz";
+    hash = "sha512-OC7P6SdrYo82xE+x3XUMBUONFMyM5vjAWIQrCAnt9HpmVbjpXw9Dqqd0dr+o+OdlSUAjSCwAiuNeGenc6Ps5Dg==";
   };
-  "@typescript/typescript-darwin-x64@7.1.0-dev.20261127.1" = fetchurl {
-    url = "https://registry.npmjs.org/@typescript/typescript-darwin-x64/-/typescript-darwin-x64-7.1.0-dev.20261127.1.tgz";
-    hash = "sha512-fyKt2+/4o0VOZ77QkvEy25KVOoxX06fjlYVwrivNXdYknv/5bbB30Ov85pESt8G4OjMZDKmzPjS5LExIlWuKPQ==";
+  "@typescript/typescript-darwin-x64@7.1.0-dev.20261202.1" = fetchurl {
+    url = "https://registry.npmjs.org/@typescript/typescript-darwin-x64/-/typescript-darwin-x64-7.1.0-dev.20261202.1.tgz";
+    hash = "sha512-VlxqXV1f6RcYqa59RI/OmiwUt1p6S2IpnOXbvLMmOaqFsNTRCxeOVgLdSo8Tznjy63HbjVpeTxIMB5e7zsWj7w==";
   };
-  "@typescript/typescript-linux-arm64@7.1.0-dev.20261127.1" = fetchurl {
-    url = "https://registry.npmjs.org/@typescript/typescript-linux-arm64/-/typescript-linux-arm64-7.1.0-dev.20261127.1.tgz";
-    hash = "sha512-DkR7Sw4flsXikLRoR5k73ocZ+1WBcpLHIUW27IFOn0igk23xgeYQt1uT6iKworB7bx6TTXI0SZcnhEvIsUMO0Q==";
+  "@typescript/typescript-linux-arm64@7.1.0-dev.20261202.1" = fetchurl {
+    url = "https://registry.npmjs.org/@typescript/typescript-linux-arm64/-/typescript-linux-arm64-7.1.0-dev.20261202.1.tgz";
+    hash = "sha512-qh8sdY2t8xo1PgQ86kFQQZiDn5nw5Ltc0ReFBTVOLvaYy0rtRyx6JZKuTT7f6rMJ9V8qZlvNc11cJflVQT9sQw==";
   };
-  "@typescript/typescript-linux-arm@7.1.0-dev.20261127.1" = fetchurl {
-    url = "https://registry.npmjs.org/@typescript/typescript-linux-arm/-/typescript-linux-arm-7.1.0-dev.20261127.1.tgz";
-    hash = "sha512-rep/IsaMTZbBnWyHX2yl7b+m3QLIQhsAVcLRzHvTm/4DDIv1deCDXwqtKrTkZEgLrgc4aIINn3O0vZFLTOWjIg==";
+  "@typescript/typescript-linux-arm@7.1.0-dev.20261202.1" = fetchurl {
+    url = "https://registry.npmjs.org/@typescript/typescript-linux-arm/-/typescript-linux-arm-7.1.0-dev.20261202.1.tgz";
+    hash = "sha512-XaqxSN74qfSE8NDJn2yWKTx/mLBBTvefxRA3KrIsRT2ZHEOIODSJuecitKojYxVW+rZjDWCUZ4bbSIZ44zDxsA==";
   };
-  "@typescript/typescript-linux-x64@7.1.0-dev.20261127.1" = fetchurl {
-    url = "https://registry.npmjs.org/@typescript/typescript-linux-x64/-/typescript-linux-x64-7.1.0-dev.20261127.1.tgz";
-    hash = "sha512-HK+/NhOor/httPTSZmp2Jf/bBiwRn1Mu6CpFRs3fNTymrWre+OxlgSTJviS/B21Nam5vWKHWGtbNB85V2GKxxQ==";
+  "@typescript/typescript-linux-x64@7.1.0-dev.20261202.1" = fetchurl {
+    url = "https://registry.npmjs.org/@typescript/typescript-linux-x64/-/typescript-linux-x64-7.1.0-dev.20261202.1.tgz";
+    hash = "sha512-Xts08wClqsUhjjzzBV66u5qQPlE6/SwlpeB6hjYMnogIEFFFVgBRZlkQW8MRIit2Ami1D3Iz6ixItuL1XlktkA==";
   };
-  "@typescript/typescript-win32-arm64@7.1.0-dev.20261127.1" = fetchurl {
-    url = "https://registry.npmjs.org/@typescript/typescript-win32-arm64/-/typescript-win32-arm64-7.1.0-dev.20261127.1.tgz";
-    hash = "sha512-zEBYzt+lxYTfAhne2iiXsuS3tPaOr5c8a5KE7V8RgxCM6iZe9XnBA/CvaZ92IG1/JbgEVW9KG2AdRenjkZJVsw==";
+  "@typescript/typescript-win32-arm64@7.1.0-dev.20261202.1" = fetchurl {
+    url = "https://registry.npmjs.org/@typescript/typescript-win32-arm64/-/typescript-win32-arm64-7.1.0-dev.20261202.1.tgz";
+    hash = "sha512-RFtMe3vrIZgdWeyz7vCTIqvxbc9mAxj3zhFpReXAvuScFqZXQUIvxI1WPMZaoJld0yrkYO+tC4gtVm9EtQLCzQ==";
   };
-  "@typescript/typescript-win32-x64@7.1.0-dev.20261127.1" = fetchurl {
-    url = "https://registry.npmjs.org/@typescript/typescript-win32-x64/-/typescript-win32-x64-7.1.0-dev.20261127.1.tgz";
-    hash = "sha512-M8epmR5iVyLz19ydBECvC6TCxrMBDQGQLi9E5Jj5R5W0FAC3oTyQ6YD+SfodFXmNiFE+YfkdhRx0M0itMX+W1g==";
+  "@typescript/typescript-win32-x64@7.1.0-dev.20261202.1" = fetchurl {
+    url = "https://registry.npmjs.org/@typescript/typescript-win32-x64/-/typescript-win32-x64-7.1.0-dev.20261202.1.tgz";
+    hash = "sha512-5EYLLgqSXsq00v5as6IK+Llf4Gysg7Zf8d5BA9fiU1tdzQgy6GsVonX/inIFfQqsk7A+l5WGreE4MLWwYcbpNA==";
   };
   "@valibot/to-json-schema@1.8.0" = fetchurl {
     url = "https://registry.npmjs.org/@valibot/to-json-schema/-/to-json-schema-1.8.0.tgz";
@@ -839,9 +867,9 @@
     url = "https://registry.npmjs.org/cors/-/cors-2.8.6.tgz";
     hash = "sha512-tJtZBBHA6vjIAaF6EnIaq6laBBP9aq/Y3ouVJjEfoHbRBcHBAHYcMh/w8LDrk2PvIMMq8gmopa5D4V8RmbrxGw==";
   };
-  "cross-spawn@7.0.6" = fetchurl {
-    url = "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz";
-    hash = "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==";
+  "cross-spawn@7.1.2" = fetchurl {
+    url = "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz";
+    hash = "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==";
   };
   "debug@4.4.3" = fetchurl {
     url = "https://registry.npmjs.org/debug/-/debug-4.4.3.tgz";
@@ -891,9 +919,9 @@
     url = "https://registry.npmjs.org/ee-first/-/ee-first-1.1.1.tgz";
     hash = "sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==";
   };
-  "effect@4.1.7" = fetchurl {
-    url = "https://registry.npmjs.org/effect/-/effect-4.1.7.tgz";
-    hash = "sha512-8QUe2XO3auHF5r7+bfIDWxyXlLA0sso4Sia1QYP+vrYA7qb3sq1u2eJmhyXGmKc8yZ+TY2SNxPozeMdyKmWing==";
+  "effect@4.2.0" = fetchurl {
+    url = "https://registry.npmjs.org/effect/-/effect-4.2.0.tgz";
+    hash = "sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ==";
   };
   "emoji-regex@10.6.0" = fetchurl {
     url = "https://registry.npmjs.org/emoji-regex/-/emoji-regex-10.6.0.tgz";
@@ -973,9 +1001,9 @@
     url = "https://registry.npmjs.org/finalhandler/-/finalhandler-2.1.1.tgz";
     hash = "sha512-S8KoZgRZN+a5rNwqTxlZZePjT/4cnm0ROV70LedRHZ0p8u9fRID0hJUZQpkKLzro8LfmC8sx23bY6tVNxv8pQA==";
   };
-  "formatly@0.11.4" = fetchurl {
-    url = "https://registry.npmjs.org/formatly/-/formatly-0.11.4.tgz";
-    hash = "sha512-TeCC10lP8KCgoX+Fe5lryILIT0/Dy+nP0OSVnsuB5CwXoLuOdqxCYlPFF1inR8S/zTy1ec7TjhS2TeRKWzzImA==";
+  "formatly@0.12.3" = fetchurl {
+    url = "https://registry.npmjs.org/formatly/-/formatly-0.12.3.tgz";
+    hash = "sha512-jGtjZLVw6OXvfwqxrxYBc+x+CxmOcMT/KjZagmkrYCQTEtQxJPablRqZPFSNq75drNsHsadjb1djIsE9KE705w==";
   };
   "forwarded@0.2.0" = fetchurl {
     url = "https://registry.npmjs.org/forwarded/-/forwarded-0.2.0.tgz";
@@ -1013,6 +1041,10 @@
     url = "https://registry.npmjs.org/get-tsconfig/-/get-tsconfig-4.14.3.tgz";
     hash = "sha512-++QEw4DIY7WGoukz+/+A/8dGYPT9l9yIadnmSgZ8Rjr3YVSVDipQSO9CdnJo9ePqFqUUqh+wk9uIaoiAwsiPkA==";
   };
+  "globster@1.0.0" = fetchurl {
+    url = "https://registry.npmjs.org/globster/-/globster-1.0.0.tgz";
+    hash = "sha512-APS1ERVB06jZGI7HCr323vfva/KBXaZSPruNagnawp6UnKyGR823oVCRDAwETTHd7EI73outBLz2WNfUdS15+Q==";
+  };
   "gopd@1.2.0" = fetchurl {
     url = "https://registry.npmjs.org/gopd/-/gopd-1.2.0.tgz";
     hash = "sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==";
@@ -1041,9 +1073,9 @@
     url = "https://registry.npmjs.org/inherits/-/inherits-2.0.4.tgz";
     hash = "sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==";
   };
-  "ip-address@10.7.6" = fetchurl {
-    url = "https://registry.npmjs.org/ip-address/-/ip-address-10.7.6.tgz";
-    hash = "sha512-00LYkM6byILa9eQIx6qoaXCM40xTLd56AZ4vyaPW3YTyb49VZYPo5xsiAq4tuQ54GH4R7gVdYScJ1B7B77PuTg==";
+  "ip-address@10.7.7" = fetchurl {
+    url = "https://registry.npmjs.org/ip-address/-/ip-address-10.7.7.tgz";
+    hash = "sha512-He15rAs4jip5AEAz7XM9L+S6Y8LBMIDj6YewbYuJfmDnOCKWb+3TLOGnHFBTAIW7wpm5ohtZ+Xyo5PEaG+O2vQ==";
   };
   "ipaddr.js@1.9.1" = fetchurl {
     url = "https://registry.npmjs.org/ipaddr.js/-/ipaddr.js-1.9.1.tgz";
@@ -1077,9 +1109,9 @@
     url = "https://registry.npmjs.org/json-schema-typed/-/json-schema-typed-8.0.2.tgz";
     hash = "sha512-fQhoXdcvc3V28x7C7BMs4P5+kNlgUURe2jmUT1T//oBRMDrqy1QPelJimwZGo7Hg9VPV3EQV5Bnq4hbFy2vetA==";
   };
-  "knip@6.48.0" = fetchurl {
-    url = "https://registry.npmjs.org/knip/-/knip-6.48.0.tgz";
-    hash = "sha512-v+Gfp6uiOeXaaj+Khk2Z7/fTTZYWLnDwxZapQUyy8WoQFLYXiUHXqRdFJTwRnrKNA1gPXTPi5NGTKKLXyImVrg==";
+  "knip@6.50.0" = fetchurl {
+    url = "https://registry.npmjs.org/knip/-/knip-6.50.0.tgz";
+    hash = "sha512-Z7bBHdRKZoj/mXV7SRbvnoy8A/81z5GpJihjGX9r1OfUJw/LQv+E9PlQ7qkSrWIZ0DDnc87S9OvmsJQ2BxFGOg==";
   };
   "leven@4.1.0" = fetchurl {
     url = "https://registry.npmjs.org/leven/-/leven-4.1.0.tgz";
@@ -1133,9 +1165,9 @@
     url = "https://registry.npmjs.org/lightningcss/-/lightningcss-1.33.0.tgz";
     hash = "sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==";
   };
-  "lucide-react@1.82.0" = fetchurl {
-    url = "https://registry.npmjs.org/lucide-react/-/lucide-react-1.82.0.tgz";
-    hash = "sha512-6jSApJxVZnyOGO5q7ygxiaVmzt87OtkfzpU5aD14ph32W78hBtmwEkVj2ehGyhfEynSM6TEEnFhPq24QhSOz6g==";
+  "lucide-react@1.84.0" = fetchurl {
+    url = "https://registry.npmjs.org/lucide-react/-/lucide-react-1.84.0.tgz";
+    hash = "sha512-kTIK/SVxMHW/d7hpjgleufRON3s6iWOvv7w9C8AeGQDYM4tDyWp58xltDHzlh7+x2uydNevrr7FgiAv0/dynLA==";
   };
   "math-intrinsics@1.1.0" = fetchurl {
     url = "https://registry.npmjs.org/math-intrinsics/-/math-intrinsics-1.1.0.tgz";
@@ -1294,17 +1326,21 @@
     url = "https://registry.npmjs.org/once/-/once-1.4.0.tgz";
     hash = "sha512-lNaJgI+2Q5URQBkccEKHTQOPaXdUxnZZElQTZY0MFUAuaEqe1E+Nyvgdz/aIyNi6Z9MzO5dv1H8n58/GELp3+w==";
   };
-  "oxc-parser@0.156.0" = fetchurl {
-    url = "https://registry.npmjs.org/oxc-parser/-/oxc-parser-0.156.0.tgz";
-    hash = "sha512-7JhjgOfZjrIFJH5TlHrpRua864Si5GvwrPr5+eIRCY2sszhKXo6pyhP0HQKOGTtfO4UowwZ72XTGba0+lZphOQ==";
+  "oxc-parser@0.160.0" = fetchurl {
+    url = "https://registry.npmjs.org/oxc-parser/-/oxc-parser-0.160.0.tgz";
+    hash = "sha512-IIc9PydmdnTcH1hucWCHfTUbAuHWPDEs8+WlmW7td3jJnaYrbzvPQgcc99FEJc0gURrVU8EskpAr2VMyJ8VbzA==";
   };
   "oxc-resolver@11.24.2" = fetchurl {
     url = "https://registry.npmjs.org/oxc-resolver/-/oxc-resolver-11.24.2.tgz";
     hash = "sha512-FY91FiDBj7ls5MsFS9jN3tjz2o0/zsdSsymlakySaBwVJZorHhkWyICLZMKxlu1R9vYo+sd3z1jwb4J8x7bNDw==";
   };
-  "package-manager-detector@1.9.0" = fetchurl {
-    url = "https://registry.npmjs.org/package-manager-detector/-/package-manager-detector-1.9.0.tgz";
-    hash = "sha512-zAMfbta9nPA8AKkA4WdmNAT8R8s6Dk0/xwPsqNnRidMFcLo1YkLuPDTgs2f64XdzS8vbLNnoJ+uUIkgbz7oRHA==";
+  "package-manager-detector@1.10.0" = fetchurl {
+    url = "https://registry.npmjs.org/package-manager-detector/-/package-manager-detector-1.10.0.tgz";
+    hash = "sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ==";
+  };
+  "parse-standard-args@0.3.0" = fetchurl {
+    url = "https://registry.npmjs.org/parse-standard-args/-/parse-standard-args-0.3.0.tgz";
+    hash = "sha512-SH663jox6V7vxSZgroZJw9DgvSbcNHWOnjHjgvsPyj0/+OIbFraNJyDQbA+ATaAUIi0OGAmV27bIGUgcAEM41g==";
   };
   "parseurl@1.3.3" = fetchurl {
     url = "https://registry.npmjs.org/parseurl/-/parseurl-1.3.3.tgz";
@@ -1342,9 +1378,9 @@
     url = "https://registry.npmjs.org/proxy-addr/-/proxy-addr-2.0.8.tgz";
     hash = "sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ==";
   };
-  "puppeteer-core@25.19.0" = fetchurl {
-    url = "https://registry.npmjs.org/puppeteer-core/-/puppeteer-core-25.19.0.tgz";
-    hash = "sha512-F4pw8kpSczJS3TCHBw7/qskDxv4cMj09oOv7BwhHGYOerxLF1Sk2t4tpWlLvy6Vx/mM6TuqkDj4j0j3PRN1FiA==";
+  "puppeteer-core@26.0.0" = fetchurl {
+    url = "https://registry.npmjs.org/puppeteer-core/-/puppeteer-core-26.0.0.tgz";
+    hash = "sha512-GNnGKv4g7uXepoXMsQGt8ghgongs9MKF/lzN5RDlbpEY0IOY9G46NfHZmw1IcEUyB9ufeAZh+PZ6NdvJkHzvBQ==";
   };
   "qs@6.17.1" = fetchurl {
     url = "https://registry.npmjs.org/qs/-/qs-6.17.1.tgz";
@@ -1442,9 +1478,9 @@
     url = "https://registry.npmjs.org/smol-toml/-/smol-toml-1.9.1.tgz";
     hash = "sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==";
   };
-  "source-map-js@1.2.4" = fetchurl {
-    url = "https://registry.npmjs.org/source-map-js/-/source-map-js-1.2.4.tgz";
-    hash = "sha512-J7ZjMvHd9O1fcT/5V09QWaaSl2BbWx3F6O08spde82Namf9UB0GxRVIPiNbVsdKkoizHiSpTodo3vp2bAy91MA==";
+  "source-map-js@1.3.0" = fetchurl {
+    url = "https://registry.npmjs.org/source-map-js/-/source-map-js-1.3.0.tgz";
+    hash = "sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q==";
   };
   "statuses@2.0.2" = fetchurl {
     url = "https://registry.npmjs.org/statuses/-/statuses-2.0.2.tgz";
@@ -1474,6 +1510,10 @@
     url = "https://registry.npmjs.org/stubborn-utils/-/stubborn-utils-1.0.2.tgz";
     hash = "sha512-zOh9jPYI+xrNOyisSelgym4tolKTJCQd5GBhK0+0xJvcYDcwlOoxF/rnFKQ2KRZknXSG9jWAp66fwP6AxN9STg==";
   };
+  "tinyexec@1.4.0" = fetchurl {
+    url = "https://registry.npmjs.org/tinyexec/-/tinyexec-1.4.0.tgz";
+    hash = "sha512-PV6lIcJQh57aFeJDwx16JNHmgFRh5xguzallrDW1qe8nAghYgr5MKz2K5k7wEyV/ygZhdnIAP8+HZSarHPBCsg==";
+  };
   "tinyglobby@0.2.17" = fetchurl {
     url = "https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz";
     hash = "sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==";
@@ -1498,9 +1538,9 @@
     url = "https://registry.npmjs.org/typed-query-selector/-/typed-query-selector-2.12.4.tgz";
     hash = "sha512-lF6/OY655DSWZeuNovde8TZhju6QyC0Xtav57b07oZQ1EQvfSowA3+WfLEhvFJOc9sVfAtW5hie1lGIppOqbpQ==";
   };
-  "typescript@7.1.0-dev.20261127.1" = fetchurl {
-    url = "https://registry.npmjs.org/typescript/-/typescript-7.1.0-dev.20261127.1.tgz";
-    hash = "sha512-juWSybCv0hk/FUNAIu7DMLWSeoba2JkNp+ICdhOrXtjoQCiAk7lKu6cVrd8DRTlRbZCgLfzYhwXIIjTWSbKKfA==";
+  "typescript@7.1.0-dev.20261202.1" = fetchurl {
+    url = "https://registry.npmjs.org/typescript/-/typescript-7.1.0-dev.20261202.1.tgz";
+    hash = "sha512-VVhq3MLGegRk3nCAH6DUMFgvt+kls54Sz1jb4mqcsNiF007HbuBtwZMJ0tgfDtMCReLrr0ZHQRfDX56WYId3yw==";
   };
   "unbash@6.0.5" = fetchurl {
     url = "https://registry.npmjs.org/unbash/-/unbash-6.0.5.tgz";
@@ -1530,9 +1570,9 @@
     url = "https://registry.npmjs.org/vary/-/vary-1.1.2.tgz";
     hash = "sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg==";
   };
-  "vite@8.4.0" = fetchurl {
-    url = "https://registry.npmjs.org/vite/-/vite-8.4.0.tgz";
-    hash = "sha512-X2nUJg+9cutlz3hzqyO6p+WTwk9H257DjwAEf9EQYUFrQbDItmetadi9gYmb+l7VDy4r3VXLUnmLTwuPmzejDw==";
+  "vite@8.4.1" = fetchurl {
+    url = "https://registry.npmjs.org/vite/-/vite-8.4.1.tgz";
+    hash = "sha512-2bl8n3+GkKBKQQR8CZC+t+3NvjWCBNh9S0Dbfu7hr7+Jjeg71jcZk7uKF6mo8GZXjIws+Nl6jhvAfHUO320VuQ==";
   };
   "vscode-jsonrpc@10.0.2" = fetchurl {
     url = "https://registry.npmjs.org/vscode-jsonrpc/-/vscode-jsonrpc-10.0.2.tgz";
@@ -1562,9 +1602,9 @@
     url = "https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz";
     hash = "sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==";
   };
-  "ws@8.23.0" = fetchurl {
-    url = "https://registry.npmjs.org/ws/-/ws-8.23.0.tgz";
-    hash = "sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==";
+  "ws@8.23.1" = fetchurl {
+    url = "https://registry.npmjs.org/ws/-/ws-8.23.1.tgz";
+    hash = "sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==";
   };
   "xmlbuilder@15.1.1" = fetchurl {
     url = "https://registry.npmjs.org/xmlbuilder/-/xmlbuilder-15.1.1.tgz";

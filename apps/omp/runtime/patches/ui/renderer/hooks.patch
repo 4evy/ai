@@ -24,7 +24,7 @@ diff --git a/packages/coding-agent/src/exec/tool-command-host.ts b/packages/codi
 diff --git a/packages/coding-agent/src/tools/bash.ts b/packages/coding-agent/src/tools/bash.ts
 --- a/packages/coding-agent/src/tools/bash.ts
 +++ b/packages/coding-agent/src/tools/bash.ts
-@@ -826,7 +826,7 @@
+@@ -827,7 +827,7 @@
  	progress(dispatch: ToolCommandDispatch, index: number): void {
  		if (this.#finished.has(index)) return;
  		const current = this.#records[index];
@@ -33,7 +33,7 @@ diff --git a/packages/coding-agent/src/tools/bash.ts b/packages/coding-agent/src
  	}
  
  	/** Records so far, in invocation order. */
-@@ -1173,6 +1173,10 @@
+@@ -1182,6 +1182,10 @@
  		const o2ctl = (namespaces.services || namespaces.mcp) && !names.includes(O2CTL_COMMAND);
  		if (names.length === 0 && !o2ctl) return undefined;
  		const { recorder, onChange } = options;
@@ -44,7 +44,7 @@ diff --git a/packages/coding-agent/src/tools/bash.ts b/packages/coding-agent/src
  		const tools = createToolCommandHandler({
  			session: this.session,
  			toolCallId: options.toolCallId,
-@@ -1182,10 +1186,8 @@
+@@ -1191,10 +1195,8 @@
  				recorder.finish(dispatch, index);
  				onChange?.();
  			},
@@ -114,7 +114,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/bash.ts b/packages/coding
 @@ -16,10 +16,10 @@
  import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
  import type { ShellVizPresentation } from "@oh-my-pi/pi-wire";
- import type { BashStat, BashTerm } from "../../tools/bash";
+ import { BASH_CHANGE_KEY, type BashStat, type BashTerm } from "../../tools/bash";
 +import { sourcePreview } from "./tool-preview";
  import { resultPictures, withoutDrawnPlaceholders } from "./file-common";
  import {
@@ -658,7 +658,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  import {
  	displayWorkdir,
  	formatMinimized,
-@@ -129,6 +129,8 @@
+@@ -133,6 +133,8 @@
  	readonly previewLines?: number;
  	/** The whole call was one tool command, whose card stands for the output. */
  	readonly sole?: boolean;
@@ -667,7 +667,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  }
  
  /** How a shell-like tool's args map to a command line. */
-@@ -139,8 +141,27 @@
+@@ -143,8 +145,27 @@
  	readonly env?: (args: TArgs | undefined) => Record<string, unknown> | undefined;
  	/** Draw the status line in the frame's top edge. */
  	readonly header: boolean;
@@ -692,10 +692,10 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
 +	shellRendererPolicy = policy;
 +}
 +
- /** Collapsed output rows of a shell result. */
- const DEFAULT_PREVIEW_LINES = 10;
+ /** Key prefix of the cards of the files a run changed (`details.changes`), which the terminal look draws under the output. */
+ export const BASH_CHANGE_KEY = "change-";
  
-@@ -259,8 +280,9 @@
+@@ -266,8 +287,9 @@
  	isPartial: boolean,
  	cancelled: boolean,
  ): RunState {
@@ -706,7 +706,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  	if (isPartial) return "running";
  	if (details?.timedOut === true) return "timed-out";
  	if (isError || (details?.exitCode !== undefined && details.exitCode !== 0)) return "failed";
-@@ -301,11 +323,15 @@
+@@ -308,12 +330,16 @@
  	contextTimeout: number | undefined,
  	artifactId: string | undefined,
  	isError: boolean,
@@ -714,6 +714,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
 +	policy: ShellRendererPolicy | undefined,
  ): BashStat[] {
  	const stats: BashStat[] = [];
+ 	if (details?.access) stats.push({ text: details.access });
  	if (details?.async?.state === "running") stats.push({ icon: "icon.job", text: details.async.jobId });
  	const service = details?.service;
 -	if (service) {
@@ -723,7 +724,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  		stats.push({ icon: "icon.server", text: service.name });
  		stats.push({ icon: serviceStateIcon(service.state), text: service.state });
  		stats.push(
-@@ -317,8 +343,9 @@
+@@ -325,8 +351,9 @@
  		);
  		if (service.pid !== undefined) stats.push({ icon: "icon.pid", iconSeparator: "", text: String(service.pid) });
  	}
@@ -735,7 +736,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  	let timeoutLabel: string | undefined;
  	if (timeoutDisabled) timeoutLabel = "disabled";
  	else if (typeof timeoutSeconds === "number") {
-@@ -347,11 +374,17 @@
+@@ -355,11 +382,17 @@
  }
  
  /** The run box's quiet foot facts. */
@@ -755,7 +756,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  		facts.push(`Service ${service.name}`, service.state);
  		facts.push(service.ready ? "ready" : service.timedOut ? "ready timed out" : "not ready");
  		if (service.pid !== undefined) facts.push(`PID ${service.pid}`);
-@@ -394,6 +427,7 @@
+@@ -413,6 +446,7 @@
  	readonly liveOrigin: boolean;
  	readonly stream?: boolean;
  	readonly cwd?: string;
@@ -763,7 +764,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  }): JSXNode {
  	const step = props.context.shellStep;
  	const onEvent = props.context.shellEvent;
-@@ -407,7 +441,7 @@
+@@ -426,7 +460,7 @@
  			liveOrigin={props.liveOrigin}
  			stream={props.stream}
  			cwd={props.cwd}
@@ -772,7 +773,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  			steps={step ? true : undefined}
  			focus={step?.focus}
  			{...(onEvent
-@@ -434,10 +468,14 @@
+@@ -453,10 +487,14 @@
  			details?.cwd !== undefined ? details.cdSeparator : undefined,
  		);
  	};
@@ -787,7 +788,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  			const cmd = line(args);
  			const started = state.executionStarted;
  			const shell = state.renderContext as ShellContext | undefined;
-@@ -450,11 +488,12 @@
+@@ -469,11 +507,12 @@
  							<ShellInput
  								context={shell!}
  								presentation={presentation}
@@ -801,7 +802,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  						)}
  						{started && <RunFoot state={state.cancelled ? "cancelled" : "running"} elapsedMs={state.elapsedMs} />}
  					</RunBox>
-@@ -465,14 +504,17 @@
+@@ -484,14 +523,17 @@
  					look: "bash",
  					prefix: cmd.prefix,
  					header: config.header,
@@ -820,7 +821,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  			const isPartial = state.isPartial;
  			const raw = context?.output ?? resultText(result);
  			const stripped = stripNotices(raw, details);
-@@ -480,7 +522,7 @@
+@@ -499,12 +541,12 @@
  			const expanded = context?.expanded ?? state.expanded;
  			const showingFull = expanded && context?.isFullOutput === true;
  			const cmd = line(args);
@@ -828,8 +829,13 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
 +			const previewLines = policy?.previewLines ?? context?.previewLines ?? DEFAULT_PREVIEW_LINES;
  			const shell = state.renderContext as ShellContext | undefined;
  			const presentation = shell?.shellPresentation;
+ 			// The traced script is the command after the executor hoisted any leading `cd`,
+ 			// so its directory comes from where the run ran; untraced, the raw command still carries it.
+ 			const ranIn = shell?.shellRanIn;
+ 			const scriptCwd = ranIn?.cwd ?? config.cwd?.(args);
+ 			const prefix = ranIn ? line(args, ranIn).prefix : cmd.prefix;
  			const runStateValue = runState(details, isError, isPartial, state.cancelled === true);
-@@ -493,7 +535,13 @@
+@@ -517,7 +559,13 @@
  			const dispatches = details?.toolCommands ?? [];
  			const only = dispatches.length === 1 ? dispatches[0] : undefined;
  			const sole = only?.mode === "execute" && isSoleInvocation(config.command(args), only.tool);
@@ -843,7 +849,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  				const running = isPartial && index === dispatches.length - 1;
  				const nested: ToolViewState = {
  					expanded,
-@@ -505,7 +553,7 @@
+@@ -529,7 +577,7 @@
  				return (
  					<ToolCommandNode
  						nodeKey={`tool-command-${index}`}
@@ -852,13 +858,13 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  						state={nested}
  					/>
  				);
-@@ -516,33 +564,33 @@
+@@ -548,35 +596,35 @@
  						<ShellInput
  							context={shell!}
  							presentation={presentation}
 +							previewLines={policy?.shellPreviewLines}
  							liveOrigin={state.executionStarted}
- 							cwd={displayWorkdir(config.cwd?.(args))}
+ 							cwd={displayWorkdir(scriptCwd)}
  						/>
  					) : (
 -						<RunInput source={cmd.text} role="omp.tool.bash.command" lang="bash" wrap />
@@ -869,6 +875,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
 +					{!showInnerOutput && output.trim().length > 0 && (
  						<RunOutput output={output} role="omp.tool.bash.output" previewLines={previewLines} />
  					)}
+ 					{changeNodes}
  					<RunFoot
  						state={runStateValue}
  						exitCode={details?.exitCode}
@@ -886,12 +893,13 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  			return {
  				head: shellHead(config.title(args), cmd.text, callIntent(args), details, !isPartial),
  				body,
+ 				...(details?.access ? { access: details.access } : {}),
 -				...(runStateValue === "timed-out" ? { tone: "warning" as const } : {}),
 +				...(runStateValue === "timed-out" ? { tone: "warning" as const } : runStateValue === "failed" ? { tone: "error" as const } : {}),
  				preview: "children",
  				inline: true,
  				term: {
-@@ -551,12 +599,20 @@
+@@ -585,12 +633,20 @@
  					header: config.header,
  					...(callIntent(args) ? { intent: callIntent(args) } : {}),
  					result: true,

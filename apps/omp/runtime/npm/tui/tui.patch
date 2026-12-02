@@ -1,7 +1,7 @@
 diff --git a/dist/types/theme/contract.d.ts b/dist/types/theme/contract.d.ts
 --- a/dist/types/theme/contract.d.ts
 +++ b/dist/types/theme/contract.d.ts
-@@ -78,5 +78,7 @@
+@@ -80,5 +80,7 @@
      fgSgr(color: string): string;
      /** Hex a color key stands for (gradients, accent blends); throws for unknown keys. */
      hex(color: string): string;
@@ -44,7 +44,7 @@ diff --git a/dist/types/theme/theme.d.ts b/dist/types/theme/theme.d.ts
      /** Shift `toolDiffAdded` from green toward blue (red–green color blindness). */
      readonly colorBlindMode?: boolean;
      /** How the terminal draws emoji-capable glyphs; picks their form in the symbol table (default conservative). */
-@@ -46,6 +48,7 @@
+@@ -50,6 +52,7 @@
      /** The file the theme came from (for exports and previews). */
      readonly json: ThemeJson;
      constructor(json: ThemeJson, options?: ThemeOptions);
@@ -79,7 +79,7 @@ diff --git a/src/term/painters/layout.ts b/src/term/painters/layout.ts
 diff --git a/src/theme/contract.ts b/src/theme/contract.ts
 --- a/src/theme/contract.ts
 +++ b/src/theme/contract.ts
-@@ -83,5 +83,7 @@
+@@ -85,5 +85,7 @@
  	fgSgr(color: string): string;
  	/** Hex a color key stands for (gradients, accent blends); throws for unknown keys. */
  	hex(color: string): string;
@@ -126,32 +126,32 @@ new file mode 100644
 diff --git a/src/theme/runtime.ts b/src/theme/runtime.ts
 --- a/src/theme/runtime.ts
 +++ b/src/theme/runtime.ts
-@@ -124,6 +124,7 @@
+@@ -137,6 +137,7 @@
  			colorBlindMode: this.#colorBlindMode,
  			emoji: this.#emoji,
  			styledUnderlines: this.#styledUnderlines,
 +			terminalDark: this.#appearance === "dark",
+ 			italics: this.#italics,
  		};
  	}
- 
-@@ -156,10 +157,12 @@
+@@ -173,10 +174,12 @@
  	#absorb(capabilities: ThemeCapabilities): boolean {
  		const depth = depthOf(capabilities);
  		const appearance = capabilities.dark ? "dark" : "light";
 +		const background = currentTheme().json;
 +		const transparent = background.colors.statusLineBg === "" && !background.terminal?.background;
- 		const { emoji, styledUnderlines } = capabilities;
+ 		const { emoji, styledUnderlines, italics } = capabilities;
  		const changed =
  			depth !== this.#depth ||
 -			(this.#auto && appearance !== this.#appearance) ||
 +			((this.#auto || transparent) && appearance !== this.#appearance) ||
  			emoji.vs16Wide !== this.#emoji.vs16Wide ||
  			emoji.bareFits !== this.#emoji.bareFits ||
- 			styledUnderlines !== this.#styledUnderlines;
+ 			styledUnderlines !== this.#styledUnderlines ||
 diff --git a/src/theme/schema.ts b/src/theme/schema.ts
 --- a/src/theme/schema.ts
 +++ b/src/theme/schema.ts
-@@ -136,6 +136,8 @@
+@@ -137,6 +137,8 @@
  	$schema?: string;
  	name: string;
  	vars?: Record<string, ColorValue>;
@@ -160,7 +160,7 @@ diff --git a/src/theme/schema.ts b/src/theme/schema.ts
  	colors: Partial<Record<ForegroundKey | BackgroundKey, ColorValue>>;
  	export?: { pageBg?: ColorValue; cardBg?: ColorValue; infoBg?: ColorValue };
  	/** The terminal the theme was made for; `ansi` (16 entries) is the palette colorful markdown paints from. */
-@@ -223,6 +225,10 @@
+@@ -224,6 +226,10 @@
  	if (typeof value.name !== "string") errors.push("name must be a string");
  	if (value.$schema !== undefined && typeof value.$schema !== "string") errors.push("$schema must be a string");
  	checkColorRecord(value.vars, "vars", errors);
@@ -191,7 +191,7 @@ diff --git a/src/theme/theme.ts b/src/theme/theme.ts
  	/** Shift `toolDiffAdded` from green toward blue (red–green color blindness). */
  	readonly colorBlindMode?: boolean;
  	/** How the terminal draws emoji-capable glyphs; picks their form in the symbol table (default conservative). */
-@@ -172,7 +175,11 @@
+@@ -176,7 +179,11 @@
  			const value = declared[key as keyof typeof declared];
  			if (value !== undefined) colors[key] = resolveColorValue(value, vars);
  		}
@@ -204,7 +204,7 @@ diff --git a/src/theme/theme.ts b/src/theme/theme.ts
  		const ansi = json.terminal?.ansi?.map(value => resolveColorValue(value, vars));
  		if (options.colorBlindMode) {
  			const added = colors.toolDiffAdded;
-@@ -226,6 +233,10 @@
+@@ -238,6 +245,10 @@
  		});
  	}
  

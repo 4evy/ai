@@ -13,7 +13,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/todo-command-controller
 diff --git a/packages/coding-agent/src/modes/settings.ts b/packages/coding-agent/src/modes/settings.ts
 --- a/packages/coding-agent/src/modes/settings.ts
 +++ b/packages/coding-agent/src/modes/settings.ts
-@@ -885,10 +885,10 @@
+@@ -893,10 +893,10 @@
  		group: "Display",
  		label: "Pinned Agents",
  		description:
@@ -29,7 +29,7 @@ diff --git a/packages/coding-agent/src/modes/settings.ts b/packages/coding-agent
 diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/coding-agent/src/modes/interactive-mode.ts
 --- a/packages/coding-agent/src/modes/interactive-mode.ts
 +++ b/packages/coding-agent/src/modes/interactive-mode.ts
-@@ -436,6 +436,7 @@
+@@ -444,6 +444,7 @@
  import { enabledMagicKeywords } from "../ui/composer/magic-keywords";
  import { deferredMaxRows, subagentEntries, Tape, TODO_COMPACT_ROWS, type WorkingSpec } from "../ui/dock";
  import { markdownFenceFor } from "@oh-my-pi/pi-utils/template";
@@ -37,7 +37,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  import { CodexResetFireworks, FIREWORKS_SHEET } from "../ui/overlays/panels/codex-reset-fireworks";
  import { ErrorBanner, type ErrorBannerAction } from "../ui/overlays/panels/error-banner";
  import { PlanReview, planReviewSheet } from "../ui/overlays/panels/plan-review";
-@@ -869,6 +870,7 @@
+@@ -879,6 +880,7 @@
  	}
  	/** Band composer hides `session_name` in the status band, so the title docks onto the working row. */
  	#workingTitleTrailer(): string | undefined {
@@ -45,7 +45,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  		if (cfgComposerShape.get(settings) !== "band") return undefined;
  		const name = this.sessionManager.getSessionName();
  		if (!name) return undefined;
-@@ -4002,15 +4004,21 @@
+@@ -4068,15 +4070,21 @@
  	#renderSubagentList(): void {
  		const hud = this.hud.subagents;
  		const mode = cfgDisplayPinnedAgents.get(settings);

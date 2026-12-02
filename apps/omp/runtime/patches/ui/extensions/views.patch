@@ -43,7 +43,7 @@ diff --git a/packages/coding-agent/package.json b/packages/coding-agent/package.
 diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packages/coding-agent/src/extensibility/extensions/types.ts
 --- a/packages/coding-agent/src/extensibility/extensions/types.ts
 +++ b/packages/coding-agent/src/extensibility/extensions/types.ts
-@@ -506,6 +506,9 @@
+@@ -520,6 +520,9 @@
  	/** Get the current text from the core input editor. */
  	getEditorText(): string;
  
@@ -53,7 +53,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
  	/** Show a multi-line editor for text editing. */
  	editor(
  		title: string,
-@@ -1107,6 +1110,9 @@
+@@ -1127,6 +1130,9 @@
  	/** Called on session lifecycle events - use to reconstruct state or cleanup resources */
  	onSession?: (event: ToolSessionEvent, ctx: ExtensionContext) => void | Promise<void>;
  
@@ -66,7 +66,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
 diff --git a/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts b/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts
 --- a/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts
-@@ -264,6 +264,7 @@
+@@ -278,6 +278,7 @@
  				this.ctx.composer.insertText(text);
  			},
  			getEditorText: () => this.ctx.composer.text(),
@@ -96,7 +96,7 @@ diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packag
  		const call = new ToolCall({
  			id: spec.id,
  			name: spec.name,
-@@ -905,6 +907,11 @@
+@@ -911,6 +913,11 @@
  	);
  }
  
@@ -108,7 +108,7 @@ diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packag
  /** An extension tool's render hooks, when it has any. */
  function legacyRenderer(tool: AgentTool | undefined): LegacyToolRenderer | undefined {
  	const hooks = tool as (AgentTool & Partial<LegacyToolRenderer>) | undefined;
-@@ -928,7 +935,7 @@
+@@ -934,7 +941,7 @@
  		const mounted = resolve(name) as (Partial<LegacyToolRenderer> & { label?: string }) | undefined;
  		if (!mounted) return undefined;
  		const legacy = mounted.renderCall || mounted.renderResult ? legacyRenderer(mounted as AgentTool) : undefined;
@@ -120,7 +120,7 @@ diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packag
 diff --git a/packages/coding-agent/src/ui/composer/composer.tsx b/packages/coding-agent/src/ui/composer/composer.tsx
 --- a/packages/coding-agent/src/ui/composer/composer.tsx
 +++ b/packages/coding-agent/src/ui/composer/composer.tsx
-@@ -662,6 +662,11 @@
+@@ -812,6 +812,11 @@
  		return expandAtoms(this.#text(), this.#atoms());
  	}
  

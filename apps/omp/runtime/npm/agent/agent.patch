@@ -47,7 +47,7 @@ diff --git a/dist/types/extensibility/extensions/compact-handler.d.ts b/dist/typ
 diff --git a/dist/types/extensibility/extensions/runner.d.ts b/dist/types/extensibility/extensions/runner.d.ts
 --- a/dist/types/extensibility/extensions/runner.d.ts
 +++ b/dist/types/extensibility/extensions/runner.d.ts
-@@ -105,6 +105,7 @@
+@@ -106,6 +106,7 @@
      private readonly localProtocolOptions?;
      /** Identity of the agent this runner's session runs; defaults to the top-level agent. */
      private readonly agent;
@@ -66,7 +66,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
  import type { AsyncJobSnapshot, SendUserMessageOptions } from "../../session/agent-session.js";
  import type { EphemeralTurnOptions, EphemeralTurnResult } from "../../session/agent-session-types.js";
  import type { CompactMode } from "../../session/compact-modes.js";
-@@ -308,6 +309,8 @@
+@@ -316,6 +317,8 @@
      pasteToEditor(text: string): void;
      /** Get the current text from the core input editor. */
      getEditorText(): string;
@@ -75,7 +75,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
      /** Show a multi-line editor for text editing. */
      editor(title: string, prefill?: string, dialogOptions?: ExtensionUIDialogOptions, editorOptions?: {
          promptStyle?: boolean;
-@@ -637,6 +640,8 @@
+@@ -645,6 +648,8 @@
      sessionManager: ReadonlySessionManager;
      /** Model registry for API key resolution */
      modelRegistry: ModelRegistry;
@@ -84,7 +84,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
      /** Calling session's `local://` root mapping for external tool bridges. */
      localProtocolOptions?: LocalProtocolOptions;
      /** Current model (may be undefined) */
-@@ -862,6 +867,8 @@
+@@ -876,6 +881,8 @@
      execute(toolCallId: string, params: Static<TParams>, signal: AbortSignal | undefined, onUpdate: AgentToolUpdateCallback<TDetails> | undefined, ctx: ExtensionContext): Promise<AgentToolResult<TDetails>>;
      /** Called on session lifecycle events - use to reconstruct state or cleanup resources */
      onSession?: (event: ToolSessionEvent, ctx: ExtensionContext) => void | Promise<void>;
@@ -93,7 +93,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
      /**
       * Custom rendering for tool call display: pi-tui nodes (drawn in the terminal and in Tern) or a
       * rows object (drawn in the terminal; Tern shows the generic tool card). `undefined` draws
-@@ -1713,9 +1720,14 @@
+@@ -1727,9 +1734,14 @@
      setActiveTools(toolNames: string[]): Promise<void>;
      /** Get available slash commands in the current session. */
      getCommands(): SlashCommandInfo[];
@@ -110,7 +110,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
       * Get current thinking level.
       * Returns `undefined` when the active model has no concrete effort to report
       * (e.g. a model limited to off/auto with `auto` selected), or before a session model is initialized.
-@@ -1931,7 +1943,7 @@
+@@ -1945,7 +1957,7 @@
  export type GetAllToolsHandler = () => ToolInfo[];
  export type GetCommandsHandler = () => SlashCommandInfo[];
  export type SetActiveToolsHandler = (toolNames: string[]) => Promise<void>;
@@ -269,7 +269,7 @@ diff --git a/dist/types/mcp/tool-bridge.d.ts b/dist/types/mcp/tool-bridge.d.ts
 diff --git a/dist/types/mcp/types.d.ts b/dist/types/mcp/types.d.ts
 --- a/dist/types/mcp/types.d.ts
 +++ b/dist/types/mcp/types.d.ts
-@@ -51,6 +51,10 @@
+@@ -52,6 +52,10 @@
  interface MCPServerConfigBase {
      /** Whether this server is enabled (default: true) */
      enabled?: boolean;
@@ -307,7 +307,7 @@ diff --git a/dist/types/session/agent-session-types.d.ts b/dist/types/session/ag
 diff --git a/dist/types/session/agent-session.d.ts b/dist/types/session/agent-session.d.ts
 --- a/dist/types/session/agent-session.d.ts
 +++ b/dist/types/session/agent-session.d.ts
-@@ -1378,6 +1378,7 @@
+@@ -1388,6 +1388,7 @@
      /** Selects a model for this session without updating persisted model settings. */
      setModelTemporary(model: Model, thinkingLevel?: ConfiguredThinkingLevel, options?: {
          ephemeral?: boolean;
@@ -371,7 +371,7 @@ diff --git a/dist/types/thread/services/mcp-remote.d.ts b/dist/types/thread/serv
  import type { CustomTool } from "../../extensibility/custom-tools/types.js";
 -import type { MCPManagerApi, MCPMountOptions, MCPServerDetail, MCPServerSummary, MCPToolGrant, MCPToolScope } from "../../mcp/manager.js";
 +import type { MCPConnectionStatus, MCPManagerApi, MCPMountOptions, MCPServerDetail, MCPServerSummary, MCPToolGrant, MCPToolScope } from "../../mcp/manager.js";
- import type { MCPRequestOptions, MCPResource, MCPResourceReadResult, MCPResourceTemplate, MCPServerConfig } from "../../mcp/types.js";
+ import type { MCPInputRequestOptions, MCPResource, MCPResourceReadResult, MCPResourceTemplate, MCPServerConfig } from "../../mcp/types.js";
  import { type RemoteObject, type RpcMethod } from "../rpc.js";
  /** Remote-object kind of a main-thread `MCPManager`. */
 @@ -34,6 +34,10 @@
@@ -471,8 +471,8 @@ diff --git a/dist/types/tools/tool-commands.d.ts b/dist/types/tools/tool-command
 diff --git a/dist/types/ui/composer/composer.d.ts b/dist/types/ui/composer/composer.d.ts
 --- a/dist/types/ui/composer/composer.d.ts
 +++ b/dist/types/ui/composer/composer.d.ts
-@@ -253,6 +253,8 @@
-     }): void;
+@@ -274,6 +274,8 @@
+     attachmentProgress(atom: Atom): number | null | undefined;
      /** The draft with every atom (chip, token) replaced by what it stands for. */
      expandedText(): string;
 +    /** Labels of atoms still present in the draft, without their private payloads */
@@ -634,16 +634,17 @@ new file mode 100644
 diff --git a/dist/types/ui/tools/bash.d.ts b/dist/types/ui/tools/bash.d.ts
 --- a/dist/types/ui/tools/bash.d.ts
 +++ b/dist/types/ui/tools/bash.d.ts
-@@ -1,6 +1,8 @@
+@@ -1,7 +1,9 @@
 +import type { JSXNode } from "@oh-my-pi/pi-tui";
  import type { OutputMeta } from "../../tools/output-meta-format.js";
+ import { type BashAccess } from "../../tools/details/bash.js";
  import type { ToolPresenter } from "./contract.js";
  import { type ToolCommandDispatch, type ToolCommandResolver } from "./tool-command.js";
 +import { type RunState } from "./run.js";
  /** Shell result details the presenter reads. */
  export interface BashDetails {
      readonly meta?: OutputMeta;
-@@ -68,6 +70,8 @@
+@@ -73,6 +75,8 @@
      readonly previewLines?: number;
      /** The whole call was one tool command, whose card stands for the output. */
      readonly sole?: boolean;
@@ -652,7 +653,7 @@ diff --git a/dist/types/ui/tools/bash.d.ts b/dist/types/ui/tools/bash.d.ts
  }
  /** How a shell-like tool's args map to a command line. */
  export interface ShellConfig<TArgs> {
-@@ -77,7 +81,20 @@
+@@ -82,7 +86,20 @@
      readonly env?: (args: TArgs | undefined) => Record<string, unknown> | undefined;
      /** Draw the status line in the frame's top edge. */
      readonly header: boolean;
@@ -670,9 +671,9 @@ diff --git a/dist/types/ui/tools/bash.d.ts b/dist/types/ui/tools/bash.d.ts
 +}
 +/** Apply display choices to existing and future shell presenters */
 +export declare function setShellRendererPolicy(policy: ShellRendererPolicy | undefined): void;
- /** A presenter for a shell-like tool. */
- export declare function shellPresenter<TArgs>(config: ShellConfig<TArgs>): ToolPresenter<TArgs, BashDetails>;
- /** Shell args of the `bash` tool. */
+ /** Key prefix of the cards of the files a run changed (`details.changes`), which the terminal look draws under the output. */
+ export declare const BASH_CHANGE_KEY = "change-";
+ /** Where a bash run ran: the directory the executor hoisted a leading `cd` into, and how that `cd` was joined. */
 diff --git a/dist/types/ui/tools/eval.d.ts b/dist/types/ui/tools/eval.d.ts
 --- a/dist/types/ui/tools/eval.d.ts
 +++ b/dist/types/ui/tools/eval.d.ts
@@ -1010,7 +1011,7 @@ diff --git a/src/extensibility/extensions/loader.ts b/src/extensibility/extensio
 diff --git a/src/extensibility/extensions/runner.ts b/src/extensibility/extensions/runner.ts
 --- a/src/extensibility/extensions/runner.ts
 +++ b/src/extensibility/extensions/runner.ts
-@@ -615,6 +615,7 @@
+@@ -630,6 +630,7 @@
  }
  
  export class ExtensionRunner {
@@ -1018,7 +1019,7 @@ diff --git a/src/extensibility/extensions/runner.ts b/src/extensibility/extensio
  	#uiContext: ExtensionHostUIContext;
  	#ownedUi = new Map<string, ExtensionUIContext>();
  	#mode: ExtensionMode = "print";
-@@ -2127,6 +2128,7 @@
+@@ -2150,6 +2151,7 @@
  			cwd: this.cwd,
  			sessionManager: this.sessionManager,
  			modelRegistry: this.modelRegistry,
@@ -1029,7 +1030,7 @@ diff --git a/src/extensibility/extensions/runner.ts b/src/extensibility/extensio
 diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extensions/types.ts
 --- a/src/extensibility/extensions/types.ts
 +++ b/src/extensibility/extensions/types.ts
-@@ -102,6 +102,7 @@
+@@ -103,6 +103,7 @@
  import type { LocalProtocolOptions } from "../../internal-urls/local-protocol";
  import type { LoopLimitConfig } from "../../modes/loop-limit";
  import type { MemoryRuntimeContext } from "../../memory-backend";
@@ -1037,7 +1038,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  import type { AsyncJobSnapshot, SendUserMessageOptions } from "../../session/agent-session";
  import type { EphemeralTurnOptions, EphemeralTurnResult } from "../../session/agent-session-types";
  import type { CompactMode } from "../../session/compact-modes";
-@@ -506,6 +507,9 @@
+@@ -520,6 +521,9 @@
  	/** Get the current text from the core input editor. */
  	getEditorText(): string;
  
@@ -1047,7 +1048,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  	/** Show a multi-line editor for text editing. */
  	editor(
  		title: string,
-@@ -861,6 +865,8 @@
+@@ -875,6 +879,8 @@
  	sessionManager: ReadonlySessionManager;
  	/** Model registry for API key resolution */
  	modelRegistry: ModelRegistry;
@@ -1056,7 +1057,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  	/** Calling session's `local://` root mapping for external tool bridges. */
  	localProtocolOptions?: LocalProtocolOptions;
  	/** Current model (may be undefined) */
-@@ -1107,6 +1113,9 @@
+@@ -1127,6 +1133,9 @@
  	/** Called on session lifecycle events - use to reconstruct state or cleanup resources */
  	onSession?: (event: ToolSessionEvent, ctx: ExtensionContext) => void | Promise<void>;
  
@@ -1066,7 +1067,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  	/**
  	 * Custom rendering for tool call display: pi-tui nodes (drawn in the terminal and in Tern) or a
  	 * rows object (drawn in the terminal; Tern shows the generic tool card). `undefined` draws
-@@ -2264,8 +2273,11 @@
+@@ -2284,8 +2293,11 @@
  	/** Get available slash commands in the current session. */
  	getCommands(): SlashCommandInfo[];
  
@@ -1080,7 +1081,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  
  	/**
  	 * Get current thinking level.
-@@ -2522,7 +2534,7 @@
+@@ -2542,7 +2554,7 @@
  
  export type SetActiveToolsHandler = (toolNames: string[]) => Promise<void>;
  
@@ -1092,7 +1093,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
 diff --git a/src/mcp/client.ts b/src/mcp/client.ts
 --- a/src/mcp/client.ts
 +++ b/src/mcp/client.ts
-@@ -118,6 +118,8 @@
+@@ -123,6 +123,8 @@
  	instance?: string;
  	/** Linger of an unleased modern unit, in milliseconds. */
  	idleMs?: number;
@@ -1101,7 +1102,7 @@ diff --git a/src/mcp/client.ts b/src/mcp/client.ts
  	/** Roots the server may ask for, read at each ask. */
  	roots?: () => MCPRoot[];
  	/** Where the units live; the process-wide host by default. */
-@@ -462,6 +464,7 @@
+@@ -467,6 +469,7 @@
  		instance: options?.instance ?? Bun.randomUUIDv7(),
  		roots,
  		idleMs: options?.idleMs ?? MCP_DEFAULT_IDLE_MS,
@@ -1109,7 +1110,7 @@ diff --git a/src/mcp/client.ts b/src/mcp/client.ts
  		timeout: config.timeout,
  		access: options?.access,
  	});
-@@ -509,7 +512,8 @@
+@@ -514,7 +517,8 @@
  	} catch (error) {
  		controller.abort(error);
  		listens.close();
@@ -2107,7 +2108,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
 diff --git a/src/mcp/tool-bridge.ts b/src/mcp/tool-bridge.ts
 --- a/src/mcp/tool-bridge.ts
 +++ b/src/mcp/tool-bridge.ts
-@@ -397,6 +397,9 @@
+@@ -402,6 +402,9 @@
  	);
  }
  
@@ -2120,7 +2121,7 @@ diff --git a/src/mcp/tool-bridge.ts b/src/mcp/tool-bridge.ts
 diff --git a/src/mcp/types.ts b/src/mcp/types.ts
 --- a/src/mcp/types.ts
 +++ b/src/mcp/types.ts
-@@ -74,6 +74,10 @@
+@@ -75,6 +75,10 @@
  interface MCPServerConfigBase {
  	/** Whether this server is enabled (default: true) */
  	enabled?: boolean;
@@ -2134,7 +2135,7 @@ diff --git a/src/mcp/types.ts b/src/mcp/types.ts
 diff --git a/src/modes/acp/acp-agent.ts b/src/modes/acp/acp-agent.ts
 --- a/src/modes/acp/acp-agent.ts
 +++ b/src/modes/acp/acp-agent.ts
-@@ -52,7 +52,7 @@
+@@ -54,7 +54,7 @@
  	getExtensionUISelectOptionLabel,
  	timedOutAskDialogResult,
  } from "../../extensibility/extensions";
@@ -2143,7 +2144,7 @@ diff --git a/src/modes/acp/acp-agent.ts b/src/modes/acp/acp-agent.ts
  import { getSessionSlashCommands } from "../../extensibility/extensions/get-commands-handler";
  import { parseSkillInvocation } from "../../extensibility/skills";
  import { PYTHON_KERNEL_CANCEL_BUDGET_MS } from "../../eval/py/kernel";
-@@ -3293,14 +3293,7 @@
+@@ -3307,14 +3307,7 @@
  				getAllTools: () => record.session.getAllToolInfos(),
  				setActiveTools: toolNames => record.session.setActiveToolsByName(toolNames),
  				getCommands: () => getSessionSlashCommands(record.session),
@@ -2190,7 +2191,7 @@ diff --git a/src/modes/components/extensions/mcp-runtime.ts b/src/modes/componen
 diff --git a/src/modes/controllers/extension-ui-controller.ts b/src/modes/controllers/extension-ui-controller.ts
 --- a/src/modes/controllers/extension-ui-controller.ts
 +++ b/src/modes/controllers/extension-ui-controller.ts
-@@ -30,6 +30,7 @@
+@@ -31,6 +31,7 @@
  	SendUserMessageHandler,
  	TerminalInputHandler,
  } from "../../extensibility/extensions";
@@ -2198,7 +2199,7 @@ diff --git a/src/modes/controllers/extension-ui-controller.ts b/src/modes/contro
  import { getSessionSlashCommands } from "../../extensibility/extensions/get-commands-handler";
  import { extensionLinkClicksAvailable } from "../../extensibility/extensions/link-clicks";
  import type { ExtensionHostUIContext } from "../../extensibility/extensions/runner";
-@@ -264,6 +265,7 @@
+@@ -278,6 +279,7 @@
  				this.ctx.composer.insertText(text);
  			},
  			getEditorText: () => this.ctx.composer.text(),
@@ -2206,7 +2207,7 @@ diff --git a/src/modes/controllers/extension-ui-controller.ts b/src/modes/contro
  			editor: (title, prefill, dialogOptions, editorOptions) =>
  				this.#raceCollabDialog({ kind: "editor", title, prefill }, dialogOptions?.signal, signal =>
  					this.showHookEditor(title, prefill, { ...dialogOptions, signal }, editorOptions),
-@@ -333,12 +335,7 @@
+@@ -347,12 +349,7 @@
  			getActiveTools: () => session.getEnabledToolNames(),
  			getAllTools: () => session.getAllToolInfos(),
  			setActiveTools: toolNames => session.setActiveToolsByName(toolNames),
@@ -2270,7 +2271,7 @@ diff --git a/src/modes/interactive/transcript.tsx b/src/modes/interactive/transc
  		const call = new ToolCall({
  			id: spec.id,
  			name: spec.name,
-@@ -905,6 +907,11 @@
+@@ -911,6 +913,11 @@
  	);
  }
  
@@ -2282,7 +2283,7 @@ diff --git a/src/modes/interactive/transcript.tsx b/src/modes/interactive/transc
  /** An extension tool's render hooks, when it has any. */
  function legacyRenderer(tool: AgentTool | undefined): LegacyToolRenderer | undefined {
  	const hooks = tool as (AgentTool & Partial<LegacyToolRenderer>) | undefined;
-@@ -928,7 +935,7 @@
+@@ -934,7 +941,7 @@
  		const mounted = resolve(name) as (Partial<LegacyToolRenderer> & { label?: string }) | undefined;
  		if (!mounted) return undefined;
  		const legacy = mounted.renderCall || mounted.renderResult ? legacyRenderer(mounted as AgentTool) : undefined;
@@ -2306,7 +2307,7 @@ diff --git a/src/modes/runtime-init.ts b/src/modes/runtime-init.ts
 diff --git a/src/sdk.ts b/src/sdk.ts
 --- a/src/sdk.ts
 +++ b/src/sdk.ts
-@@ -4044,6 +4044,7 @@
+@@ -4054,6 +4054,7 @@
  			}),
  			createAnnotationsAPI,
  		);
@@ -2314,7 +2315,7 @@ diff --git a/src/sdk.ts b/src/sdk.ts
  		// A dialog waits for the user, not the agent: the session lets the display sleep while one is open.
  		const trackUserWait: UserWaitTracker = dialog => (hasSession ? session.waitForUser(dialog) : dialog());
  		extensionRunner.setUserWaitTracker(trackUserWait);
-@@ -5711,6 +5712,7 @@
+@@ -5722,6 +5723,7 @@
  				hostMcpServerInstructions = source;
  			},
  			disconnectOwnedMcpManager: ownedMcpManager ? () => ownedMcpManager.disconnectAll() : undefined,
@@ -2337,7 +2338,7 @@ diff --git a/src/session/agent-session-types.ts b/src/session/agent-session-type
 diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
 --- a/src/session/agent-session.ts
 +++ b/src/session/agent-session.ts
-@@ -1193,6 +1193,8 @@
+@@ -1203,6 +1203,8 @@
  	/** Settles when the open run ends or is abandoned; see {@link waitForRunEnd}. */
  	#runEnded: PromiseWithResolvers<void> | undefined;
  	#runCheckScheduled = false;
@@ -2346,7 +2347,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  	/** In-flight settle-callback flushes; the stranded-message drain after each may still start a loop. */
  	#settleCallbackFlushes = 0;
  	#commandMetadataChangedListeners: CommandMetadataChangedListener[] = [];
-@@ -1415,6 +1417,7 @@
+@@ -1431,6 +1433,7 @@
  	#onSseEvent: SimpleStreamOptions["onSseEvent"] | undefined;
  	#sideStreamFn: StreamFn;
  	#disconnectOwnedMcpManager: (() => Promise<void>) | undefined;
@@ -2354,7 +2355,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  	#reloadOwnedMcpServers: (() => Promise<MCPLoadResult | undefined>) | undefined;
  	#projectScopeRefresher: (() => Promise<void>) | undefined;
  	#projectScopeRefresh: Promise<void> = Promise.resolve();
-@@ -1985,7 +1988,9 @@
+@@ -2131,7 +2134,9 @@
  		// advertise one yield schema while the runtime enforces the other, so join
  		// the transition before building the turn from a consistent contract.
  		void this.whenWorkPoolYieldSettled()
@@ -2365,7 +2366,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  				// Synchronous ownership check, atomic with the dispatch below:
  				// agent.prompt() claims streaming with no await in between, and the
  				// yield contract above mutates synchronously, so no install can
-@@ -2721,6 +2726,8 @@
+@@ -2877,6 +2882,8 @@
  			// either settles, so an async result cannot inject a prompt ahead of it.
  			isStreaming: () => this.isStreaming || this.isSessionTransitioning || this.#pendingAgentContinueCount > 0,
  			injectIdle: async delivered => {
@@ -2373,8 +2374,8 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
 +				if (this.#isDisposed) return;
  				const first = delivered[0];
  				if (!first) return;
- 				// A background job may have made a prelude's first call: its guide rides the job's delivery.
-@@ -2913,6 +2920,7 @@
+ 				const messages = this.#withPreludeGuide(delivered);
+@@ -3050,6 +3057,7 @@
  			skillsReloadable: config.skillsReloadable,
  		});
  		this.#disconnectOwnedMcpManager = config.disconnectOwnedMcpManager;
@@ -2382,7 +2383,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		this.#reloadOwnedMcpServers = config.reloadOwnedMcpServers;
  		const ttsrHost: TtsrCoordinatorHost = {
  			agent: this.agent,
-@@ -4117,6 +4125,7 @@
+@@ -4279,6 +4287,7 @@
  	async #admitSubmission<T>(work: () => Promise<T>): Promise<T> {
  		this.#admittedSubmissionCount++;
  		try {
@@ -2390,7 +2391,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			if (this.hasPendingDeferredExtensions) await this.loadDeferredExtensions();
  			return await this.#inLogContext(work);
  		} finally {
-@@ -5979,6 +5988,7 @@
+@@ -6141,6 +6150,7 @@
  		onStart?: () => void,
  	): Promise<AgentContinueOutcome> {
  		try {
@@ -2398,7 +2399,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			// During an automatic-retry saga the primary model's selector cooldown
  			// can expire while a chain-tail fallback is still mid-backoff. Restoring
  			// the primary then would reset the retry budget and re-enter a model
-@@ -6506,7 +6516,7 @@
+@@ -6668,7 +6678,7 @@
  	 * without writing) therefore ends it here.
  	 */
  	#checkRun(): void {
@@ -2407,7 +2408,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		if (this.isStreaming || this.#postPromptTasks.size > 0 || this.#abortUnwinds.size > 0) return;
  		if (this.#admittedSubmissionCount > 0 || this.#settleCallbackFlushes > 0) return;
  		// Transitions and `/compact` detach the agent while they abort and rebuild; the
-@@ -6532,16 +6542,57 @@
+@@ -6694,16 +6704,57 @@
  			return;
  		}
  		const end = this.#loopEnd;
@@ -2472,7 +2473,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  	/** Whether the latest model turn ended on its own with an answer: no error, abort, or stop mid-tool-use. */
  	#lastTurnSettledCleanly(): boolean {
  		const last = this.getLastAssistantMessage();
-@@ -7274,7 +7325,7 @@
+@@ -7436,7 +7487,7 @@
  	beginDispose(): void {
  		this.#isDisposed = true;
  		for (const dispose of this.#disposers.splice(0)) dispose();
@@ -2481,7 +2482,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		this.#modelDiscoveryAbortController.abort();
  		this.#queuedMessageDrainBlocked = false;
  		this.#usagePreflightReadyForNextModelCall = false;
-@@ -7419,7 +7470,7 @@
+@@ -7581,7 +7632,7 @@
  		try {
  			await withTimeout(
  				this.#disconnectOwnedMcpManager(),
@@ -2490,7 +2491,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  				"Timed out disconnecting owned MCP manager during dispose",
  			);
  		} catch (error) {
-@@ -7441,6 +7492,7 @@
+@@ -7603,6 +7654,7 @@
  
  	async #doDispose(options: AgentSessionDisposeOptions = {}): Promise<void> {
  		this.beginDispose();
@@ -2498,7 +2499,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		// Stop cache warming before the drain windows below: an armed tick firing
  		// mid-dispose would issue a paid warm request and persist usage into the
  		// closing session writer.
-@@ -10224,6 +10276,10 @@
+@@ -10426,6 +10478,10 @@
  		const setupAbort = new AbortController();
  		this.#promptSetupAbortController = setupAbort;
  		try {
@@ -2509,7 +2510,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			options?.onPromptAdmitted?.();
  			await this.#recovery.maybeRestoreRetryFallbackPrimary();
  			// Auto-prewalk: return from the previous task's handoff before the usage preflight checks the model,
-@@ -11463,6 +11519,8 @@
+@@ -11709,6 +11765,8 @@
  		const setupAbort = new AbortController();
  		this.#promptSetupAbortController = setupAbort;
  		try {
@@ -2518,7 +2519,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			if (!(await this.#runUsageAwarePreflightForNextModelCall())) return false;
  			const acceptTerminalEmptyStop = options?.acceptTerminalEmptyStop === true;
  			if (acceptTerminalEmptyStop) {
-@@ -13500,7 +13558,7 @@
+@@ -13747,7 +13805,7 @@
  	async setModelTemporary(
  		model: Model,
  		thinkingLevel?: ConfiguredThinkingLevel,
@@ -2530,7 +2531,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
 diff --git a/src/session/model-controls.ts b/src/session/model-controls.ts
 --- a/src/session/model-controls.ts
 +++ b/src/session/model-controls.ts
-@@ -330,7 +330,7 @@
+@@ -331,7 +331,7 @@
  	async setModelTemporary(
  		model: Model,
  		thinkingLevel?: ConfiguredThinkingLevel,
@@ -2539,7 +2540,7 @@ diff --git a/src/session/model-controls.ts b/src/session/model-controls.ts
  		selection: "explicit" | "automatic" = "explicit",
  		isCurrent?: () => boolean,
  	): Promise<boolean> {
-@@ -360,7 +360,10 @@
+@@ -361,7 +361,10 @@
  						? EPHEMERAL_MODEL_CHANGE_ROLE
  						: TEMPORARY_MODEL_CHANGE_ROLE,
  			);
@@ -2554,7 +2555,7 @@ diff --git a/src/session/model-controls.ts b/src/session/model-controls.ts
 diff --git a/src/ssh/connection-manager.ts b/src/ssh/connection-manager.ts
 --- a/src/ssh/connection-manager.ts
 +++ b/src/ssh/connection-manager.ts
-@@ -184,6 +184,15 @@
+@@ -189,6 +189,15 @@
  	}
  }
  
@@ -2569,9 +2570,9 @@ diff --git a/src/ssh/connection-manager.ts b/src/ssh/connection-manager.ts
 +
  /**
   * Who owns the ControlPath socket for a host: omp's private control directory,
-  * or the user's ssh_config (see {@link resolveControlPathOwner}).
-@@ -196,7 +205,7 @@
- 	if (supportsSshControlMaster(options?.platform)) {
+  * the user's ssh_config, or nobody — no multiplexing because the platform lacks
+@@ -202,7 +211,7 @@
+ 	if (owner !== "none") {
  		args.push("-o", "ControlMaster=auto");
  		// A config-owned socket keeps the user's ControlPath and ControlPersist.
 -		if (owner === "omp") args.push("-o", `ControlPath=${CONTROL_PATH}`, "-o", "ControlPersist=3600");
@@ -2579,13 +2580,14 @@ diff --git a/src/ssh/connection-manager.ts b/src/ssh/connection-manager.ts
  	}
  
  	args.push("-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new");
-@@ -816,9 +825,11 @@
- 	const target = buildSshTarget(host.username, host.host);
+@@ -825,10 +834,12 @@
+ async function closeConnectionInternal(host: SSHConnectionTarget): Promise<void> {
  	const owner = await resolveControlPathOwner(host);
  	// Configured sockets may have been replaced by a user's master since the
 -	// last check. Never exit a socket that omp doesn't own.
 +	// last check, so never stop a socket that OMP doesn't own
- 	if (owner === "config") return;
+ 	if (owner !== "omp") return;
+ 	const target = buildSshTarget(host.username, host.host);
 -	await runSshSync(["-O", "exit", ...buildCommonArgs(host, owner), target]);
 +	// Other OMP processes share this master, so drain its active channels
 +	// instead of disconnecting their helpers when one process finishes
@@ -2922,7 +2924,7 @@ diff --git a/src/thread/services/mcp-remote.ts b/src/thread/services/mcp-remote.
 diff --git a/src/tools/bash.ts b/src/tools/bash.ts
 --- a/src/tools/bash.ts
 +++ b/src/tools/bash.ts
-@@ -826,7 +826,7 @@
+@@ -827,7 +827,7 @@
  	progress(dispatch: ToolCommandDispatch, index: number): void {
  		if (this.#finished.has(index)) return;
  		const current = this.#records[index];
@@ -2931,7 +2933,7 @@ diff --git a/src/tools/bash.ts b/src/tools/bash.ts
  	}
  
  	/** Records so far, in invocation order. */
-@@ -1173,6 +1173,10 @@
+@@ -1182,6 +1182,10 @@
  		const o2ctl = (namespaces.services || namespaces.mcp) && !names.includes(O2CTL_COMMAND);
  		if (names.length === 0 && !o2ctl) return undefined;
  		const { recorder, onChange } = options;
@@ -2942,7 +2944,7 @@ diff --git a/src/tools/bash.ts b/src/tools/bash.ts
  		const tools = createToolCommandHandler({
  			session: this.session,
  			toolCallId: options.toolCallId,
-@@ -1182,10 +1186,8 @@
+@@ -1191,10 +1195,8 @@
  				recorder.finish(dispatch, index);
  				onChange?.();
  			},
@@ -3191,7 +3193,7 @@ diff --git a/src/tools/tool-commands.ts b/src/tools/tool-commands.ts
 diff --git a/src/ui/composer/composer.tsx b/src/ui/composer/composer.tsx
 --- a/src/ui/composer/composer.tsx
 +++ b/src/ui/composer/composer.tsx
-@@ -662,6 +662,11 @@
+@@ -812,6 +812,11 @@
  		return expandAtoms(this.#text(), this.#atoms());
  	}
  
@@ -3331,7 +3333,7 @@ diff --git a/src/ui/styles/tools/bash.ts b/src/ui/styles/tools/bash.ts
 @@ -16,10 +16,10 @@
  import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
  import type { ShellVizPresentation } from "@oh-my-pi/pi-wire";
- import type { BashStat, BashTerm } from "../../tools/bash";
+ import { BASH_CHANGE_KEY, type BashStat, type BashTerm } from "../../tools/bash";
 +import { sourcePreview } from "./tool-preview";
  import { resultPictures, withoutDrawnPlaceholders } from "./file-common";
  import {
@@ -4009,7 +4011,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  import {
  	displayWorkdir,
  	formatMinimized,
-@@ -129,6 +129,8 @@
+@@ -133,6 +133,8 @@
  	readonly previewLines?: number;
  	/** The whole call was one tool command, whose card stands for the output. */
  	readonly sole?: boolean;
@@ -4018,7 +4020,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  }
  
  /** How a shell-like tool's args map to a command line. */
-@@ -139,8 +141,27 @@
+@@ -143,8 +145,27 @@
  	readonly env?: (args: TArgs | undefined) => Record<string, unknown> | undefined;
  	/** Draw the status line in the frame's top edge. */
  	readonly header: boolean;
@@ -4043,10 +4045,10 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
 +	shellRendererPolicy = policy;
 +}
 +
- /** Collapsed output rows of a shell result. */
- const DEFAULT_PREVIEW_LINES = 10;
+ /** Key prefix of the cards of the files a run changed (`details.changes`), which the terminal look draws under the output. */
+ export const BASH_CHANGE_KEY = "change-";
  
-@@ -259,8 +280,9 @@
+@@ -266,8 +287,9 @@
  	isPartial: boolean,
  	cancelled: boolean,
  ): RunState {
@@ -4057,7 +4059,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  	if (isPartial) return "running";
  	if (details?.timedOut === true) return "timed-out";
  	if (isError || (details?.exitCode !== undefined && details.exitCode !== 0)) return "failed";
-@@ -301,11 +323,15 @@
+@@ -308,12 +330,16 @@
  	contextTimeout: number | undefined,
  	artifactId: string | undefined,
  	isError: boolean,
@@ -4065,6 +4067,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
 +	policy: ShellRendererPolicy | undefined,
  ): BashStat[] {
  	const stats: BashStat[] = [];
+ 	if (details?.access) stats.push({ text: details.access });
  	if (details?.async?.state === "running") stats.push({ icon: "icon.job", text: details.async.jobId });
  	const service = details?.service;
 -	if (service) {
@@ -4074,7 +4077,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  		stats.push({ icon: "icon.server", text: service.name });
  		stats.push({ icon: serviceStateIcon(service.state), text: service.state });
  		stats.push(
-@@ -317,8 +343,9 @@
+@@ -325,8 +351,9 @@
  		);
  		if (service.pid !== undefined) stats.push({ icon: "icon.pid", iconSeparator: "", text: String(service.pid) });
  	}
@@ -4086,7 +4089,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  	let timeoutLabel: string | undefined;
  	if (timeoutDisabled) timeoutLabel = "disabled";
  	else if (typeof timeoutSeconds === "number") {
-@@ -347,11 +374,17 @@
+@@ -355,11 +382,17 @@
  }
  
  /** The run box's quiet foot facts. */
@@ -4106,7 +4109,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  		facts.push(`Service ${service.name}`, service.state);
  		facts.push(service.ready ? "ready" : service.timedOut ? "ready timed out" : "not ready");
  		if (service.pid !== undefined) facts.push(`PID ${service.pid}`);
-@@ -394,6 +427,7 @@
+@@ -413,6 +446,7 @@
  	readonly liveOrigin: boolean;
  	readonly stream?: boolean;
  	readonly cwd?: string;
@@ -4114,7 +4117,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  }): JSXNode {
  	const step = props.context.shellStep;
  	const onEvent = props.context.shellEvent;
-@@ -407,7 +441,7 @@
+@@ -426,7 +460,7 @@
  			liveOrigin={props.liveOrigin}
  			stream={props.stream}
  			cwd={props.cwd}
@@ -4123,7 +4126,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			steps={step ? true : undefined}
  			focus={step?.focus}
  			{...(onEvent
-@@ -434,10 +468,14 @@
+@@ -453,10 +487,14 @@
  			details?.cwd !== undefined ? details.cdSeparator : undefined,
  		);
  	};
@@ -4138,7 +4141,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			const cmd = line(args);
  			const started = state.executionStarted;
  			const shell = state.renderContext as ShellContext | undefined;
-@@ -450,11 +488,12 @@
+@@ -469,11 +507,12 @@
  							<ShellInput
  								context={shell!}
  								presentation={presentation}
@@ -4152,7 +4155,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  						)}
  						{started && <RunFoot state={state.cancelled ? "cancelled" : "running"} elapsedMs={state.elapsedMs} />}
  					</RunBox>
-@@ -465,14 +504,17 @@
+@@ -484,14 +523,17 @@
  					look: "bash",
  					prefix: cmd.prefix,
  					header: config.header,
@@ -4171,7 +4174,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			const isPartial = state.isPartial;
  			const raw = context?.output ?? resultText(result);
  			const stripped = stripNotices(raw, details);
-@@ -480,7 +522,7 @@
+@@ -499,7 +541,7 @@
  			const expanded = context?.expanded ?? state.expanded;
  			const showingFull = expanded && context?.isFullOutput === true;
  			const cmd = line(args);
@@ -4179,8 +4182,8 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
 +			const previewLines = policy?.previewLines ?? context?.previewLines ?? DEFAULT_PREVIEW_LINES;
  			const shell = state.renderContext as ShellContext | undefined;
  			const presentation = shell?.shellPresentation;
- 			const runStateValue = runState(details, isError, isPartial, state.cancelled === true);
-@@ -493,7 +535,13 @@
+ 			// The traced script is the command after the executor hoisted any leading `cd`,
+@@ -517,7 +559,13 @@
  			const dispatches = details?.toolCommands ?? [];
  			const only = dispatches.length === 1 ? dispatches[0] : undefined;
  			const sole = only?.mode === "execute" && isSoleInvocation(config.command(args), only.tool);
@@ -4194,7 +4197,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  				const running = isPartial && index === dispatches.length - 1;
  				const nested: ToolViewState = {
  					expanded,
-@@ -505,7 +553,7 @@
+@@ -529,7 +577,7 @@
  				return (
  					<ToolCommandNode
  						nodeKey={`tool-command-${index}`}
@@ -4203,13 +4206,13 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  						state={nested}
  					/>
  				);
-@@ -516,33 +564,33 @@
+@@ -548,14 +596,15 @@
  						<ShellInput
  							context={shell!}
  							presentation={presentation}
 +							previewLines={policy?.shellPreviewLines}
  							liveOrigin={state.executionStarted}
- 							cwd={displayWorkdir(config.cwd?.(args))}
+ 							cwd={displayWorkdir(scriptCwd)}
  						/>
  					) : (
 -						<RunInput source={cmd.text} role="omp.tool.bash.command" lang="bash" wrap />
@@ -4220,7 +4223,8 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
 +					{!showInnerOutput && output.trim().length > 0 && (
  						<RunOutput output={output} role="omp.tool.bash.output" previewLines={previewLines} />
  					)}
- 					<RunFoot
+ 					{changeNodes}
+@@ -563,12 +612,11 @@
  						state={runStateValue}
  						exitCode={details?.exitCode}
  						elapsedMs={elapsedMs}
@@ -4234,15 +4238,16 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			const warning = outputNotices(
  				meta ? { ...meta, truncation: showingFull ? undefined : meta.truncation } : undefined,
  			).join(". ");
- 			return {
+@@ -576,7 +624,7 @@
  				head: shellHead(config.title(args), cmd.text, callIntent(args), details, !isPartial),
  				body,
+ 				...(details?.access ? { access: details.access } : {}),
 -				...(runStateValue === "timed-out" ? { tone: "warning" as const } : {}),
 +				...(runStateValue === "timed-out" ? { tone: "warning" as const } : runStateValue === "failed" ? { tone: "error" as const } : {}),
  				preview: "children",
  				inline: true,
  				term: {
-@@ -551,12 +599,20 @@
+@@ -585,12 +633,20 @@
  					header: config.header,
  					...(callIntent(args) ? { intent: callIntent(args) } : {}),
  					result: true,

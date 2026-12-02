@@ -170,6 +170,10 @@ async function installClosure(tree: string): Promise<void> {
   }
   await copyFile(join(runtimeRoot, "policy/policy.sh"), join(tree, "update-policy.sh"));
   await run([process.execPath, "--cwd=packages/stats", "run", "gen:stats"], tree);
+  await run(
+    [process.execPath, "--cwd=packages/collab-web", "run", "gen:export-viewer"],
+    tree,
+  );
   // Windows copies avoid requiring Developer Mode or administrator symlink
   // rights
   if (process.platform === "win32") await installPackages();

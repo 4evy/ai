@@ -1,24 +1,19 @@
-import type * as Mac from "./window";
-import type * as Window2 from "./window2";
-import type * as Click from "./window3/Click";
-import type * as GetWindow from "./window3/GetWindow";
-import type * as GetWindowState from "./window3/GetWindowState";
-import type * as ListApps from "./window3/ListApps";
-import type * as ListWindows from "./window3/ListWindows";
-import type * as Move from "./window3/Move";
-import type * as Scroll from "./window3/Scroll";
-import type { Window } from "./window3/Window";
-export type { AppIdentifier } from "./window/AppIdentifier";
-export type { Screenshot } from "./window2/Screenshot";
-export type { AccessibilityState, WindowState } from "./window3/GetWindowState";
-export type { App } from "./window3/ListApps";
-export type { Window, WindowID } from "./window3/Window";
-/** Existing app- and window-scoped actions keep their arguments and return type when bound to a Window3 window. */
+import type * as Mac from "../window";
+import type * as Window2 from "../window2";
+import type * as Click from "./Click";
+import type * as GetWindow from "./GetWindow";
+import type * as GetWindowState from "./GetWindowState";
+import type * as ListApps from "./ListApps";
+import type * as ListWindows from "./ListWindows";
+import type * as Move from "./Move";
+import type * as Scroll from "./Scroll";
+import type { Window } from "./Window";
+/** Existing app- and window-scoped actions keep their arguments and return type when bound to a Windows3 window. */
 type WindowAction<Action extends (input: never) => unknown> = (input: Omit<Parameters<Action>[0], "app" | "window"> & {
     window: Window;
 }) => ReturnType<Action>;
-export interface Client {
-    readonly target: "windows";
+export interface Windows3ComputerUseClient {
+    readonly target: "windows_3";
     list_apps: ListApps.Function;
     list_windows: ListWindows.Function;
     get_window: GetWindow.Function;
@@ -41,3 +36,4 @@ export interface Client {
     start_audio_recording?: Window2.StartAudioRecording.Function;
     stop_audio_recording?: Window2.StopAudioRecording.Function;
 }
+export {};

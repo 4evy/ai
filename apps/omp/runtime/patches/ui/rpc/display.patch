@@ -48,7 +48,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-messages.ts b/packages/codi
 diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 --- a/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 +++ b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
-@@ -74,6 +74,7 @@
+@@ -75,6 +75,7 @@
  import { defaultLoadModeForToolName } from "../../tools/essential-tools";
  import type { EventBus } from "../../utils/event-bus";
  import { selectRpcEntries } from "./rpc-compat";
@@ -56,7 +56,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  import { calculateTokensPerSecond } from "../../utils/token-rate";
  import {
  	formatPersistenceDurabilityFailure,
-@@ -2978,7 +2979,7 @@
+@@ -2981,7 +2982,7 @@
  			// =================================================================
  
  			case "get_messages": {

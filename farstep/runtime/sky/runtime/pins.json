@@ -1,38 +1,38 @@
 {
-  "version": "26.1120.50957",
-  "skyVersion": "0.7.26",
+  "version": "26.1123.92249",
+  "skyVersion": "0.8.0",
   "artifacts": [
     {
       "platform": "darwin",
       "arch": "arm64",
-      "url": "https://persistent.oaistatic.com/codex-app-prod/ChatGPT-darwin-arm64-26.1120.50957.zip",
-      "sha256": "2c16671fcaad5291a2f6be135e1282961d5342639c3db55514a1af1a881dde6f",
+      "url": "https://persistent.oaistatic.com/codex-app-prod/ChatGPT-darwin-arm64-26.1123.92249.zip",
+      "sha256": "a67e5722b0ec0a6c8e695a4f31d65761dcf61b4009abf3ba48023b5d0893c475",
       "resources": "ChatGPT.app/Contents/Resources",
-      "skyVersion": "0.7.26"
+      "skyVersion": "0.8.0"
     },
     {
       "platform": "linux",
       "arch": "x64",
-      "url": "https://persistent.oaistatic.com/codex-app-prod/linux/rpm/x86_64/chatgpt-26.1120.50957-1.x86_64.rpm",
-      "sha256": "4a1c90f7a367e81976df535f286430606c69a2cb54b16244bda8722968070c28",
+      "url": "https://persistent.oaistatic.com/codex-app-prod/linux/rpm/x86_64/chatgpt-26.1123.92249-1.x86_64.rpm",
+      "sha256": "21f847796c5e0b6c2f08335d11cdd4649ed7a898c658be59e3ff0f729e854ea8",
       "resources": "usr/lib/chatgpt/resources",
-      "skyVersion": "0.7.26"
+      "skyVersion": "0.8.0"
     },
     {
       "platform": "win32",
       "arch": "x64",
       "url": "https://persistent.oaistatic.com/codex-app-prod/ChatGPT-x64.msix",
-      "sha256": "70a09c02a0dab1411fff42a6d9ec8ae8a6ef1c03686c0c8fdcfdbf0fc90dbbdc",
+      "sha256": "4d0e797e122775201b1b0baa4c23bbbf5ecc9992125c49841625edcad91d51f5",
       "resources": "app/resources",
-      "skyVersion": "0.7.26"
+      "skyVersion": "0.8.0"
     },
     {
       "platform": "win32",
       "arch": "arm64",
       "url": "https://persistent.oaistatic.com/codex-app-prod/ChatGPT-arm64.msix",
-      "sha256": "41247991928feb3cc74d3d08b144a3181dcd4a21c0746439e82f0c2c4d5a115e",
+      "sha256": "39df3737b798bc74f47acc5abf7aba4675dbef84f71b5e7ea39c4ee1cd6489c7",
       "resources": "app/resources",
-      "skyVersion": "0.7.26"
+      "skyVersion": "0.8.0"
     }
   ]
 }
