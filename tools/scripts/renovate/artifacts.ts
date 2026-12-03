@@ -22,4 +22,5 @@ for (const directory of [
 
 await syncNixDependencies(run);
 
-await run(["bun", "run", "check"]);
+// Renovate strips shell variables such as PKG_CONFIG_PATH from child tasks
+await run(["nix", "develop", "--command", "bun", "run", "check"]);
