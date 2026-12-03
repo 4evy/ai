@@ -13,30 +13,30 @@
   },
   "types": "./upstream/index.d.ts",
   "skylight": {
-    "chatgptVersion": "26.1123.92249",
+    "chatgptVersion": "26.1123.101703",
     "archives": [
       {
         "platform": "darwin",
         "arch": "arm64",
-        "sha256": "a67e5722b0ec0a6c8e695a4f31d65761dcf61b4009abf3ba48023b5d0893c475",
+        "sha256": "272edeae16bc702b6e25eeb040153b10cde26604645e8af14ee9ded0bc8fe34a",
         "skyVersion": "0.8.0"
       },
       {
         "platform": "linux",
         "arch": "x64",
-        "sha256": "21f847796c5e0b6c2f08335d11cdd4649ed7a898c658be59e3ff0f729e854ea8",
+        "sha256": "7a8d1ca31fc074d6921cc0839158f687df4bfac74d5f20bfaeb82824c92249fc",
         "skyVersion": "0.8.0"
       },
       {
         "platform": "win32",
         "arch": "x64",
-        "sha256": "4d0e797e122775201b1b0baa4c23bbbf5ecc9992125c49841625edcad91d51f5",
+        "sha256": "6eda3462e5ac45cbe8b4f283464ab2d734f165e750ce36a516cc84cdc60c9ee1",
         "skyVersion": "0.8.0"
       },
       {
         "platform": "win32",
         "arch": "arm64",
-        "sha256": "39df3737b798bc74f47acc5abf7aba4675dbef84f71b5e7ea39c4ee1cd6489c7",
+        "sha256": "8287e8f737967ef955c4fa2391308a86de57ce46176f23c3a8b9d700881c4323",
         "skyVersion": "0.8.0"
       }
     ],
