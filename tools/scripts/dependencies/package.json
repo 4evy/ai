@@ -7,6 +7,6 @@
     "@optique/core": "1.4.0",
     "effect": "4.2.0",
     "oxc-parser": "0.161.0",
-    "oxc-resolver": "11.24.2"
+    "oxc-resolver": "11.25.0"
   }
 }
