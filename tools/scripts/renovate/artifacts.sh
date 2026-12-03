@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ "${1:-}" != --toolchain-refreshed ]] &&
-  ! git diff --quiet HEAD -- tools/nix/javascript/runtime/runtime.nix; then
+# Refresh fixed-output hashes before evaluating the updated development shell
+if ! git diff --quiet HEAD -- tools/nix/javascript/runtime/runtime.nix; then
   nix run .#bun.updateScript -- --version=skip
-  exec nix develop --command bash "$0" --toolchain-refreshed
+fi
+if ! git diff --quiet HEAD -- tools/nix/fmt/analyzer.nix; then
+  nix run .#powershell-analyzer.updateScript -- --version=skip
 fi
 
-bun install --ignore-scripts
-exec bun tools/scripts/renovate/artifacts.ts "$@"
+# Renovate strips Nix shell variables such as PKG_CONFIG_PATH from child tasks
+exec nix develop --command bash -ec '
+  bun install --ignore-scripts
+  exec bun tools/scripts/renovate/artifacts.ts
+'
