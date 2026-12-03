@@ -16,6 +16,7 @@ jobs:
       contents: write # Push dependency update branches
       pull-requests: write # Open and update bot-authored PRs
       issues: write # Maintain Renovate's dependency dashboard
+      statuses: write # Publish Renovate's artifact and release-age statuses
     steps:
       - name: Check out the runner configuration
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,5 +37,5 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           RENOVATE_CONFIG_FILE: .github/scripts/renovate/runner.mjs
-          LOG_LEVEL: info
+          LOG_LEVEL: ${{ runner.debug && 'debug' || 'info' }}
         run: bun .github/scripts/renovate/renovate.ts

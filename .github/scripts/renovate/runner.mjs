@@ -7,6 +7,7 @@ export default {
   repositories: process.env.GITHUB_REPOSITORY ? [process.env.GITHUB_REPOSITORY] : [],
   onboarding: false,
   requireConfig: "required",
+  exitCodeForErrors: true,
   binarySource: "global",
   allowedCommands: ["^bash tools/scripts/renovate/artifacts\\.sh$"],
   customEnvVariables: {

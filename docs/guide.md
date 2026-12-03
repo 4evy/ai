@@ -563,10 +563,13 @@ before changing automation.
 
 Scheduled Renovate runs only in Actions. It overrides inherited Renovate and
 GitHub CLI tokens with `GITHUB_TOKEN`, so PRs belong to `github-actions[bot]`.
-Grant contents, pull requests, and issues write permissions and allow Actions
-to create PRs. No personal token or separate GitHub App is required.
-`GITHUB_TOKEN` doesn't trigger normal PR workflows or push workflow-file
-updates. Run relevant bot PR checks manually; update workflow pins separately.
+Grant contents, pull requests, issues, and commit statuses write permissions
+and allow Actions to create PRs. No personal token or separate GitHub App is
+required.
+
+Approve workflow runs from bot PRs in GitHub before merging. Renovate does not
+automerge, and `GITHUB_TOKEN` cannot push workflow-file updates. Update workflow
+pins separately.
 
 ## Use OMP workflows
 
