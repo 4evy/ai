@@ -129,6 +129,7 @@ in
           "*.xml"
           "*.wxs"
           "*.plist"
+          "*.entitlements"
         ];
       };
       sql = {

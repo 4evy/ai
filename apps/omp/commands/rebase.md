@@ -35,6 +35,7 @@ Skip the merge for a confirmed non-fork. For a fork:
    renamed the branch, use its verified `main` or `master` default. Resolve
    ambiguity, then read the SHA from
    `repos/<parent>/branches/<upstream-branch>`.
+
 2. Merge that SHA on GitHub **before fetching locally**. Pass the fork branch
    explicitly to preserve fork-only commits even when branch names differ:
 
