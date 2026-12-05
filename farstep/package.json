@@ -39,7 +39,7 @@
     "@opentelemetry/sdk-trace": "3.1.2",
     "@optique/core": "1.4.0",
     "@optique/valibot": "1.4.0",
-    "@valibot/to-json-schema": "1.8.0",
+    "@valibot/to-json-schema": "1.8.1",
     "dependency-graph": "1.0.0",
     "drizzle-orm": "0.45.4",
     "effect": "4.2.0",
