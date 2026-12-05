@@ -99,7 +99,7 @@
         "@opentelemetry/sdk-trace": "3.1.2",
         "@optique/core": "1.4.0",
         "@optique/valibot": "1.4.0",
-        "@valibot/to-json-schema": "1.8.0",
+        "@valibot/to-json-schema": "1.8.1",
         "dependency-graph": "1.0.0",
         "drizzle-orm": "0.45.4",
         "effect": "4.2.0",
@@ -147,7 +147,7 @@
         "@ai/runtime": "workspace:*",
         "@ai/values": "workspace:*",
         "@modelcontextprotocol/sdk": "1.32.2",
-        "@valibot/to-json-schema": "1.8.0",
+        "@valibot/to-json-schema": "1.8.1",
         "effect": "4.2.0",
         "mdast-util-from-markdown": "2.1.0",
         "valibot": "1.5.0",
@@ -162,7 +162,7 @@
       "name": "@ai/values",
       "version": "1.0.0",
       "dependencies": {
-        "@valibot/to-json-schema": "1.8.0",
+        "@valibot/to-json-schema": "1.8.1",
         "effect": "4.2.0",
         "valibot": "1.5.0",
       },
@@ -555,7 +555,7 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.0-dev.20261202.1", "", { "os": "win32", "cpu": "x64" }, "sha512-5EYLLgqSXsq00v5as6IK+Llf4Gysg7Zf8d5BA9fiU1tdzQgy6GsVonX/inIFfQqsk7A+l5WGreE4MLWwYcbpNA=="],
 
-    "@valibot/to-json-schema": ["@valibot/to-json-schema@1.8.0", "", { "peerDependencies": { "valibot": "^1.5.0" } }, "sha512-a0M+uwCuQZEPAo65NYkFSJ14O5c213KoSZmPdoCfuFvUhfULi4T2Z6Tpjv6lTVMW9RoLm74RpRAjNEa43KcN+g=="],
+    "@valibot/to-json-schema": ["@valibot/to-json-schema@1.8.1", "", { "peerDependencies": { "valibot": "^1.5.0" } }, "sha512-7/3ZZ22mE29z7Y+TPg0xW5/KhvZtTEhgRDBwA4PfxUKRaJBXH+01UO5yJci7YdSlN4Pkej4sehQPaZgEnoDq+A=="],
 
     "@xmldom/xmldom": ["@xmldom/xmldom@0.9.12", "", {}, "sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A=="],
 
