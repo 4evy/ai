@@ -1,4 +1,4 @@
 [toolchain]
-channel = "nightly-2026-12-02"
+channel = "nightly-2026-12-06"
 profile = "minimal"
 components = ["clippy", "rust-src", "rustfmt"]
