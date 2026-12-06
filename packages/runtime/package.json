@@ -16,7 +16,7 @@
   "dependencies": {
     "@ai/values": "workspace:*",
     "effect": "4.2.0",
-    "valibot": "1.5.0",
+    "valibot": "1.6.0",
     "@logtape/file": "2.4.3",
     "@logtape/logtape": "2.4.3",
     "@logtape/redaction": "2.4.3",
