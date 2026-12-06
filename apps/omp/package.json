@@ -14,7 +14,7 @@
     "@oh-my-pi/pi-utils": "19.4.1",
     "@optique/core": "1.4.0",
     "@tailnet/tailscaled": "0.1.2",
-    "valibot": "1.5.0",
+    "valibot": "1.6.0",
     "effect": "4.2.0",
     "@ai/values": "workspace:*",
     "@ai/runtime": "workspace:*",
