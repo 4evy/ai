@@ -19,7 +19,7 @@
     "@biomejs/biome": "2.6.9",
     "@types/bun": "catalog:",
     "farstep": "workspace:*",
-    "knip": "6.50.0",
+    "knip": "6.53.0",
     "omp-agent-runtime": "workspace:*",
     "typescript": "catalog:",
     "vite": "catalog:"
