@@ -5,6 +5,7 @@
 }:
 pkgs:
 let
+  shareOmpNatives = pkgs.callPackage ../javascript/dependencies/share-omp-natives.nix { };
   bunTools = bun2nix.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
     # Bun 1.4 keeps the package records compatible but advances the lock version
     postPatch = (old.postPatch or "") + ''
@@ -27,7 +28,9 @@ let
         inherit (pkgs) bun;
       };
       bun2nix = bunTools;
-      ai-javascript-dependencies = self.callPackage ../javascript/dependencies/dependencies.nix { };
+      ai-javascript-dependencies = shareOmpNatives (
+        self.callPackage ../javascript/dependencies/dependencies.nix { }
+      );
       ai-module-compiler-dependencies =
         (self.callPackage ../javascript/dependencies/locked.nix { })
           ../javascript/compiler;

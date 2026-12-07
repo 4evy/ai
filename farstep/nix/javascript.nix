@@ -56,7 +56,9 @@ let
         done
       '';
   skyTypes = source [ ../sky ];
-  dependencies = (callPackage ../../tools/nix/javascript/dependencies/locked.nix { }) ../dependencies;
+  locked = callPackage ../../tools/nix/javascript/dependencies/locked.nix { };
+  shareOmpNatives = callPackage ../../tools/nix/javascript/dependencies/share-omp-natives.nix { };
+  dependencies = shareOmpNatives (locked ../dependencies);
 in
 runCommand "farstep-javascript-${metadata.version}"
   {
