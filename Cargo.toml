@@ -38,7 +38,7 @@ dlopen2 = { version = "=0.9.0", default-features = false, features = [
   "wrapper",
 ] }
 # Stay on git until the crates.io release uses windows 0.62
-enigo = { git = "https://github.com/enigo-rs/enigo", rev = "bdbbb413f60c2cb82f74e10411de74e77fc56ea2", default-features = false }
+enigo = { git = "https://github.com/enigo-rs/enigo", rev = "24beca2abfd89e2b2b291db90248e1a17e6f84c1", default-features = false }
 futures-util = "=0.3.34"
 gstreamer = "=0.25.4"
 gstreamer-app = "=0.25.2"
