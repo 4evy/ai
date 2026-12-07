@@ -561,15 +561,15 @@ Review pins, hashes, lockfiles, and generated files together. The
 inputs. Read the [Renovate runner](../.github/scripts/renovate/renovate.ts)
 before changing automation.
 
-Scheduled Renovate runs only in Actions. It overrides inherited Renovate and
-GitHub CLI tokens with `GITHUB_TOKEN`, so PRs belong to `github-actions[bot]`.
-Grant contents, pull requests, issues, and commit statuses write permissions
-and allow Actions to create PRs. No personal token or separate GitHub App is
-required.
-
-Approve workflow runs from bot PRs in GitHub before merging. Renovate does not
-automerge, and `GITHUB_TOKEN` cannot push workflow-file updates. Update workflow
-pins separately.
+Scheduled Renovate runs only in Actions, using `GITHUB_TOKEN` as
+`github-actions[bot]`. It needs no personal token or PR write permission.
+Renovate uses temporary `renovate-checked/` branches, not pull requests. The
+runner dispatches
+[dependency checks](../.github/workflows/dependency-checks.yml) on each new
+revision because bot-token pushes do not trigger push workflows. On a later run,
+Renovate fast-forwards `master` to a passing revision. Failed checks or artifact
+regeneration leave the update off `master`; inspect the branch run and the
+Dependency Dashboard. Update workflow pins separately.
 
 ## Use OMP workflows
 

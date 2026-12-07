@@ -13,8 +13,9 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 180
     permissions:
-      contents: write # Push dependency update branches
-      pull-requests: write # Open and update bot-authored PRs
+      contents: write # Fast-forward master to checked dependency updates
+      pull-requests: read # Inspect existing PRs, never create one
+      checks: read # Read CI results before branch automerge
       issues: write # Maintain Renovate's dependency dashboard
       statuses: write # Publish Renovate's artifact and release-age statuses
     steps:
@@ -39,3 +40,28 @@ jobs:
           RENOVATE_CONFIG_FILE: .github/scripts/renovate/runner.mjs
           LOG_LEVEL: ${{ runner.debug && 'debug' || 'info' }}
         run: bun .github/scripts/renovate/renovate.ts
+  validate:
+    name: Dispatch checks for new branch revisions
+    needs: renovate
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write # Dispatch validation despite GITHUB_TOKEN push suppression
+    steps:
+      - name: Check each revision once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          refs=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/heads/renovate-checked/" \
+            --jq '.[] | [.ref | ltrimstr("refs/heads/")] + [.object.sha] | @tsv')
+          while IFS=$'\t' read -r branch sha; do
+            [[ -n "$branch" ]] || continue
+            runs=$(gh api --method GET "repos/$GH_REPO/actions/workflows/dependency-checks.yml/runs" \
+              -f branch="$branch" -f head_sha="$sha" -f event=workflow_dispatch --jq '.total_count')
+            if [[ "$runs" == 0 ]]; then
+              gh workflow run dependency-checks.yml --ref "$branch"
+            fi
+          done <<< "$refs"

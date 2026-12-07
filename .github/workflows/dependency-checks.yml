@@ -1,0 +1,17 @@
+name: Dependency checks
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ci:
+    uses: $/.github/workflows/ci.yml
+    permissions:
+      contents: read
+  packages:
+    uses: $/.github/workflows/packages.yml
+    permissions:
+      contents: read
+  security:
+    uses: $/.github/workflows/zizmor.yml
+    permissions:
+      contents: read
