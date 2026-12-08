@@ -26,7 +26,8 @@ diff --git a/packages/coding-agent/src/ssh/connection-manager.ts b/packages/codi
  	}
  
  	args.push("-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new");
-@@ -826,9 +835,11 @@
+@@ -781,10 +790,12 @@
+ async function closeConnectionInternal(host: SSHConnectionTarget): Promise<void> {
  	const owner = await resolveControlPathOwner(host);
  	// Configured sockets may have been replaced by a user's master since the
 -	// last check. Never exit a socket that omp doesn't own.

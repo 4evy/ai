@@ -1,7 +1,7 @@
 diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding-agent/src/tools/browser/launch.ts
 --- a/packages/coding-agent/src/tools/browser/launch.ts
 +++ b/packages/coding-agent/src/tools/browser/launch.ts
-@@ -47,6 +47,7 @@
+@@ -48,6 +48,7 @@
  import { withDownload } from "../../downloads/activity";
  import { TOOL_TIMEOUTS } from "../tool-timeouts";
  import { findUserDataDirInArgs, gracefulKillTreeOnce, killTreeOnce, probeCdpResponse } from "./attach";
@@ -9,7 +9,7 @@ diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding
  
  export const DEFAULT_VIEWPORT = { width: 1365, height: 768, deviceScaleFactor: 1.25 };
  
-@@ -851,7 +852,7 @@
+@@ -849,7 +850,7 @@
  		if (!launchArgs.some(arg => arg.startsWith("--user-agent="))) {
  			launchArgs.push(...(await userAgentArgs(executablePath)));
  		}
@@ -18,7 +18,7 @@ diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding
  			headless: opts.headless,
  			defaultViewport: opts.headless ? initialViewport : null,
  			executablePath,
-@@ -1030,10 +1031,11 @@
+@@ -1028,10 +1029,11 @@
  		args: [...buildHeadlessLaunchArgs(vp, { headless: opts.headless }), ...(await userAgentArgs(executablePath))],
  		userDataDir: opts.userDataDir,
  	});
@@ -36,23 +36,23 @@ diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding
 diff --git a/packages/coding-agent/src/tools/browser/registry.ts b/packages/coding-agent/src/tools/browser/registry.ts
 --- a/packages/coding-agent/src/tools/browser/registry.ts
 +++ b/packages/coding-agent/src/tools/browser/registry.ts
-@@ -23,6 +23,7 @@
+@@ -24,6 +24,7 @@
  	removeUserDataDir,
  	type StealthState,
  } from "./launch";
 +import { adaptBrowserLaunch, assertBrowserAppReuseAllowed } from "./launch-adapter";
  import { reapOrphanSharedTargets, type SharedTargetScope } from "./orphan-registry";
  import type { RelayKind } from "./relay/kind";
- import {
-@@ -306,6 +307,7 @@
- 	}
+ import { canRunRelayNativeHostLauncher, relayNativeHostLauncher } from "./relay/native-host-manifest";
+@@ -407,6 +408,7 @@
+ 	if (adopted) return adopted;
  	const appArgs = kind.args ?? [];
  	const reused = await findReusableCdp(exe, { signal: opts.signal, appArgs });
 +	if (reused) assertBrowserAppReuseAllowed();
  	let cdpUrl: string;
  	let pid: number;
  	let subprocess: Subprocess | undefined;
-@@ -315,7 +317,8 @@
+@@ -416,7 +418,8 @@
  	} else {
  		const port = await findFreeCdpPort();
  		const launchArgs = [...buildSpawnArgs(exe, appArgs), `--remote-debugging-port=${port}`];
@@ -67,13 +67,13 @@ diff --git a/packages/coding-agent/src/tools/browser/shared-daemon.ts b/packages
 +++ b/packages/coding-agent/src/tools/browser/shared-daemon.ts
 @@ -24,6 +24,7 @@
  import { ToolError, throwIfAborted } from "../tool-errors";
- import { probeCdpStatus } from "./attach";
+ import { findProfileLockOwner, probeCdpStatus } from "./attach";
  import { discardOwnedProfileSessions, resolveSharedBrowserLaunchSpec, seedOwnedProfilePreferences } from "./launch";
 +import { browserDaemonName } from "./launch-adapter";
  import type { SharedTargetScope } from "./orphan-registry";
  import { describeUnit, isLiveUnit, type UnitIdentity, UnitLease } from "./unit-lease";
  
-@@ -74,7 +75,7 @@
+@@ -80,7 +81,7 @@
  
  /** Stable unit key of the shared automation browser. */
  export function sharedBrowserDaemonName(headless: boolean): string {

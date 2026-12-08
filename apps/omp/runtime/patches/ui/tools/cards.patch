@@ -232,16 +232,16 @@ diff --git a/packages/coding-agent/src/ui/styles/transcript/read-group.ts b/pack
 diff --git a/packages/coding-agent/src/ui/transcript/read-group.tsx b/packages/coding-agent/src/ui/transcript/read-group.tsx
 --- a/packages/coding-agent/src/ui/transcript/read-group.tsx
 +++ b/packages/coding-agent/src/ui/transcript/read-group.tsx
-@@ -869,7 +869,7 @@
+@@ -893,7 +893,7 @@
  }
  
  /**
 - * The reads as one inline `tool`: one file heads `Read path:13-36` (a
 + * The reads as one framed `tool`: one file heads `Read path:13-36` (a
-  * failure's message after it); several `Read N files` over a row per file
+  * failure's message after it); several `Read a.ts, b.rs` over a row per file
   * and a section per previewed read.
   */
-@@ -993,7 +993,7 @@
+@@ -1021,7 +1021,7 @@
  			name="read"
  			title="Read"
  			status={status}
@@ -250,7 +250,7 @@ diff --git a/packages/coding-agent/src/ui/transcript/read-group.tsx b/packages/c
  			collapsible={collapsible}
  			collapsed={collapsible ? !entries.some(entry => entry.expanded) : undefined}
  			preview={collapsible ? TRIMMED_BODY_PREVIEW : undefined}
-@@ -1006,7 +1006,7 @@
+@@ -1035,7 +1035,7 @@
  			badges={head.badges}
  			tone={status === "error" ? "error" : undefined}
  			hidden={props.hidden}
@@ -262,7 +262,7 @@ diff --git a/packages/coding-agent/src/ui/transcript/read-group.tsx b/packages/c
 diff --git a/packages/coding-agent/src/ui/transcript/tool-block.tsx b/packages/coding-agent/src/ui/transcript/tool-block.tsx
 --- a/packages/coding-agent/src/ui/transcript/tool-block.tsx
 +++ b/packages/coding-agent/src/ui/transcript/tool-block.tsx
-@@ -741,13 +741,12 @@
+@@ -890,13 +890,12 @@
  		: undefined;
  	const settled = status !== "pending" && status !== "running";
  	const tone: TspTone | undefined = input.interruptSkip ? "info" : view?.tone;
@@ -280,7 +280,7 @@ diff --git a/packages/coding-agent/src/ui/transcript/tool-block.tsx b/packages/c
 diff --git a/packages/tui/src/term/backend.ts b/packages/tui/src/term/backend.ts
 --- a/packages/tui/src/term/backend.ts
 +++ b/packages/tui/src/term/backend.ts
-@@ -992,8 +992,8 @@
+@@ -1027,8 +1027,8 @@
  
  	/**
  	 * Share `capacity` rows among the live blocks `main[first + i]` (`live <= i < count`) whose rows
@@ -291,7 +291,7 @@ diff --git a/packages/tui/src/term/backend.ts b/packages/tui/src/term/backend.ts
  	 * `capacity - 1` keep one each under a summary row; returns how many blocks that row stands for.
  	 */
  	#allocate(
-@@ -1027,12 +1027,21 @@
+@@ -1062,12 +1062,21 @@
  			summary += u - lo + 1;
  		}
  		let left = capacity - (summary > 0 ? 1 : 0);

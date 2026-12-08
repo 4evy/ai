@@ -16,9 +16,9 @@
     "./value/value": "./value/value.ts"
   },
   "dependencies": {
-    "effect": "4.2.0",
-    "valibot": "1.5.0",
-    "@valibot/to-json-schema": "1.8.0"
+    "effect": "4.2.1",
+    "valibot": "1.6.0",
+    "@valibot/to-json-schema": "1.8.1"
   },
   "scripts": {
     "typecheck": "bun x --no-install tsc -p tsconfig.json",

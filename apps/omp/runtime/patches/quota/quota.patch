@@ -48,7 +48,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  	if (facts.slowModeLabel) {
  		pieces.push({ icon: "sep.dot", s: "warning", space: "none" }, { t: facts.slowModeLabel, s: "warning" });
  		spans.push(span(`${glyph(input, "sep.dot")}${facts.slowModeLabel}`, "warning"));
-@@ -490,22 +496,31 @@
+@@ -476,22 +482,31 @@
  function costSeg(input: SegInput): SegView | null {
  	const { facts, symbols } = input;
  	const { own, subagents, aiu } = spend(facts);
@@ -95,7 +95,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  }
  
  function contextSeg(input: SegInput): SegView {
-@@ -704,8 +719,11 @@
+@@ -699,8 +714,11 @@
  			return gitSeg(input);
  		case "pr":
  			return prSeg(input);
@@ -109,7 +109,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  		case "token_in":
  			return statSeg(input, usage.input, "input", "statusLineSpend");
  		case "token_out":
-@@ -734,7 +752,7 @@
+@@ -729,7 +747,7 @@
  		case "cost":
  			return costSeg(input);
  		case "context_pct":
@@ -118,7 +118,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  		case "context_total": {
  			const window = facts.context.window;
  			if (!window) return null;
-@@ -820,8 +838,16 @@
+@@ -815,8 +833,16 @@
  			pieces.push({ t: name, s: lookAccent(input, "accent") });
  			return view(input, [span(name)], pieces, facts.pinned ? "pin" : undefined);
  		}
@@ -243,7 +243,7 @@ diff --git a/packages/coding-agent/src/ui/status/composer-facts.tsx b/packages/c
  	tree: true,
  };
  const PINNED_PRIORITY = 1000;
-@@ -318,7 +319,7 @@
+@@ -333,7 +334,7 @@
  		const settings = effectiveStatusSettings(props.settings());
  		const state = props.facts();
  		const faint = state.focusedAgentId !== undefined;
@@ -252,7 +252,7 @@ diff --git a/packages/coding-agent/src/ui/status/composer-facts.tsx b/packages/c
  		const segs: JSXNode[] = [];
  		const push = (
  			key: string,
-@@ -354,11 +355,7 @@
+@@ -369,11 +370,7 @@
  		};
  		collect("left", settings.leftSegments);
  		// Live-work badges lead the right group: on its inner edge, they drop before any configured segment.

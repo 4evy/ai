@@ -11,11 +11,11 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@oh-my-pi/pi-utils": "19.4.1",
+    "@oh-my-pi/pi-utils": "19.4.9",
     "@optique/core": "1.4.0",
     "@tailnet/tailscaled": "0.1.2",
-    "valibot": "1.5.0",
-    "effect": "4.2.0",
+    "valibot": "1.6.0",
+    "effect": "4.2.1",
     "@ai/values": "workspace:*",
     "@ai/runtime": "workspace:*",
     "@ai/toolkit": "workspace:*",
@@ -29,10 +29,10 @@
     "vite": "catalog:"
   },
   "peerDependencies": {
-    "@oh-my-pi/pi-agent-core": "19.4.1",
-    "@oh-my-pi/pi-coding-agent": "19.4.1",
-    "@oh-my-pi/pi-tui": "19.4.1",
-    "@oh-my-pi/pi-wire": "19.4.1"
+    "@oh-my-pi/pi-agent-core": "19.4.9",
+    "@oh-my-pi/pi-coding-agent": "19.4.9",
+    "@oh-my-pi/pi-tui": "19.4.9",
+    "@oh-my-pi/pi-wire": "19.4.9"
   },
   "private": true,
   "type": "module",

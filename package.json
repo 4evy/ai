@@ -3,31 +3,31 @@
   "dependencies": {
     "@optique/core": "1.4.0",
     "@optique/valibot": "1.4.0",
-    "valibot": "1.5.0",
+    "valibot": "1.6.0",
     "vscode-jsonrpc": "10.0.2",
-    "effect": "4.2.0",
+    "effect": "4.2.1",
     "@ai/values": "workspace:*",
     "@ai/runtime": "workspace:*",
     "@ai/toolkit": "workspace:*",
     "diff": "9.0.0",
     "atomically": "2.1.1",
-    "@oh-my-pi/pi-utils": "19.4.1"
+    "@oh-my-pi/pi-utils": "19.4.9"
   },
   "devDependencies": {
     "@actions/core": "3.0.1",
     "@actions/exec": "3.0.0",
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@types/bun": "catalog:",
     "farstep": "workspace:*",
-    "knip": "6.50.0",
+    "knip": "6.53.0",
     "omp-agent-runtime": "workspace:*",
     "typescript": "catalog:",
     "vite": "catalog:"
   },
   "patchedDependencies": {
-    "@oh-my-pi/pi-coding-agent@19.4.1": "apps/omp/runtime/npm/agent/agent.patch",
-    "@oh-my-pi/pi-tui@19.4.1": "apps/omp/runtime/npm/tui/tui.patch",
-    "@oh-my-pi/pi-utils@19.4.1": "apps/omp/runtime/npm/utils/utils.patch"
+    "@oh-my-pi/pi-coding-agent@19.4.9": "apps/omp/runtime/npm/agent/agent.patch",
+    "@oh-my-pi/pi-tui@19.4.9": "apps/omp/runtime/npm/tui/tui.patch",
+    "@oh-my-pi/pi-utils@19.4.9": "apps/omp/runtime/npm/utils/utils.patch"
   },
   "overrides": {
     "puppeteer-core": "26.0.0"
@@ -45,8 +45,8 @@
     ],
     "catalog": {
       "@types/bun": "1.4.5",
-      "typescript": "7.1.0-dev.20261202.1",
-      "vite": "8.4.1"
+      "typescript": "7.2.0-dev.20261208.1",
+      "vite": "8.4.2"
     }
   },
   "scripts": {

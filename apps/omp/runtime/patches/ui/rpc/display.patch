@@ -31,7 +31,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-messages.ts b/packages/codi
 +++ b/packages/coding-agent/src/modes/rpc/rpc-messages.ts
 @@ -1,5 +1,6 @@
  import type { AgentMessage } from "@oh-my-pi/pi-agent-core";
- import { isRecord } from "@oh-my-pi/pi-utils";
+ import { isRecord, stringifyJsonLine } from "@oh-my-pi/pi-utils";
 +import { presentRpcMessage } from "./rpc-message-display";
  
  const DEFAULT_RPC_MESSAGE_PAGE_LIMIT = 100;
@@ -42,13 +42,13 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-messages.ts b/packages/codi
  	while (offset + page.length < messages.length && page.length < limit) {
 -		const message = messages[offset + page.length];
 +		const message = presentRpcMessage(messages[offset + page.length]);
- 		const messageBytes = Buffer.byteLength(JSON.stringify(message), "utf8") + (page.length === 0 ? 0 : 1);
+ 		const messageBytes = Buffer.byteLength(stringifyJsonLine(message), "utf8") + (page.length === 0 ? 0 : 1);
  		if (page.length > 0 && pageBytes + messageBytes > MAX_RPC_MESSAGE_PAGE_BYTES) break;
  		page.push(message);
 diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 --- a/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 +++ b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
-@@ -75,6 +75,7 @@
+@@ -84,6 +84,7 @@
  import { defaultLoadModeForToolName } from "../../tools/essential-tools";
  import type { EventBus } from "../../utils/event-bus";
  import { selectRpcEntries } from "./rpc-compat";
@@ -56,7 +56,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  import { calculateTokensPerSecond } from "../../utils/token-rate";
  import {
  	formatPersistenceDurabilityFailure,
-@@ -2981,7 +2982,7 @@
+@@ -3161,7 +3162,7 @@
  			// =================================================================
  
  			case "get_messages": {
@@ -107,7 +107,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts b/package
 diff --git a/packages/ai/src/providers/openai-shared.ts b/packages/ai/src/providers/openai-shared.ts
 --- a/packages/ai/src/providers/openai-shared.ts
 +++ b/packages/ai/src/providers/openai-shared.ts
-@@ -3386,6 +3386,7 @@
+@@ -3407,6 +3407,7 @@
  	if (!block.thinking) delta = delta.replace(/^\n+/, "");
  	if (!delta) return;
  	block.thinking += delta;
