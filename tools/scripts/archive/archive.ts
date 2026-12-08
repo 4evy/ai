@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { attempt, run } from "@ai/runtime/effect/effect";
 import { temporaryDirectory } from "@ai/runtime/effect/fs/fs";
 import { type DownloadOptions, downloadFile } from "@ai/runtime/effect/http/http";
-import { extractArchive as unpack } from "@oh-my-pi/pi-utils/ar";
+import { extractArchive as unpack } from "@oh-my-pi/pi-utils/ar/open";
 import { Effect } from "effect";
 
 export const extractArchiveEffect = Effect.fnUntraced(function* (

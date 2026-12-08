@@ -12,7 +12,6 @@
       "ui/renderer/hooks.patch",
       "ui/tools/cards.patch",
       "ui/clipboard.patch",
-      "ui/keybindings/tips.patch",
       "ui/rpc/goal.patch",
       "ui/rpc/display.patch",
       "ui/super/dialog.patch",
@@ -27,7 +26,6 @@
       "ui/session/model.patch",
       "ui/ribbon.patch",
       "ui/renderer/hooks.patch",
-      "utils/archive-types.patch",
       "ui/extensions/views.patch"
     ]
   },
@@ -55,13 +53,8 @@
     },
     {
       "source": "overlays/workspace/workspace.ts",
-      "target": "packages/coding-agent/src/tools/browser/launch-policy.ts",
-      "profiles": ["runtime", "sdk"]
-    },
-    {
-      "source": "overlays/workspace/adapter.ts",
       "target": "packages/coding-agent/src/tools/browser/launch-adapter.ts",
-      "profiles": ["runtime", "sdk"]
+      "profiles": ["runtime"]
     },
     {
       "source": "overlays/compression/compression.ts",

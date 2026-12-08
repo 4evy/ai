@@ -29,7 +29,6 @@ const repo = join(import.meta.dir, "../../../..");
 const targets = [
   { name: "pi-coding-agent", directory: "coding-agent", patch: "agent/agent.patch" },
   { name: "pi-tui", directory: "tui", patch: "tui/tui.patch" },
-  { name: "pi-utils", directory: "utils", patch: "utils/utils.patch" },
 ];
 
 const files = Effect.fnUntraced(function* (root: string) {
@@ -137,18 +136,8 @@ const publishExports = Effect.fnUntraced(function* (
       const types = entry.types
         .replace("./src/", "./dist/types/")
         .replace(/\.tsx?$/, ".d.ts");
-      if (Object.hasOwn(old, key)) {
-        // A bare source export can opt into its existing published declaration
-        if (previous !== entry.import || entry.types !== previous)
-          throw new Error(`SDK patch changed upstream export ${key}`);
-        if (
-          exports[key] !== previous ||
-          !(await Bun.file(join(dirname(published), types)).exists())
-        )
-          throw new Error(`Published export differs or has no declaration: ${key}`);
-      } else if (Object.hasOwn(exports, key)) {
-        throw new Error(`Published export already exists: ${key}`);
-      }
+      if (Object.hasOwn(old, key) || Object.hasOwn(exports, key))
+        throw new Error(`SDK patch replaced upstream export ${key}`);
       exports[key] = { ...entry, types };
     }
     // Keep the npm diff limited to the patched exports

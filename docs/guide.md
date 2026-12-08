@@ -477,9 +477,8 @@ and `chatgpt`. The extensions and KDE bridge are Linux-only.
 1. Prefer an extension when the host exposes the inputs. Keep patches small,
    independently applicable, and zero-fuzz. The
    [profiles](../apps/omp/runtime/profiles.json) separate shared SDK hooks from
-   runtime-only changes. Keep observer, transcript, clipboard, and
-   keybinding-tip patches separate. Use overlays for helpers called by native
-   code; patch only call sites and host state.
+   runtime-only changes. Use overlays for helpers called by native code;
+   patch only call sites and host state. Use `/hotkeys` for configured keys.
 2. Regenerate edited hunks against pristine pinned source. Refresh the
    Puppeteer overrides in the [root](../package.json) and
    [runtime closure](../apps/omp/runtime/upstream/package.json) together with
@@ -502,7 +501,7 @@ and `chatgpt`. The extensions and KDE bridge are Linux-only.
   For transparent tool backgrounds, set `toolPendingBg`, `toolSuccessBg`, and
   `toolErrorBg` to empty strings in managed themes, not globally.
 - **Browser and transfers:** the
-  [browser adapter](../apps/omp/runtime/overlays/workspace/adapter.ts)
+  [browser policy](../apps/omp/runtime/overlays/workspace/workspace.ts)
   and [transfer policy](../apps/omp/runtime/overlays/compression/compression.ts)
   load before extensions so browser, auth, file, and blob paths share policy.
   Core owns browsers and file staging. Network transfers need zstd at both ends;

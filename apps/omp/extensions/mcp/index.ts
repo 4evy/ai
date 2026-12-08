@@ -34,30 +34,18 @@ export default function mcp(api: ExtensionAPI) {
         // Await the actual outcome rather than hiding a completed mutation
         await manager.controlServer(server, action);
       }
-      const names = server ? [server] : manager.getAllServerNames();
-      const serversByName = new Map(
-        names.map((name) => {
-          const config = manager.getServerConfig(name);
-          if (!config) throw new Error(`Unknown MCP server: ${name}`);
-          return [
-            name,
-            {
-              name,
-              enabled: config.enabled !== false,
-              status: manager.getConnectionStatus(name),
-              startup: config.startup ?? "auto",
-              shutdown: config.shutdown ?? "session",
-              tools: [] as string[],
-            },
-          ] as const;
+      const selected = server ? manager.describeServer(server) : undefined;
+      if (server && !selected) throw new Error(`Unknown MCP server: ${server}`);
+      const servers = (selected ? [selected] : manager.listServers()).map(
+        ({ name, enabled, status, startup, shutdown, tools }) => ({
+          name,
+          enabled: enabled !== false,
+          status,
+          startup: startup ?? "auto",
+          shutdown: shutdown ?? "session",
+          tools,
         }),
       );
-      for (const tool of manager.getTools()) {
-        if (tool.mcpServerName) {
-          serversByName.get(tool.mcpServerName)?.tools.push(tool.name);
-        }
-      }
-      const servers = [...serversByName.values()];
       return {
         content: [{ type: "text", text: JSON.stringify({ servers }) }],
         details: superChat

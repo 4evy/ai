@@ -1,4 +1,5 @@
 import { ThinkingLevel } from "@oh-my-pi/pi-agent-core";
+import { getSupportedEfforts } from "@oh-my-pi/pi-catalog/model-thinking";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { toReasoningEffort } from "@oh-my-pi/pi-coding-agent/thinking/levels";
 
@@ -37,8 +38,8 @@ export default function thinking(api: ExtensionAPI) {
 
 function step(api: ExtensionAPI, ctx: ExtensionContext, direction: -1 | 1): void {
   // The setter applies the session ceiling and emits OMP's normal UI updates
-  const levels = ctx.model?.reasoning ? (ctx.model.thinking?.efforts ?? []) : [];
-  if (!levels.length) {
+  const levels = ctx.model && getSupportedEfforts(ctx.model);
+  if (!levels?.length) {
     ctx.ui.notify("Current model does not support adjustable thinking effort", "info");
     return;
   }

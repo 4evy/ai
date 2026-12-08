@@ -4,7 +4,7 @@ import {
 } from "@oh-my-pi/pi-coding-agent/ssh/connection-manager";
 import type { RemoteFileTransferAdapter } from "@oh-my-pi/pi-coding-agent/ssh/file-transfer";
 import { wrapInPosixShell } from "@oh-my-pi/pi-coding-agent/ssh/utils";
-import { $which, ptree } from "@oh-my-pi/pi-utils";
+import { $which, ptree, readBoundedBody } from "@oh-my-pi/pi-utils";
 import { isSameMachineSSH } from "./endpoint";
 
 // Static binding reaches native ssh:// and blob callers before extensions load
@@ -98,14 +98,9 @@ async function boundedTransferBytes(
   stream: ReadableStream<Uint8Array>,
   limit: number,
 ): Promise<Uint8Array> {
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  for await (const chunk of stream) {
-    length += chunk.length;
-    if (length > limit) throw new Error("SSH transfer exceeded its byte bound");
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks, length);
+  const body = await readBoundedBody(new Response(stream), limit);
+  if (!body || body.truncated) throw new Error("SSH transfer exceeded its byte bound");
+  return body.bytes;
 }
 
 async function pipeTransferBytes(

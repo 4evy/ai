@@ -1,20 +1,12 @@
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import type {
-  BrowserLaunchAdapter,
-  BrowserLauncher,
-  BrowserLaunchOptions,
-  BrowserLaunchSpec,
-} from "@oh-my-pi/pi-coding-agent/tools/browser/launch-adapter";
 import { ToolError } from "@oh-my-pi/pi-coding-agent/tools/tool-errors";
 import { isEnoent } from "@oh-my-pi/pi-utils/fs-error";
+import type { LaunchOptions, PuppeteerNode } from "puppeteer-core";
 
 /** Keep upstream launch options intact and adapt only headed Linux launches */
-async function launchWorkspaceBrowser(
-  puppeteer: BrowserLauncher,
-  options: BrowserLaunchOptions,
-) {
+export async function launchBrowser(puppeteer: PuppeteerNode, options: LaunchOptions) {
   if (process.platform !== "linux" || options.headless !== false)
     return puppeteer.launch(options);
   const ignored = options.ignoreDefaultArgs;
@@ -24,7 +16,7 @@ async function launchWorkspaceBrowser(
       : (await puppeteer.defaultArgs(options)).filter(
           (arg) => !Array.isArray(ignored) || !ignored.includes(arg),
         );
-  const launch = await isolateBrowserLaunch(
+  const launch = await adaptBrowserLaunch(
     options.executablePath ?? (await puppeteer.executablePath()),
     args,
     false,
@@ -39,29 +31,25 @@ async function launchWorkspaceBrowser(
   });
 }
 
-export const browserLaunchAdapter: BrowserLaunchAdapter | undefined = {
-  launch: launchWorkspaceBrowser,
-  adapt: (spec, headless, rejectProfileReuse) =>
-    isolateBrowserLaunch(spec.executablePath, spec.args, headless, rejectProfileReuse),
-  assertCanReuseApp() {
-    if (process.platform === "linux") {
-      throw new ToolError(
-        "An existing browser cannot be adopted into an isolated workspace; attach explicitly with app.cdp_url instead",
-      );
-    }
-  },
-  sharedDaemonName(headless) {
-    if (!headless && process.platform === "linux") return "omp.browser.workspace";
-    return undefined;
-  },
-};
+export function assertBrowserAppReuseAllowed(): void {
+  if (process.platform === "linux") {
+    throw new ToolError(
+      "An existing browser cannot be adopted into an isolated workspace; attach explicitly with app.cdp_url instead",
+    );
+  }
+}
 
-async function isolateBrowserLaunch(
+export function browserDaemonName(headless: boolean): string {
+  if (headless) return "omp.browser.headless";
+  return process.platform === "linux" ? "omp.browser.workspace" : "omp.browser.headed";
+}
+
+export async function adaptBrowserLaunch(
   executablePath: string,
   args: string[],
   headless: boolean,
   rejectProfileReuse = false,
-): Promise<BrowserLaunchSpec> {
+) {
   if (process.platform !== "linux" || headless) return { executablePath, args };
   const helper = path.join(
     process.env.XDG_DATA_HOME ?? path.join(os.homedir(), ".local/share"),

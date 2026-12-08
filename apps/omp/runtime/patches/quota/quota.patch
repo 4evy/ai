@@ -9,17 +9,37 @@ diff --git a/packages/coding-agent/src/ui/status/format.ts b/packages/coding-age
  
  /** How full the context window reads. */
  export type ContextLevel = "normal" | "warning" | "purple" | "error";
-@@ -84,7 +85,9 @@
+@@ -84,7 +85,8 @@
   * its unit printed once, subagent spend, the pricing period, premium requests,
   * AI credits and advisor spend. Undefined when there is nothing to bill.
   */
 -export function billingSummary(billing: Billing, symbols: SymbolSet): string | undefined {
-+export function billingSummary(billing: Billing, symbols: SymbolSet, availableWidth?: number): string | undefined {
-+	const formatter = getStatusLinePresentation()?.billingSummary;
-+	if (formatter) return formatter(billing, symbols, availableWidth);
++export function billingSummary(billing: Billing, symbols: SymbolSet, hideSubagentCost = false): string | undefined {
++	const dollars = getStatusLinePresentation()?.subscriptionAsDollars;
  	const premium = normalizePremiumRequests(billing.premiumRequests);
  	const advisorCost = billing.advisor?.cost ?? 0;
  	const subagentCost = billing.subagentCost ?? 0;
+@@ -102,17 +104,17 @@
+ 	}
+ 	const parts: string[] = [];
+ 	const subscription = symbols.icon("subscription");
+-	const subscriptionUnit = symbols.preset === "nerd" && subscription ? `${subscription} ` : "S";
++	const subscriptionUnit = dollars ? "$" : symbols.preset === "nerd" && subscription ? `${subscription} ` : "S";
+ 	let shown: boolean | undefined;
+ 	const unit = billing.usingSubscription ? subscriptionUnit : "$";
+-	if (billing.cost || billing.pricingPeriod || subagentCost || billing.forkBaseline) {
++	if (billing.cost || billing.pricingPeriod || subagentCost || billing.forkBaseline || (dollars && billing.usingSubscription)) {
+ 		parts.push(`${unit}${billing.cost.toFixed(billing.digits)}`);
+ 		shown = billing.usingSubscription;
+ 	} else if (billing.usingSubscription) {
+ 		parts.push(subscription || "(sub)");
+ 		shown = true;
+ 	}
+-	if (subagentCost) parts.push(`(+${subagentCost.toFixed(billing.digits)})`);
++	if (subagentCost && !hideSubagentCost) parts.push(`(+${subagentCost.toFixed(billing.digits)})`);
+ 	if (billing.pricingPeriod) parts.push(billing.pricingPeriod === "peak" ? "↑" : "↓");
+ 	if (premium) parts.push(`★ ${formatNumber(premium)}`);
+ 	if (billing.aiu) parts.push(`${formatAiuCredits(billing.aiu, billing.digits)} cr`);
 diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-agent/src/ui/status/segments.ts
 --- a/packages/coding-agent/src/ui/status/segments.ts
 +++ b/packages/coding-agent/src/ui/status/segments.ts
@@ -48,7 +68,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  	if (facts.slowModeLabel) {
  		pieces.push({ icon: "sep.dot", s: "warning", space: "none" }, { t: facts.slowModeLabel, s: "warning" });
  		spans.push(span(`${glyph(input, "sep.dot")}${facts.slowModeLabel}`, "warning"));
-@@ -476,22 +482,31 @@
+@@ -476,22 +482,33 @@
  function costSeg(input: SegInput): SegView | null {
  	const { facts, symbols } = input;
  	const { own, subagents, aiu } = spend(facts);
@@ -81,13 +101,15 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  	if (!text) return null;
 -	return view(input, [span(text, "statusLineCost")], [{ t: text, s: "statusLineCost" }]);
 +	const segment = view(input, [span(text, "statusLineCost")], [{ t: text, s: "statusLineCost" }]);
-+	if (!billing.subagentCost || !getStatusLinePresentation()?.billingSummary) return segment;
++	const minWidth = getStatusLinePresentation()?.subagentCostMinWidth;
++	if (!billing.subagentCost || !minWidth) return segment;
 +	return {
 +		...segment,
 +		look: {
 +			...segment.look,
 +			narrowPieces: width => {
-+				const fitted = billingSummary(billing, symbols, width);
++				if (width >= minWidth || width <= 0) return segment.look.pieces;
++				const fitted = billingSummary(billing, symbols, true);
 +				return fitted ? [{ t: fitted, s: "statusLineCost" }] : [];
 +			},
 +		},
@@ -95,7 +117,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  }
  
  function contextSeg(input: SegInput): SegView {
-@@ -699,8 +714,11 @@
+@@ -699,8 +716,11 @@
  			return gitSeg(input);
  		case "pr":
  			return prSeg(input);
@@ -109,7 +131,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  		case "token_in":
  			return statSeg(input, usage.input, "input", "statusLineSpend");
  		case "token_out":
-@@ -729,7 +747,7 @@
+@@ -729,7 +749,7 @@
  		case "cost":
  			return costSeg(input);
  		case "context_pct":
@@ -118,7 +140,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  		case "context_total": {
  			const window = facts.context.window;
  			if (!window) return null;
-@@ -815,8 +833,16 @@
+@@ -815,8 +835,16 @@
  			pieces.push({ t: name, s: lookAccent(input, "accent") });
  			return view(input, [span(name)], pieces, facts.pinned ? "pin" : undefined);
  		}
@@ -130,9 +152,9 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
 +			const quota = facts.quota;
 +			if (input.options.usage?.showResetCredits === false && quota?.resetCredits) {
 +				const { resetCredits: _resetCredits, ...visibleQuota } = quota;
-+				return present({ ...facts, quota: visibleQuota }, input.symbols);
++				return present({ ...facts, quota: visibleQuota }, input.symbols, resetSpan);
 +			}
-+			return present(facts, input.symbols);
++			return present(facts, input.symbols, resetSpan);
 +		}
  		case "collab": {
  			const collab = facts.collab;
@@ -286,7 +308,7 @@ diff --git a/packages/coding-agent/src/ui/styles/status/status-line.ts b/package
  	row(look: SegLook, width: number): string {
  		const ellipsis = this.#theme.symbols.ellipsis;
 -		const full = look.pieces.map(piece => this.piece(piece)).join("");
-+		const pieces = width > 0 && width < 100 && look.narrowPieces ? look.narrowPieces(width) : look.pieces;
++		const pieces = look.narrowPieces?.(width) ?? look.pieces;
 +		const full = pieces.map(piece => this.piece(piece)).join("");
  		if (visibleWidth(full) <= width) return full;
  		if (look.truncate !== "start") return truncate(full, width, ellipsis);

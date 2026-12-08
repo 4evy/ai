@@ -91,7 +91,15 @@ diff --git a/packages/coding-agent/src/modes/interactive/frame.tsx b/packages/co
 diff --git a/packages/coding-agent/src/ui/dock/todo.tsx b/packages/coding-agent/src/ui/dock/todo.tsx
 --- a/packages/coding-agent/src/ui/dock/todo.tsx
 +++ b/packages/coding-agent/src/ui/dock/todo.tsx
-@@ -28,6 +28,7 @@
+@@ -18,6 +18,7 @@
+  */
+ import { type Accessor, computed, type JSXNode, signal } from "@oh-my-pi/pi-tui";
+ import type { TspChecklistItem, TspChecklistPhase, TspSpan, TspTreeNode } from "@oh-my-pi/pi-wire";
++import { cleanText } from "../tools/agent-common";
+ import {
+ 	formatPhaseDisplayName,
+ 	isClosedTodo,
+@@ -28,6 +29,7 @@
  } from "../../tools/details/todo";
  import { formatMoreItems } from "../../utils/render-utils";
  import "../styles/dock";
@@ -99,12 +107,12 @@ diff --git a/packages/coding-agent/src/ui/dock/todo.tsx b/packages/coding-agent/
  
  /** Stages shown after the active one while collapsed. */
  const FOLLOWING_STAGES = 4;
-@@ -48,6 +49,22 @@
+@@ -48,7 +50,23 @@
  	readonly compact = signal(false);
  	/** Descriptions of the running subagents: a pending task they match lights up. */
  	readonly descriptions = signal<readonly string[]>([]);
 +	readonly liveAgents = signal<LiveHudAgents | undefined>(undefined);
-+
+ 
 +	readonly foldIntoStatus = computed(() => this.compact() && getLiveHudRenderer()?.compactTodoInStatus !== false);
 +
 +	readonly presentation = computed(() => {
@@ -119,10 +127,34 @@ diff --git a/packages/coding-agent/src/ui/dock/todo.tsx b/packages/coding-agent/
 +			todoExpanded: this.expanded(),
 +		});
 +	});
- 
++
  	/** The window to show, or undefined while hidden or empty (reactive). */
  	readonly window: Accessor<TodoWindow | undefined> = computed(() =>
-@@ -233,6 +250,8 @@
+ 		this.hidden() ? undefined : todoWindow(this.phases(), this.expanded(), this.descriptions()),
+@@ -207,11 +225,11 @@
+ export function todoChecklistPhases(view: TodoWindow): TspChecklistPhase[] {
+ 	return view.phases.map((phase, phaseIndex) => ({
+ 		id: `${phaseIndex}`,
+-		title: view.multi ? formatPhaseDisplayName(phase.name, phaseIndex + 1) : phase.name,
++		title: cleanText(view.multi ? formatPhaseDisplayName(phase.name, phaseIndex + 1) : phase.name),
+ 		collapsed: phase.tasks.every(isClosedTodo) || undefined,
+ 		items: phase.tasks.map((todo, taskIndex): TspChecklistItem => ({
+ 			id: `${phaseIndex}.${taskIndex}`,
+-			text: todo.content,
++			text: cleanText(todo.content),
+ 			status:
+ 				todo.status === "completed"
+ 					? "done"
+@@ -220,7 +238,7 @@
+ 						: todo.status === "in_progress" || view.matched(todo)
+ 							? "active"
+ 							: "pending",
+-			note: todo.notes?.at(-1),
++			note: todo.notes?.length ? cleanText(todo.notes.at(-1)!) : undefined,
+ 		})),
+ 	}));
+ }
+@@ -233,6 +251,8 @@
  export function TodoHud(props: { readonly model: TodoHudModel }): JSXNode {
  	const model = props.model;
  	return () => {
@@ -131,15 +163,6 @@ diff --git a/packages/coding-agent/src/ui/dock/todo.tsx b/packages/coding-agent/
  		const view = model.window();
  		if (!view) return undefined;
  		return (
-@@ -251,6 +270,8 @@
- export function TodoChecklist(props: { readonly model: TodoHudModel }): JSXNode {
- 	const model = props.model;
- 	return () => {
-+		const custom = model.presentation()?.checklist;
-+		if (custom !== undefined) return custom;
- 		const view = model.window();
- 		if (!view) return undefined;
- 		return <checklist key="todo" phases={todoChecklistPhases(view)} mode="hud" role="omp.hud.todo" />;
 diff --git a/packages/coding-agent/src/ui/dock/subagents.tsx b/packages/coding-agent/src/ui/dock/subagents.tsx
 --- a/packages/coding-agent/src/ui/dock/subagents.tsx
 +++ b/packages/coding-agent/src/ui/dock/subagents.tsx
@@ -155,17 +178,6 @@ diff --git a/packages/coding-agent/src/ui/dock/subagents.tsx b/packages/coding-a
 diff --git a/packages/coding-agent/src/ui/tools/todo.tsx b/packages/coding-agent/src/ui/tools/todo.tsx
 --- a/packages/coding-agent/src/ui/tools/todo.tsx
 +++ b/packages/coding-agent/src/ui/tools/todo.tsx
-@@ -12,9 +12,9 @@
-  * While collapsed, a pending task a running subagent's description matches reads as active
-  * ({@link setActiveTodoDescriptions}), as the dock's todo HUD lights it.
-  */
--import { signal } from "@oh-my-pi/pi-tui";
- import type { TspChecklistItem, TspChecklistPhase } from "@oh-my-pi/pi-wire";
- import { todoMatchesAnyDescription, todoTaskTargets } from "../../tools/details/todo";
-+import { getLiveHudTodoDescriptions } from "../dock/live-hud";
- import type { ToolPresenter, ToolView } from "./contract";
- import { cleanText, countText, ErrorText, NoteText } from "./agent-common";
- import { resultText } from "./default";
 @@ -25,6 +25,7 @@
  export interface TodoItem {
  	readonly content: string;
@@ -174,24 +186,7 @@ diff --git a/packages/coding-agent/src/ui/tools/todo.tsx b/packages/coding-agent
  }
  
  export interface TodoPhase {
-@@ -116,15 +117,7 @@
- 	return phases.flatMap((phase, index) => (touched.has(phase.name) ? [`p${index}`] : []));
- }
- 
--/** Descriptions of the running subagents (the interactive mode feeds them; none elsewhere). */
--const activeTodoDescriptions = signal<readonly string[]>([]);
--
--/** Feed the running subagents' descriptions: collapsed todo cards light the pending tasks they match. */
--export function setActiveTodoDescriptions(descriptions: readonly string[]): void {
--	const current = activeTodoDescriptions.peek();
--	if (current.length === descriptions.length && current.every((text, i) => text === descriptions[i])) return;
--	activeTodoDescriptions.set(descriptions);
--}
-+export { setLiveHudTodoDescriptions as setActiveTodoDescriptions } from "../dock/live-hud";
- 
- function checklistPhases(phases: readonly TodoPhase[], descriptions: readonly string[]): TspChecklistPhase[] {
- 	const matched = (task: TodoItem): boolean =>
-@@ -132,11 +125,15 @@
+@@ -132,11 +133,15 @@
  	return phases.map((phase, p) => ({
  		id: `p${p}`,
  		title: cleanText(phase.name),
@@ -212,15 +207,6 @@ diff --git a/packages/coding-agent/src/ui/tools/todo.tsx b/packages/coding-agent
  		collapsed: phase.tasks.length > 0 && phase.tasks.every(isClosed),
  	}));
  }
-@@ -186,7 +183,7 @@
- 				<checklist
- 					key="checklist"
- 					mode="full"
--					phases={() => checklistPhases(phases, state.expanded ? [] : activeTodoDescriptions())}
-+					phases={() => checklistPhases(phases, state.expanded ? [] : getLiveHudTodoDescriptions())}
- 					term={{ touched: touchedPhases(args, phases, details), struck }}
- 				/>
- 			),
 diff --git a/packages/coding-agent/src/ui/styles/dock/status.ts b/packages/coding-agent/src/ui/styles/dock/status.ts
 --- a/packages/coding-agent/src/ui/styles/dock/status.ts
 +++ b/packages/coding-agent/src/ui/styles/dock/status.ts

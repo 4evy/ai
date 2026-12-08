@@ -12,16 +12,11 @@ import { truncate } from "@oh-my-pi/pi-tui/text/width";
 import type { SymbolSet } from "@oh-my-pi/pi-tui/theme/contract";
 import type { TspSpan } from "@oh-my-pi/pi-wire";
 
-function resetCountdown(value: number, unit: "m" | "h"): string {
-  const boundary = unit === "m" ? 60 : 24;
-  if (value < boundary) return `${value}${unit}`;
-  const whole = Math.floor(value / boundary);
-  const remainder = value % boundary;
-  const text = `${whole}${unit === "m" ? "h" : "d"}`;
-  return remainder > 0 ? `${text} ${remainder}${unit}` : text;
-}
-
-function quotaView(facts: StatusFacts, symbols: SymbolSet): SegView | null {
+const quotaView: NonNullable<StatusLinePresentation["usage"]> = (
+  facts,
+  symbols,
+  resetCountdown,
+) => {
   const usage = facts.quota;
   if (!usage) return null;
   const spans: TspSpan[] = [];
@@ -91,7 +86,7 @@ function quotaView(facts: StatusFacts, symbols: SymbolSet): SegView | null {
     }
   }
   return spans.length > 0 ? { spans, look: { pieces: spans } } : null;
-}
+};
 
 function contextView(facts: StatusFacts, symbols: SymbolSet, accent?: string): SegView {
   const { percent, window } = facts.context;

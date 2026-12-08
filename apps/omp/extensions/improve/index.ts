@@ -7,8 +7,7 @@ import {
   MODEL_MENTION_RE,
   MODEL_MENTION_TAG_RE,
 } from "@oh-my-pi/pi-coding-agent/session/model-mention-syntax";
-import type { KeyEvent } from "@oh-my-pi/pi-tui";
-import { jsx } from "@oh-my-pi/pi-tui/jsx-runtime";
+import { BorderedLoader } from "@oh-my-pi/pi-coding-agent/ui/overlays/panels/bordered-loader";
 import { requestRewrite } from "./request";
 
 const DEFAULT_REWRITE_MODEL = "openai-codex/gpt-6-luna";
@@ -169,19 +168,12 @@ export default function improve(api: ExtensionAPI) {
               if (!signal.aborted && !loader.signal.aborted) done({ error });
             },
           );
-          return jsx("col", {
-            onKey: (key: KeyEvent) => {
-              if (key.id !== "escape") return false;
+          return BorderedLoader({
+            message: `Improving prompt · ${model.name} · ${fast ? "Fast" : "Standard"}…`,
+            onAbort() {
               loader.abort();
               done(undefined);
-              return true;
             },
-            children: [
-              jsx("spinner", {
-                label: `Improving prompt · ${model.name} · ${fast ? "Fast" : "Standard"}…`,
-              }),
-              jsx("text", { spans: [{ t: "esc to cancel", s: "muted" }] }),
-            ],
           });
         },
         { signal },

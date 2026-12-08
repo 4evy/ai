@@ -1,10 +1,14 @@
 diff --git a/packages/coding-agent/package.json b/packages/coding-agent/package.json
 --- a/packages/coding-agent/package.json
 +++ b/packages/coding-agent/package.json
-@@ -527,6 +527,38 @@
+@@ -527,6 +527,42 @@
  			"types": "./src/tools/*.ts",
  			"import": "./src/tools/*.ts"
  		},
++		"./ui/overlays/panels/bordered-loader": {
++			"types": "./src/ui/overlays/panels/bordered-loader.tsx",
++			"import": "./src/ui/overlays/panels/bordered-loader.tsx"
++		},
 +		"./ui/tools/bash": {
 +			"types": "./src/ui/tools/bash.tsx",
 +			"import": "./src/ui/tools/bash.tsx"
@@ -117,3 +121,14 @@ diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packag
  		return {
  			...(mounted.label ? { label: mounted.label } : {}),
  			...(presenter ? { presenter } : {}),
+diff --git a/packages/coding-agent/src/ui/tools/todo.tsx b/packages/coding-agent/src/ui/tools/todo.tsx
+--- a/packages/coding-agent/src/ui/tools/todo.tsx
++++ b/packages/coding-agent/src/ui/tools/todo.tsx
+@@ -197,3 +197,7 @@
+ };
+ 
+ registerToolPresenter("todo", todoPresenter);
++
++export function getActiveTodoDescriptions(): readonly string[] {
++	return activeTodoDescriptions();
++}

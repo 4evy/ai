@@ -181,28 +181,25 @@ diff --git a/dist/types/mcp/link.d.ts b/dist/types/mcp/link.d.ts
 diff --git a/dist/types/mcp/manager.d.ts b/dist/types/mcp/manager.d.ts
 --- a/dist/types/mcp/manager.d.ts
 +++ b/dist/types/mcp/manager.d.ts
-@@ -112,6 +112,7 @@
- }
- /** Handles an MCP `WWW-Authenticate` challenge and returns refreshed config. */
- export type MCPAuthHandler = (serverName: string, challenge: MCPAuthChallenge) => Promise<MCPServerConfig | undefined>;
-+export type MCPConnectionStatus = "connected" | "connecting" | "disconnected";
- /**
-  * Surface of an {@link MCPManager} that sessions reusing a manager (subagents, `mcp://` and
-  * `skill://` handlers) use. Subagent worker threads receive a remote implementation whose calls
-@@ -163,6 +164,12 @@
+@@ -163,6 +163,8 @@
      addNotificationListener(listener: (serverName: string, method: string, params: unknown) => void): () => void;
      /** Names of currently connected servers. */
      getConnectedServers(): string[];
-+    /** Known servers, including configured servers not yet started and runtime mounts */
-+    getAllServerNames(): string[];
-+    getServerConfig(name: string): MCPServerConfig | undefined;
-+    getConnectionStatus(name: string): MCPConnectionStatus;
 +    /** Lifecycle requests always execute on the connection-owning main thread */
 +    controlServer(name: string, action: "start" | "stop" | "restart"): Promise<void>;
      /** Cached resources/templates of one server. */
      getServerResources(name: string): {
          resources: MCPResource[];
-@@ -388,8 +395,9 @@
+@@ -192,7 +194,7 @@
+ /** Where a server in {@link MCPManagerApi.listServers} comes from. */
+ export type MCPServerOrigin = "config" | "mounted";
+ /** One server a manager knows: `o2ctl mcp list`, `/mcp list`. Plain data (crosses worker threads). */
+-export interface MCPServerSummary {
++export interface MCPServerSummary extends Pick<MCPServerConfig, "enabled" | "startup" | "shutdown"> {
+     name: string;
+     origin: MCPServerOrigin;
+     transport: "stdio" | "http" | "sse";
+@@ -388,8 +390,9 @@
       * Interactive enable (`/mcp enable`, `/extensions`) can pass a single
       * `{ [name]: config }` without wiping the rest of the registry.
       * `startup` claims each connect it starts for the session's startup (see {@link MCPDiscoverOptions.startup}).
@@ -213,16 +210,7 @@ diff --git a/dist/types/mcp/manager.d.ts b/dist/types/mcp/manager.d.ts
      openToolScope(scope: MCPToolScope, seed?: MCPToolScope | null): boolean;
      closeToolScope(scope: MCPToolScope): MCPToolGrant[];
      grantToolScope(scope: MCPToolScope, tools: readonly MCPToolGrant[]): void;
-@@ -419,7 +427,7 @@
-      * the reload after it is in flight. A server whose link is detached or
-      * whose reload failed is `disconnected` even though its tools stay registered.
-      */
--    getConnectionStatus(name: string): "connected" | "connecting" | "disconnected";
-+    getConnectionStatus(name: string): MCPConnectionStatus;
-     /**
-      * Get the source metadata for a server.
-      */
-@@ -454,6 +462,10 @@
+@@ -454,6 +457,10 @@
       * starting a fresh one against the new definition.
       */
      updateServerConfig(name: string, config: MCPServerConfig): Promise<MCPServerConnection | null> | undefined;
@@ -233,7 +221,7 @@ diff --git a/dist/types/mcp/manager.d.ts b/dist/types/mcp/manager.d.ts
      /**
       * Wait for a connection to complete (or fail).
       */
-@@ -482,9 +494,7 @@
+@@ -482,9 +489,7 @@
       * Get all connected server names.
       */
      getConnectedServers(): string[];
@@ -365,67 +353,22 @@ diff --git a/dist/types/ssh/file-transfer.d.ts b/dist/types/ssh/file-transfer.d.
 diff --git a/dist/types/thread/services/mcp-remote.d.ts b/dist/types/thread/services/mcp-remote.d.ts
 --- a/dist/types/thread/services/mcp-remote.d.ts
 +++ b/dist/types/thread/services/mcp-remote.d.ts
-@@ -7,7 +7,7 @@
- import type { TSchema } from "@oh-my-pi/pi-ai";
- import type { MCPToolDetails } from "../../tools/details/mcp.js";
- import type { CustomTool } from "../../extensibility/custom-tools/types.js";
--import type { MCPManagerApi, MCPMountOptions, MCPServerDetail, MCPServerSummary, MCPToolGrant, MCPToolScope } from "../../mcp/manager.js";
-+import type { MCPConnectionStatus, MCPManagerApi, MCPMountOptions, MCPServerDetail, MCPServerSummary, MCPToolGrant, MCPToolScope } from "../../mcp/manager.js";
- import type { MCPInputRequestOptions, MCPResource, MCPResourceReadResult, MCPResourceTemplate, MCPServerConfig } from "../../mcp/types.js";
- import { type RemoteObject, type RpcMethod } from "../rpc.js";
- /** Remote-object kind of a main-thread `MCPManager`. */
-@@ -34,6 +34,10 @@
+@@ -34,6 +34,7 @@
      onToolsChanged: RpcMethod<[listener: () => void], () => void>;
      onNotification: RpcMethod<[listener: McpNotificationListener], () => void>;
      connectedServers: RpcMethod<[], string[]>;
-+    allServerNames: RpcMethod<[], string[]>;
-+    serverConfig: RpcMethod<[name: string], MCPServerConfig | undefined>;
-+    connectionStatus: RpcMethod<[name: string], MCPConnectionStatus>;
 +    controlServer: RpcMethod<[name: string, action: "start" | "stop" | "restart"], void>;
      serverResources: RpcMethod<[
          name: string
      ], {
-@@ -66,6 +70,10 @@
+@@ -66,6 +67,7 @@
      readonly addToolsChangedListener: readonly ["callSync", "onToolsChanged"];
      readonly addNotificationListener: readonly ["callSync", "onNotification"];
      readonly getConnectedServers: readonly ["callSync", "connectedServers"];
-+    readonly getAllServerNames: readonly ["callSync", "allServerNames"];
-+    readonly getServerConfig: readonly ["callSync", "serverConfig"];
-+    readonly getConnectionStatus: readonly ["callSync", "connectionStatus"];
 +    readonly controlServer: "call";
      readonly getServerResources: readonly ["callSync", "serverResources"];
      readonly ensureServerResources: "call";
      readonly waitForPendingConnections: "call";
-diff --git a/dist/types/tools/browser/launch-adapter.d.ts b/dist/types/tools/browser/launch-adapter.d.ts
-new file mode 100644
---- /dev/null
-+++ b/dist/types/tools/browser/launch-adapter.d.ts
-@@ -0,0 +1,18 @@
-+import type { Browser, LaunchOptions, PuppeteerNode } from "puppeteer-core";
-+export type BrowserLauncher = PuppeteerNode;
-+export type BrowserLaunchOptions = LaunchOptions;
-+export interface BrowserLaunchSpec {
-+    executablePath: string;
-+    args: string[];
-+}
-+/** Optional deployment policy, loaded before native browser and auth callers */
-+export interface BrowserLaunchAdapter {
-+    launch?(puppeteer: BrowserLauncher, options: BrowserLaunchOptions): Promise<Browser>;
-+    adapt?(spec: BrowserLaunchSpec, headless: boolean, rejectProfileReuse: boolean): Promise<BrowserLaunchSpec>;
-+    assertCanReuseApp?(): void;
-+    sharedDaemonName?(headless: boolean): string | undefined;
-+}
-+export declare function launchBrowser(puppeteer: BrowserLauncher, options: BrowserLaunchOptions): Promise<Browser>;
-+export declare function adaptBrowserLaunch(executablePath: string, args: string[], headless: boolean, rejectProfileReuse?: boolean): Promise<BrowserLaunchSpec>;
-+export declare function assertBrowserAppReuseAllowed(): void;
-+export declare function browserDaemonName(headless: boolean): string;
-diff --git a/dist/types/tools/browser/launch-policy.d.ts b/dist/types/tools/browser/launch-policy.d.ts
-new file mode 100644
---- /dev/null
-+++ b/dist/types/tools/browser/launch-policy.d.ts
-@@ -0,0 +1,2 @@
-+import type { BrowserLaunchAdapter } from "@oh-my-pi/pi-coding-agent/tools/browser/launch-adapter";
-+export declare const browserLaunchAdapter: BrowserLaunchAdapter | undefined;
 diff --git a/dist/types/tools/details/tool-commands.d.ts b/dist/types/tools/details/tool-commands.d.ts
 --- a/dist/types/tools/details/tool-commands.d.ts
 +++ b/dist/types/tools/details/tool-commands.d.ts
@@ -472,7 +415,7 @@ diff --git a/dist/types/ui/dock/live-hud.d.ts b/dist/types/ui/dock/live-hud.d.ts
 new file mode 100644
 --- /dev/null
 +++ b/dist/types/ui/dock/live-hud.d.ts
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,29 @@
 +import type { ObservableSession } from "@oh-my-pi/pi-coding-agent/task/session-observer-registry";
 +import type { TodoPhase } from "@oh-my-pi/pi-coding-agent/tools/details/todo";
 +import { type Accessor, type JSXNode } from "@oh-my-pi/pi-tui";
@@ -491,7 +434,6 @@ new file mode 100644
 +}
 +export interface LiveHudPresentation {
 +    readonly todo?: JSXNode;
-+    readonly checklist?: JSXNode;
 +    /** Null suppresses the stock list when the agents share the todo row */
 +    readonly subagents?: Exclude<JSXNode, undefined>;
 +}
@@ -503,23 +445,20 @@ new file mode 100644
 +}
 +export declare const getLiveHudRenderer: Accessor<LiveHudRenderer | undefined>;
 +export declare function setLiveHudRenderer(next: LiveHudRenderer | undefined): void;
-+export declare const getLiveHudTodoDescriptions: Accessor<readonly string[]>;
-+export declare function setLiveHudTodoDescriptions(descriptions: readonly string[]): void;
 diff --git a/dist/types/ui/status/presentation.d.ts b/dist/types/ui/status/presentation.d.ts
 new file mode 100644
 --- /dev/null
 +++ b/dist/types/ui/status/presentation.d.ts
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,14 @@
 +import type { StatusFacts } from "@oh-my-pi/pi-coding-agent/ui/status/facts";
-+import type { Billing } from "@oh-my-pi/pi-coding-agent/ui/status/format";
 +import type { SegView } from "@oh-my-pi/pi-coding-agent/ui/status/segments";
 +import type { SymbolSet } from "@oh-my-pi/pi-tui/theme/contract";
-+export type BillingSummaryPresentation = Billing;
 +/** Optional presentation policy, leaving accounting and layout with the host */
 +export interface StatusLinePresentation {
 +    thinkingLevelLabel?: (level: string) => string;
-+    billingSummary?: (options: BillingSummaryPresentation, symbols: SymbolSet, availableWidth?: number) => string | undefined;
-+    usage?: (facts: StatusFacts, symbols: SymbolSet) => SegView | null;
++    subscriptionAsDollars?: boolean;
++    subagentCostMinWidth?: number;
++    usage?: (facts: StatusFacts, symbols: SymbolSet, formatReset: (value: number, unit: "m" | "h") => string) => SegView | null;
 +    context?: (facts: StatusFacts, symbols: SymbolSet, accent?: string) => SegView;
 +    subagents?: (count: number) => SegView | null;
 +}
@@ -713,6 +652,15 @@ diff --git a/dist/types/ui/tools/eval.d.ts b/dist/types/ui/tools/eval.d.ts
 +export declare function createEvalRenderer(statusRenderer?: EvalStatusRenderer, presentation?: EvalRendererOptions): ToolPresenter<EvalArgs, EvalToolDetails>;
  export declare const evalPresenter: ToolPresenter<EvalArgs, EvalToolDetails>;
  export {};
+diff --git a/dist/types/ui/tools/todo.d.ts b/dist/types/ui/tools/todo.d.ts
+--- a/dist/types/ui/tools/todo.d.ts
++++ b/dist/types/ui/tools/todo.d.ts
+@@ -30,4 +30,5 @@
+ /** Feed the running subagents' descriptions: collapsed todo cards light the pending tasks they match. */
+ export declare function setActiveTodoDescriptions(descriptions: readonly string[]): void;
+ export declare const todoPresenter: ToolPresenter<TodoArgs, TodoDetails>;
++export declare function getActiveTodoDescriptions(): readonly string[];
+ export {};
 diff --git a/dist/types/ui/tools/tool-command.d.ts b/dist/types/ui/tools/tool-command.d.ts
 --- a/dist/types/ui/tools/tool-command.d.ts
 +++ b/dist/types/ui/tools/tool-command.d.ts
@@ -761,12 +709,16 @@ diff --git a/dist/types/ui/tools/tool-command.d.ts b/dist/types/ui/tools/tool-co
 diff --git a/package.json b/package.json
 --- a/package.json
 +++ b/package.json
-@@ -554,7 +554,39 @@
+@@ -554,7 +554,43 @@
  			"import": "./src/web/search/providers/*.ts"
  		},
  		"./prompts/*": "./src/prompts/*.md",
 -		"./*.js": "./src/*.ts"
 +		"./*.js": "./src/*.ts",
++		"./ui/overlays/panels/bordered-loader": {
++			"types": "./dist/types/ui/overlays/panels/bordered-loader.d.ts",
++			"import": "./src/ui/overlays/panels/bordered-loader.tsx"
++		},
 +		"./ui/tools/bash": {
 +			"types": "./dist/types/ui/tools/bash.d.ts",
 +			"import": "./src/ui/tools/bash.tsx"
@@ -1454,29 +1406,25 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  }
  
  type TrackedPromise<T> = {
-@@ -269,6 +276,8 @@
- 	return signal.aborted && error instanceof Error && error.name === "AbortError";
- }
- 
-+export type MCPConnectionStatus = "connected" | "connecting" | "disconnected";
-+
- /**
-  * Surface of an {@link MCPManager} that sessions reusing a manager (subagents, `mcp://` and
-  * `skill://` handlers) use. Subagent worker threads receive a remote implementation whose calls
-@@ -320,6 +329,12 @@
+@@ -320,6 +327,8 @@
  	addNotificationListener(listener: (serverName: string, method: string, params: unknown) => void): () => void;
  	/** Names of currently connected servers. */
  	getConnectedServers(): string[];
-+	/** Known servers, including configured servers not yet started and runtime mounts */
-+	getAllServerNames(): string[];
-+	getServerConfig(name: string): MCPServerConfig | undefined;
-+	getConnectionStatus(name: string): MCPConnectionStatus;
 +	/** Lifecycle requests always execute on the connection-owning main thread */
 +	controlServer(name: string, action: "start" | "stop" | "restart"): Promise<void>;
  	/** Cached resources/templates of one server. */
  	getServerResources(name: string): { resources: MCPResource[]; templates: MCPResourceTemplate[] } | undefined;
  	/** Wait until one server's resource catalog is loaded. */
-@@ -525,6 +540,8 @@
+@@ -352,7 +361,7 @@
+ export type MCPServerOrigin = "config" | "mounted";
+ 
+ /** One server a manager knows: `o2ctl mcp list`, `/mcp list`. Plain data (crosses worker threads). */
+-export interface MCPServerSummary {
++export interface MCPServerSummary extends Pick<MCPServerConfig, "enabled" | "startup" | "shutdown"> {
+ 	name: string;
+ 	origin: MCPServerOrigin;
+ 	transport: "stdio" | "http" | "sse";
+@@ -525,6 +534,8 @@
  	#pendingReconnections = new Map<string, Promise<MCPServerConnection | null>>();
  	/** Preserved configs for reconnection after connection loss. */
  	#serverConfigs = new Map<string, MCPServerConfig>();
@@ -1485,7 +1433,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	/** Servers mounted at runtime ({@link mountServer}), by name; kept across {@link disconnectAll}, never written to config. */
  	#mounts = new Map<string, MountedServer>();
  	#discoverOptions: MCPDiscoverOptions | undefined;
-@@ -919,13 +936,13 @@
+@@ -919,13 +930,13 @@
  
  	/**
  	 * `configs` plus every mount not connected now, so mounts outlive `/mcp reload`. A mount whose
@@ -1501,7 +1449,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				logger.warn("MCP config now defines a mounted server; the config entry replaces the mount", {
  					path: `mcp:${name}`,
  				});
-@@ -1056,6 +1073,7 @@
+@@ -1056,6 +1067,7 @@
  	 * Interactive enable (`/mcp enable`, `/extensions`) can pass a single
  	 * `{ [name]: config }` without wiping the rest of the registry.
  	 * `startup` claims each connect it starts for the session's startup (see {@link MCPDiscoverOptions.startup}).
@@ -1509,7 +1457,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	 */
  	async connectServers(
  		configs: Record<string, MCPServerConfig>,
-@@ -1063,6 +1081,7 @@
+@@ -1063,6 +1075,7 @@
  		onStatus?: (event: McpConnectionStatusEvent) => void,
  		startupTimeoutMs?: number,
  		startup?: boolean,
@@ -1517,7 +1465,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	): Promise<MCPLoadResult> {
  		const notify = (event: McpConnectionStatusEvent) => {
  			onStatus?.(event);
-@@ -1087,7 +1106,6 @@
+@@ -1087,7 +1100,6 @@
  		const connectionTasks: ConnectionTask[] = [];
  
  		for (const [name, config] of Object.entries(configs)) {
@@ -1525,7 +1473,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			// Connecting a server by name (`/mcp enable`) ends its built-in drop.
  			this.#builtinDrops.delete(name);
  			if (sources[name]) {
-@@ -1098,6 +1116,17 @@
+@@ -1098,6 +1110,17 @@
  				}
  			}
  
@@ -1543,7 +1491,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			// Skip if already connected
  			if (this.#connections.has(name)) {
  				connectedServers.add(name);
-@@ -1113,6 +1142,7 @@
+@@ -1113,6 +1136,7 @@
  			}
  
  			statusServerNames.push(name);
@@ -1551,7 +1499,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  
  			// Validate config
  			const validationErrors = validateServerConfig(name, config);
-@@ -1124,16 +1154,13 @@
+@@ -1124,16 +1148,13 @@
  				continue;
  			}
  
@@ -1569,7 +1517,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			})().then(
  				async connection => {
  					// Store original config (without resolved tokens) to keep
-@@ -1143,9 +1170,8 @@
+@@ -1143,9 +1164,8 @@
  						connection._source = sources[name];
  					}
  
@@ -1581,7 +1529,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  						throw new Error(`Server "${name}" was disconnected during initial connection`);
  					}
  
-@@ -1168,16 +1194,15 @@
+@@ -1168,16 +1188,15 @@
  
  			const toolsPromise = connectionPromise.then(async connection => {
  				try {
@@ -1605,7 +1553,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  					throw error;
  				}
  			});
-@@ -1195,10 +1220,11 @@
+@@ -1195,10 +1214,11 @@
  			let retrying = false;
  			const startupUpdate = toolsPromise
  				.then(async ({ connection, serverTools }) => {
@@ -1618,7 +1566,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  
  					notify({ type: "connected", serverName: name });
  					void this.#loadServerResourcesAndPrompts(name, connection);
-@@ -1264,6 +1290,7 @@
+@@ -1264,6 +1284,7 @@
  			// well inside the window; an unknown one has nothing to publish yet.
  			for (const task of connectionTasks) {
  				const { name } = task;
@@ -1626,7 +1574,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				if (task.tracked.status === "fulfilled") {
  					const value = task.tracked.value;
  					if (!value) continue;
-@@ -1272,8 +1299,6 @@
+@@ -1272,8 +1293,6 @@
  					// The startup update publishes them too; a disconnect in between already dropped the server.
  					if (this.#connections.get(name) === connection) this.#publishServerTools(name, connection, serverTools);
  				} else if (task.tracked.status === "rejected") {
@@ -1635,16 +1583,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  					const message =
  						task.tracked.reason instanceof Error ? task.tracked.reason.message : String(task.tracked.reason);
  					errors.set(name, message);
-@@ -1591,7 +1616,7 @@
- 	 * the reload after it is in flight. A server whose link is detached or
- 	 * whose reload failed is `disconnected` even though its tools stay registered.
- 	 */
--	getConnectionStatus(name: string): "connected" | "connecting" | "disconnected" {
-+	getConnectionStatus(name: string): MCPConnectionStatus {
- 		const link = this.#connections.get(name)?.transport;
- 		if (link?.connected && this.#ready.has(name)) return "connected";
- 		if (
-@@ -1629,7 +1654,7 @@
+@@ -1629,7 +1648,7 @@
  	 * can recover a discovered server's config without re-reading config files.
  	 */
  	getServerConfig(name: string): MCPServerConfig | undefined {
@@ -1653,7 +1592,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	}
  
  	/**
-@@ -1654,6 +1679,87 @@
+@@ -1654,6 +1673,87 @@
  		return this.#pendingReconnections.get(name);
  	}
  
@@ -1741,7 +1680,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	/**
  	 * Wait for a connection to complete (or fail).
  	 */
-@@ -1722,12 +1828,11 @@
+@@ -1722,12 +1822,11 @@
  		return Array.from(this.#connections.keys());
  	}
  
@@ -1756,7 +1695,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				...this.#sources.keys(),
  				...this.#connections.keys(),
  				...this.#pendingConnections.keys(),
-@@ -1748,8 +1853,7 @@
+@@ -1748,8 +1847,7 @@
  	}
  
  	listServers(): MCPServerSummary[] {
@@ -1766,7 +1705,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
  			.map(name => this.#summarize(name));
  	}
-@@ -1772,7 +1876,7 @@
+@@ -1772,13 +1870,16 @@
  	}
  
  	#summarize(name: string): MCPServerSummary {
@@ -1775,7 +1714,16 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		const status = this.getConnectionStatus(name);
  		const summary: MCPServerSummary = {
  			name,
-@@ -1805,7 +1909,7 @@
+ 			origin: this.#mounts.has(name) ? "mounted" : "config",
+ 			transport: config?.type ?? "stdio",
+ 			status,
++			...(config?.enabled === false && { enabled: false }),
++			...(config?.startup && { startup: config.startup }),
++			...(config?.shutdown && { shutdown: config.shutdown }),
+ 			// `#tools` is kept sorted by name.
+ 			tools: this.#tools.filter(tool => tool.mcpServerName === name).map(tool => tool.name),
+ 		};
+@@ -1805,7 +1906,7 @@
  		// The lookup awaited: a discovery or another mount may have claimed the name since.
  		this.#assertMountable(name, activate, replace);
  
@@ -1784,7 +1732,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		const replacing = this.#mounts.has(name);
  		this.#mounts.set(name, mount);
  		let dropping: Promise<void> | undefined;
-@@ -1818,6 +1922,7 @@
+@@ -1818,6 +1919,7 @@
  		try {
  			if (replacing) await this.#teardownServer(name);
  			if (this.#mounts.get(name) !== mount) throw new Error(`MCP mount "${name}" was replaced while connecting`);
@@ -1792,7 +1740,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			signal?.throwIfAborted();
  			if (activate) this.#builtinDrops.delete(name);
  			await this.#connectMount(name, mount);
-@@ -1864,8 +1969,9 @@
+@@ -1864,8 +1966,9 @@
  			return;
  		}
  		if (!this.#isKnown(name)) return;
@@ -1804,7 +1752,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		}
  		throw new Error(`"${name}" is a configured MCP server`);
  	}
-@@ -1896,21 +2002,24 @@
+@@ -1896,21 +1999,24 @@
  	 */
  	async #connectMount(name: string, mount: MountedServer): Promise<void> {
  		this.#serverConfigs.set(name, mount.config);
@@ -1833,7 +1781,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			if (this.#pendingReconnections.get(name) === pending) this.#pendingReconnections.delete(name);
  		}
  		this.#emitConnectionStatus({ type: "connected", serverName: name });
-@@ -1921,6 +2030,7 @@
+@@ -1921,6 +2027,7 @@
  	/** Forget mount `name` and tear its server down. */
  	#forgetMount(name: string): Promise<void> {
  		this.#mounts.delete(name);
@@ -1841,7 +1789,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		this.#lastConnectErrors.delete(name);
  		return this.#teardownServer(name);
  	}
-@@ -1962,8 +2072,11 @@
+@@ -1962,8 +2069,11 @@
  		return this.#teardownServer(name);
  	}
  
@@ -1855,7 +1803,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		this.#startupServers.delete(name);
  		this.#startupFailures.delete(name);
  		this.#startupUpdates.delete(name);
-@@ -1971,10 +2084,13 @@
+@@ -1971,10 +2081,13 @@
  		this.#pendingConnections.delete(name);
  		this.#pendingToolLoads.delete(name);
  		this.#pendingReconnections.delete(name);
@@ -1871,7 +1819,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		this.#ready.delete(name);
  		// A connect still in flight holds a unit lease; nothing else would ever give it back.
  		this.#serverScopes.get(name)?.controller.abort();
-@@ -1991,9 +2107,7 @@
+@@ -1991,9 +2104,7 @@
  		}
  		this.#subscribedResources.delete(name);
  
@@ -1882,7 +1830,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  
  		// Remove tools from this server and notify consumers
  		const hadTools = this.#tools.some(t => t.mcpServerName === name);
-@@ -2005,6 +2119,7 @@
+@@ -2005,6 +2116,7 @@
  
  		// Notify prompt consumers so stale commands are cleared
  		if (connection?.prompts?.length) this.#onPromptsChanged?.(name);
@@ -1890,7 +1838,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	}
  
  	/**
-@@ -2018,8 +2133,15 @@
+@@ -2018,8 +2130,15 @@
  		this.#epoch++;
  		this.#connectAbort.abort();
  		this.#connectAbort = new AbortController();
@@ -1907,7 +1855,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  
  		this.#pendingConnections.clear();
  		this.#pendingToolLoads.clear();
-@@ -2071,6 +2193,8 @@
+@@ -2071,6 +2190,8 @@
  		name: string,
  		options?: MCPReconnectOptions & { manual?: boolean },
  	): Promise<MCPServerConnection | null> {
@@ -1916,7 +1864,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		const pending = this.#pendingReconnections.get(name);
  		if (pending) return pending;
  		const attempt = this.#doReconnect(name, options ?? {});
-@@ -2089,7 +2213,14 @@
+@@ -2089,7 +2210,14 @@
  		const connection = this.#connections.get(name);
  		let config = connection?.config ?? this.#serverConfigs.get(name);
  		const source = this.#sources.get(name) ?? connection?._source;
@@ -1932,7 +1880,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  
  		if (options.authChallenge) {
  			if (!this.#authHandler) {
-@@ -2100,7 +2231,7 @@
+@@ -2100,7 +2228,7 @@
  			}
  			try {
  				const refreshedConfig = await this.#authHandler(name, options.authChallenge);
@@ -1941,7 +1889,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				config = refreshedConfig;
  				this.#serverConfigs.set(name, config);
  				if (connection) connection.config = config;
-@@ -2121,16 +2252,22 @@
+@@ -2121,16 +2249,22 @@
  		try {
  			let live: MCPServerConnection;
  			if (connection) {
@@ -1967,7 +1915,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				logger.debug("MCP reconnect aborted after configuration changed", {
  					path: `mcp:${name}`,
  					storedEpoch: reconnectEpoch,
-@@ -2144,6 +2281,8 @@
+@@ -2144,6 +2278,8 @@
  			logger.error("MCP reconnect failed", { path: `mcp:${name}`, error: msg });
  			this.#emitConnectionStatus({ type: "failed", serverName: name, error: msg });
  			return null;
@@ -1976,7 +1924,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		}
  	}
  
-@@ -2187,6 +2326,7 @@
+@@ -2187,6 +2323,7 @@
  		this.#ready.delete(name);
  		await discoverServer(connection, { signal });
  		const serverTools = await listTools(connection, { signal });
@@ -1984,7 +1932,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		if (this.#connections.get(name) !== connection) return { catalog: Promise.resolve() };
  		this.#publishServerTools(name, connection, serverTools);
  		this.#notifyOwnerToolsChanged().catch(error => logger.debug("MCP tools-changed handler failed", { error }));
-@@ -2223,22 +2363,28 @@
+@@ -2223,22 +2360,28 @@
  		config: MCPServerConfig,
  		resolvedConfig: MCPServerConfig,
  		scope: ServerScope,
@@ -2017,7 +1965,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			// From the first attach on: the era probe is where a stale token is refused first.
  			onAuthError: this.#authRefreshHook(config),
  		});
-@@ -2271,7 +2417,9 @@
+@@ -2271,7 +2414,9 @@
  			.then(
  				loaded => {
  					catalog = loaded.catalog;
@@ -2028,7 +1976,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				},
  				error => {
  					if (signal.aborted || this.#connections.get(name) !== connection) return;
-@@ -2290,6 +2438,7 @@
+@@ -2290,6 +2435,7 @@
  	/** Wire a stored connection's link: one reconnect when the link cannot re-attach by itself. */
  	#wireLink(name: string, connection: HostedMCPConnection): void {
  		connection.transport.onClose = () => {
@@ -2036,7 +1984,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			this.#ready.delete(name);
  			if (this.#pendingReconnections.has(name)) return;
  			logger.debug("MCP host link lost, triggering reconnect", { path: `mcp:${name}` });
-@@ -2303,10 +2452,8 @@
+@@ -2303,10 +2449,8 @@
  		name: string,
  		config: MCPServerConfig,
  		source: SourceMeta | undefined,
@@ -2048,7 +1996,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		const resolvedConfig = await this.#resolveAuthConfig(config, { signal: scope.signal });
  		const connection = await this.#connect(name, config, resolvedConfig, scope);
  
-@@ -2315,9 +2462,9 @@
+@@ -2315,9 +2459,9 @@
  
  		// Bail out if the server was disconnected or the manager was reset
  		// while we were connecting (e.g. /mcp reload called disconnectAll).
@@ -2061,7 +2009,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			throw new Error(`Server "${name}" was disconnected during reconnection`);
  		}
  
-@@ -2325,15 +2472,15 @@
+@@ -2325,15 +2469,15 @@
  		this.#wireLink(name, connection);
  		try {
  			const serverTools = await listTools(connection, { signal: scope.signal });
@@ -2081,7 +2029,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			throw error;
  		}
  	}
-@@ -2416,9 +2563,10 @@
+@@ -2416,9 +2560,10 @@
  		try {
  			serverTools = await listTools(connection);
  		} catch (error) {
@@ -2645,14 +2593,14 @@ diff --git a/src/ssh/file-transfer-policy.ts b/src/ssh/file-transfer-policy.ts
 new file mode 100644
 --- /dev/null
 +++ b/src/ssh/file-transfer-policy.ts
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,118 @@
 +import {
 +  buildRemoteCommand,
 +  type SSHConnectionTarget,
 +} from "@oh-my-pi/pi-coding-agent/ssh/connection-manager";
 +import type { RemoteFileTransferAdapter } from "@oh-my-pi/pi-coding-agent/ssh/file-transfer";
 +import { wrapInPosixShell } from "@oh-my-pi/pi-coding-agent/ssh/utils";
-+import { $which, ptree } from "@oh-my-pi/pi-utils";
++import { $which, ptree, readBoundedBody } from "@oh-my-pi/pi-utils";
 +import { isSameMachineSSH } from "./endpoint";
 +
 +// Static binding reaches native ssh:// and blob callers before extensions load
@@ -2746,14 +2694,9 @@ new file mode 100644
 +  stream: ReadableStream<Uint8Array>,
 +  limit: number,
 +): Promise<Uint8Array> {
-+  const chunks: Uint8Array[] = [];
-+  let length = 0;
-+  for await (const chunk of stream) {
-+    length += chunk.length;
-+    if (length > limit) throw new Error("SSH transfer exceeded its byte bound");
-+    chunks.push(chunk);
-+  }
-+  return Buffer.concat(chunks, length);
++  const body = await readBoundedBody(new Response(stream), limit);
++  if (!body || body.truncated) throw new Error("SSH transfer exceeded its byte bound");
++  return body.bytes;
 +}
 +
 +async function pipeTransferBytes(
@@ -2865,13 +2808,10 @@ diff --git a/src/ssh/file-transfer.ts b/src/ssh/file-transfer.ts
 diff --git a/src/thread/services/integrations.ts b/src/thread/services/integrations.ts
 --- a/src/thread/services/integrations.ts
 +++ b/src/thread/services/integrations.ts
-@@ -398,6 +398,10 @@
+@@ -398,6 +398,7 @@
  				),
  			),
  		connectedServers: manager => manager.getConnectedServers(),
-+		allServerNames: manager => manager.getAllServerNames(),
-+		serverConfig: (manager, name) => manager.getServerConfig(name),
-+		connectionStatus: (manager, name) => manager.getConnectionStatus(name),
 +		controlServer: (manager, name, action) => manager.controlServer(name, action),
  		serverResources: (manager, name) => manager.getServerResources(name),
  		ensureServerResources: (manager, name) => manager.ensureServerResources(name),
@@ -2879,32 +2819,18 @@ diff --git a/src/thread/services/integrations.ts b/src/thread/services/integrati
 diff --git a/src/thread/services/mcp-remote.ts b/src/thread/services/mcp-remote.ts
 --- a/src/thread/services/mcp-remote.ts
 +++ b/src/thread/services/mcp-remote.ts
-@@ -8,6 +8,7 @@
- import type { MCPToolDetails } from "../../tools/details/mcp";
- import type { CustomTool } from "../../extensibility/custom-tools/types";
- import type {
-+	MCPConnectionStatus,
- 	MCPManagerApi,
- 	MCPMountOptions,
- 	MCPServerDetail,
-@@ -51,6 +52,10 @@
+@@ -51,6 +51,7 @@
  	onToolsChanged: RpcMethod<[listener: () => void], () => void>;
  	onNotification: RpcMethod<[listener: McpNotificationListener], () => void>;
  	connectedServers: RpcMethod<[], string[]>;
-+	allServerNames: RpcMethod<[], string[]>;
-+	serverConfig: RpcMethod<[name: string], MCPServerConfig | undefined>;
-+	connectionStatus: RpcMethod<[name: string], MCPConnectionStatus>;
 +	controlServer: RpcMethod<[name: string, action: "start" | "stop" | "restart"], void>;
  	serverResources: RpcMethod<
  		[name: string],
  		{ resources: MCPResource[]; templates: MCPResourceTemplate[] } | undefined
-@@ -82,6 +87,10 @@
+@@ -82,6 +83,7 @@
  		addToolsChangedListener: ["callSync", "onToolsChanged"],
  		addNotificationListener: ["callSync", "onNotification"],
  		getConnectedServers: ["callSync", "connectedServers"],
-+		getAllServerNames: ["callSync", "allServerNames"],
-+		getServerConfig: ["callSync", "serverConfig"],
-+		getConnectionStatus: ["callSync", "connectionStatus"],
 +		controlServer: "call",
  		getServerResources: ["callSync", "serverResources"],
  		ensureServerResources: "call",
@@ -2945,188 +2871,6 @@ diff --git a/src/tools/bash.ts b/src/tools/bash.ts
  		});
  		return {
  			names: o2ctl ? [...names, O2CTL_COMMAND] : [...names],
-diff --git a/src/tools/browser/launch-adapter.ts b/src/tools/browser/launch-adapter.ts
-new file mode 100644
---- /dev/null
-+++ b/src/tools/browser/launch-adapter.ts
-@@ -0,0 +1,52 @@
-+import { browserLaunchAdapter } from "@oh-my-pi/pi-coding-agent/tools/browser/launch-policy";
-+import type { Browser, LaunchOptions, PuppeteerNode } from "puppeteer-core";
-+
-+export type BrowserLauncher = PuppeteerNode;
-+export type BrowserLaunchOptions = LaunchOptions;
-+
-+export interface BrowserLaunchSpec {
-+  executablePath: string;
-+  args: string[];
-+}
-+
-+/** Optional deployment policy, loaded before native browser and auth callers */
-+export interface BrowserLaunchAdapter {
-+  launch?(puppeteer: BrowserLauncher, options: BrowserLaunchOptions): Promise<Browser>;
-+  adapt?(
-+    spec: BrowserLaunchSpec,
-+    headless: boolean,
-+    rejectProfileReuse: boolean,
-+  ): Promise<BrowserLaunchSpec>;
-+  assertCanReuseApp?(): void;
-+  sharedDaemonName?(headless: boolean): string | undefined;
-+}
-+
-+export function launchBrowser(
-+  puppeteer: BrowserLauncher,
-+  options: BrowserLaunchOptions,
-+): Promise<Browser> {
-+  return (
-+    browserLaunchAdapter?.launch?.(puppeteer, options) ?? puppeteer.launch(options)
-+  );
-+}
-+
-+export async function adaptBrowserLaunch(
-+  executablePath: string,
-+  args: string[],
-+  headless: boolean,
-+  rejectProfileReuse = false,
-+): Promise<BrowserLaunchSpec> {
-+  const spec = { executablePath, args };
-+  return browserLaunchAdapter?.adapt?.(spec, headless, rejectProfileReuse) ?? spec;
-+}
-+
-+export function assertBrowserAppReuseAllowed(): void {
-+  browserLaunchAdapter?.assertCanReuseApp?.();
-+}
-+
-+export function browserDaemonName(headless: boolean): string {
-+  return (
-+    browserLaunchAdapter?.sharedDaemonName?.(headless) ??
-+    (headless ? "omp.browser.headless" : "omp.browser.headed")
-+  );
-+}
-diff --git a/src/tools/browser/launch-policy.ts b/src/tools/browser/launch-policy.ts
-new file mode 100644
---- /dev/null
-+++ b/src/tools/browser/launch-policy.ts
-@@ -0,0 +1,120 @@
-+import * as fs from "node:fs/promises";
-+import * as os from "node:os";
-+import * as path from "node:path";
-+import type {
-+  BrowserLaunchAdapter,
-+  BrowserLauncher,
-+  BrowserLaunchOptions,
-+  BrowserLaunchSpec,
-+} from "@oh-my-pi/pi-coding-agent/tools/browser/launch-adapter";
-+import { ToolError } from "@oh-my-pi/pi-coding-agent/tools/tool-errors";
-+import { isEnoent } from "@oh-my-pi/pi-utils/fs-error";
-+
-+/** Keep upstream launch options intact and adapt only headed Linux launches */
-+async function launchWorkspaceBrowser(
-+  puppeteer: BrowserLauncher,
-+  options: BrowserLaunchOptions,
-+) {
-+  if (process.platform !== "linux" || options.headless !== false)
-+    return puppeteer.launch(options);
-+  const ignored = options.ignoreDefaultArgs;
-+  const args =
-+    ignored === true
-+      ? (options.args ?? [])
-+      : (await puppeteer.defaultArgs(options)).filter(
-+          (arg) => !Array.isArray(ignored) || !ignored.includes(arg),
-+        );
-+  const launch = await isolateBrowserLaunch(
-+    options.executablePath ?? (await puppeteer.executablePath()),
-+    args,
-+    false,
-+  );
-+  // workspace run owns the scope and releases it on parent exit or closed stdin
-+  // TCP avoids unsupported pipe descriptors without detaching lease ownership
-+  return puppeteer.launch({
-+    ...options,
-+    ...launch,
-+    pipe: false,
-+    ignoreDefaultArgs: true,
-+  });
-+}
-+
-+export const browserLaunchAdapter: BrowserLaunchAdapter | undefined = {
-+  launch: launchWorkspaceBrowser,
-+  adapt: (spec, headless, rejectProfileReuse) =>
-+    isolateBrowserLaunch(spec.executablePath, spec.args, headless, rejectProfileReuse),
-+  assertCanReuseApp() {
-+    if (process.platform === "linux") {
-+      throw new ToolError(
-+        "An existing browser cannot be adopted into an isolated workspace; attach explicitly with app.cdp_url instead",
-+      );
-+    }
-+  },
-+  sharedDaemonName(headless) {
-+    if (!headless && process.platform === "linux") return "omp.browser.workspace";
-+    return undefined;
-+  },
-+};
-+
-+async function isolateBrowserLaunch(
-+  executablePath: string,
-+  args: string[],
-+  headless: boolean,
-+  rejectProfileReuse = false,
-+): Promise<BrowserLaunchSpec> {
-+  if (process.platform !== "linux" || headless) return { executablePath, args };
-+  const helper = path.join(
-+    process.env.XDG_DATA_HOME ?? path.join(os.homedir(), ".local/share"),
-+    "farstep/current/bin/farstep-desktop",
-+  );
-+  try {
-+    await fs.access(helper, fs.constants.X_OK);
-+  } catch {
-+    throw new ToolError(
-+      "Headed Linux browsers require an installed farstep with GNOME workspace isolation",
-+    );
-+  }
-+  if (
-+    args.some(
-+      (arg) =>
-+        arg.startsWith("--ozone-platform=") && arg !== "--ozone-platform=wayland",
-+    )
-+  ) {
-+    throw new ToolError("Isolated Linux browsers require native Wayland, not X11");
-+  }
-+  const profile = args
-+    .find((arg) => arg.startsWith("--user-data-dir="))
-+    ?.slice("--user-data-dir=".length);
-+  if (!profile || !path.isAbsolute(profile)) {
-+    throw new ToolError(
-+      "An isolated Linux browser requires a dedicated absolute --user-data-dir",
-+    );
-+  }
-+  if (rejectProfileReuse) await assertProfileUnused(profile);
-+  return {
-+    executablePath: helper,
-+    args: [
-+      "workspace",
-+      "run",
-+      "--",
-+      executablePath,
-+      ...args.filter(
-+        (arg) =>
-+          !/^--remote-debugging-pipe(?:=|$)/.test(arg) &&
-+          arg !== "--ozone-platform=wayland",
-+      ),
-+      "--ozone-platform=wayland",
-+    ],
-+  };
-+}
-+
-+async function assertProfileUnused(profile: string): Promise<void> {
-+  try {
-+    await fs.lstat(path.join(profile, "SingletonLock"));
-+    throw new ToolError(
-+      "The requested browser profile is already in use; refusing to reuse a window outside the isolated workspace",
-+    );
-+  } catch (error) {
-+    if (!isEnoent(error)) throw error;
-+  }
-+}
 diff --git a/src/tools/details/tool-commands.ts b/src/tools/details/tool-commands.ts
 --- a/src/tools/details/tool-commands.ts
 +++ b/src/tools/details/tool-commands.ts
@@ -3182,7 +2926,7 @@ diff --git a/src/ui/dock/live-hud.ts b/src/ui/dock/live-hud.ts
 new file mode 100644
 --- /dev/null
 +++ b/src/ui/dock/live-hud.ts
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,39 @@
 +import type { ObservableSession } from "@oh-my-pi/pi-coding-agent/task/session-observer-registry";
 +import type { TodoPhase } from "@oh-my-pi/pi-coding-agent/tools/details/todo";
 +import { type Accessor, type JSXNode, signal } from "@oh-my-pi/pi-tui";
@@ -3204,7 +2948,6 @@ new file mode 100644
 +
 +export interface LiveHudPresentation {
 +  readonly todo?: JSXNode;
-+  readonly checklist?: JSXNode;
 +  /** Null suppresses the stock list when the agents share the todo row */
 +  readonly subagents?: Exclude<JSXNode, undefined>;
 +}
@@ -3223,42 +2966,25 @@ new file mode 100644
 +export function setLiveHudRenderer(next: LiveHudRenderer | undefined): void {
 +  renderer.set(next);
 +}
-+
-+const activeDescriptions = signal<readonly string[]>([]);
-+
-+export const getLiveHudTodoDescriptions: Accessor<readonly string[]> =
-+  activeDescriptions;
-+
-+export function setLiveHudTodoDescriptions(descriptions: readonly string[]): void {
-+  const current = activeDescriptions.peek();
-+  if (
-+    current.length === descriptions.length &&
-+    current.every((text, i) => text === descriptions[i])
-+  )
-+    return;
-+  activeDescriptions.set(descriptions);
-+}
 diff --git a/src/ui/status/presentation.ts b/src/ui/status/presentation.ts
 new file mode 100644
 --- /dev/null
 +++ b/src/ui/status/presentation.ts
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,29 @@
 +import type { StatusFacts } from "@oh-my-pi/pi-coding-agent/ui/status/facts";
-+import type { Billing } from "@oh-my-pi/pi-coding-agent/ui/status/format";
 +import type { SegView } from "@oh-my-pi/pi-coding-agent/ui/status/segments";
 +import type { SymbolSet } from "@oh-my-pi/pi-tui/theme/contract";
-+
-+export type BillingSummaryPresentation = Billing;
 +
 +/** Optional presentation policy, leaving accounting and layout with the host */
 +export interface StatusLinePresentation {
 +  thinkingLevelLabel?: (level: string) => string;
-+  billingSummary?: (
-+    options: BillingSummaryPresentation,
++  subscriptionAsDollars?: boolean;
++  subagentCostMinWidth?: number;
++  usage?: (
++    facts: StatusFacts,
 +    symbols: SymbolSet,
-+    availableWidth?: number,
-+  ) => string | undefined;
-+  usage?: (facts: StatusFacts, symbols: SymbolSet) => SegView | null;
++    formatReset: (value: number, unit: "m" | "h") => string,
++  ) => SegView | null;
 +  context?: (facts: StatusFacts, symbols: SymbolSet, accent?: string) => SegView;
 +  subagents?: (count: number) => SegView | null;
 +}
@@ -4499,6 +4225,17 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
 +export const evalPresenter = createEvalRenderer();
 +
  registerToolPresenter("eval", evalPresenter);
+diff --git a/src/ui/tools/todo.tsx b/src/ui/tools/todo.tsx
+--- a/src/ui/tools/todo.tsx
++++ b/src/ui/tools/todo.tsx
+@@ -197,3 +197,7 @@
+ };
+ 
+ registerToolPresenter("todo", todoPresenter);
++
++export function getActiveTodoDescriptions(): readonly string[] {
++	return activeTodoDescriptions();
++}
 diff --git a/src/ui/tools/tool-command.tsx b/src/ui/tools/tool-command.tsx
 --- a/src/ui/tools/tool-command.tsx
 +++ b/src/ui/tools/tool-command.tsx

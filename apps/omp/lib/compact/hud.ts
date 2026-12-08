@@ -5,8 +5,8 @@ import { jsx } from "@oh-my-pi/pi-tui/jsx-runtime";
 import { defineRolePainter, EMPTY_BLOCK } from "@oh-my-pi/pi-tui/term/paint";
 import { styledText } from "@oh-my-pi/pi-tui/term/painters/layout";
 import { truncate, visibleWidth } from "@oh-my-pi/pi-tui/text/width";
-import type { TspChecklistPhase, TspSpan } from "@oh-my-pi/pi-wire";
-import { checklistWithNotes, summarizeTodos, type TodoSummary } from "../todo/summary";
+import type { TspSpan } from "@oh-my-pi/pi-wire";
+import { summarizeTodos, type TodoSummary } from "../todo/summary";
 
 interface CompactHudLook {
   readonly heads: readonly (readonly TspSpan[])[];
@@ -66,10 +66,8 @@ defineRolePainter("text", ROLE, (node, cx) => {
   return { rows: [` ${head}${current}${tail}`] };
 });
 
-/** A collapsed plan has a responsive fallback and a native checklist pill */
 function compactTodoHud(
   summary: TodoSummary,
-  phases: TspChecklistPhase[],
   agents: CompactSubagentState | undefined,
   hubKey: string,
 ) {
@@ -89,14 +87,11 @@ function compactTodoHud(
         agents.essential,
       ]
     : [head, [progress]];
-  return {
-    todo: compactHud({
-      heads,
-      ...(summary.current === undefined ? {} : { detail: summary.current }),
-      hints,
-    }),
-    checklist: jsx("checklist", { phases, mode: "hud", role: "omp.hud.todo" }, "todo"),
-  };
+  return compactHud({
+    heads,
+    ...(summary.current === undefined ? {} : { detail: summary.current }),
+    hints,
+  });
 }
 
 interface CompactSubagentState {
@@ -164,21 +159,16 @@ export const compactLiveHudRenderer: LiveHudRenderer = {
     const summarizeAgents = state.agentsMode !== "off" && !state.agentsExpanded;
     const agents = summarizeAgents ? compactSubagentState(state.sessions) : undefined;
     const hubKey = state.agentsHubKey;
-    const phases =
-      state.todoHidden || state.todoExpanded
-        ? []
-        : state.phases.filter((phase) => phase.tasks.length > 0);
-    if (phases.length > 0) {
+    if (
+      !state.todoHidden &&
+      !state.todoExpanded &&
+      state.phases.some((p) => p.tasks.length)
+    ) {
       const isMatched = (todo: { content: string }) =>
         state.activeDescriptions.length > 0 &&
         todoMatchesAnyDescription(todo.content, state.activeDescriptions);
       return {
-        ...compactTodoHud(
-          summarizeTodos(phases, isMatched),
-          checklistWithNotes(phases, isMatched),
-          agents,
-          hubKey,
-        ),
+        todo: compactTodoHud(summarizeTodos(state.phases, isMatched), agents, hubKey),
         ...(summarizeAgents && { subagents: null }),
       };
     }

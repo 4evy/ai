@@ -26,8 +26,7 @@
   },
   "patchedDependencies": {
     "@oh-my-pi/pi-coding-agent@19.4.9": "apps/omp/runtime/npm/agent/agent.patch",
-    "@oh-my-pi/pi-tui@19.4.9": "apps/omp/runtime/npm/tui/tui.patch",
-    "@oh-my-pi/pi-utils@19.4.9": "apps/omp/runtime/npm/utils/utils.patch"
+    "@oh-my-pi/pi-tui@19.4.9": "apps/omp/runtime/npm/tui/tui.patch"
   },
   "overrides": {
     "puppeteer-core": "26.0.0"

@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { attempt, run } from "@ai/runtime/effect/effect";
 import { downloadFile } from "@ai/runtime/effect/http/http";
 import { TempDir, withFileLock } from "@oh-my-pi/pi-utils";
-import { extractArchive, openArchive } from "@oh-my-pi/pi-utils/ar";
+import { extractArchive, openArchive } from "@oh-my-pi/pi-utils/ar/open";
 import { Effect } from "effect";
 import {
   ARTIFACT,

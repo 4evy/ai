@@ -3,9 +3,7 @@ import {
   type TodoItem,
 } from "@oh-my-pi/pi-coding-agent/tools/details/todo";
 import { flattenLine } from "@oh-my-pi/pi-tui/text/sanitize";
-import { replaceTabs } from "@oh-my-pi/pi-tui/text/width";
 import { sanitizeText } from "@oh-my-pi/pi-utils";
-import type { TspChecklistItem, TspChecklistPhase } from "@oh-my-pi/pi-wire";
 
 export interface TodoSummary {
   total: number;
@@ -43,35 +41,4 @@ export function summarizeTodos(
     closed,
     current: current ? flattenLine(sanitizeText(current.content)) : undefined,
   };
-}
-
-const CHECKLIST_STATUS: Record<TodoItem["status"], TspChecklistItem["status"]> = {
-  pending: "pending",
-  in_progress: "active",
-  completed: "done",
-  abandoned: "dropped",
-};
-
-/** Include the latest note in each checklist item and fold closed phases */
-export function checklistWithNotes(
-  phases: readonly { readonly name: string; readonly tasks: readonly TodoItem[] }[],
-  isMatched: (task: TodoItem) => boolean = () => false,
-): TspChecklistPhase[] {
-  return phases.map((phase, p) => ({
-    id: `p${p}`,
-    title: replaceTabs(sanitizeText(phase.name)),
-    items: phase.tasks.map((task, t) => {
-      const note = task.notes?.at(-1);
-      return {
-        id: `p${p}.${t}`,
-        text: replaceTabs(sanitizeText(task.content)),
-        status:
-          task.status === "pending" && isMatched(task)
-            ? "active"
-            : CHECKLIST_STATUS[task.status],
-        ...(note !== undefined && { note: replaceTabs(sanitizeText(note)) }),
-      };
-    }),
-    collapsed: phase.tasks.length > 0 && phase.tasks.every(isClosedTodo),
-  }));
 }

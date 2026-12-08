@@ -23,10 +23,8 @@ export default function quick(api: ExtensionAPI) {
   api.registerCommand("quick", {
     description: "Start a fresh GPT-6 Luna chat without changing the startup model",
     handler: async (_args, ctx) => {
-      const model = ctx.models
-        .list()
-        .find((candidate) => candidate.provider === PROVIDER && candidate.id === MODEL);
-      if (!model) {
+      const model = ctx.models.resolve(`${PROVIDER}/${MODEL}`);
+      if (model?.provider !== PROVIDER || model.id !== MODEL) {
         ctx.ui.notify(`Quick model is unavailable: ${PROVIDER}/${MODEL}`, "error");
         return;
       }

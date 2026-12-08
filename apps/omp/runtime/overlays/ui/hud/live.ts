@@ -19,7 +19,6 @@ export interface LiveHudState extends LiveHudAgents {
 
 export interface LiveHudPresentation {
   readonly todo?: JSXNode;
-  readonly checklist?: JSXNode;
   /** Null suppresses the stock list when the agents share the todo row */
   readonly subagents?: Exclude<JSXNode, undefined>;
 }
@@ -37,19 +36,4 @@ export const getLiveHudRenderer: Accessor<LiveHudRenderer | undefined> = rendere
 
 export function setLiveHudRenderer(next: LiveHudRenderer | undefined): void {
   renderer.set(next);
-}
-
-const activeDescriptions = signal<readonly string[]>([]);
-
-export const getLiveHudTodoDescriptions: Accessor<readonly string[]> =
-  activeDescriptions;
-
-export function setLiveHudTodoDescriptions(descriptions: readonly string[]): void {
-  const current = activeDescriptions.peek();
-  if (
-    current.length === descriptions.length &&
-    current.every((text, i) => text === descriptions[i])
-  )
-    return;
-  activeDescriptions.set(descriptions);
 }

@@ -1,9 +1,6 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 import { todoMatchesAnyDescription } from "@oh-my-pi/pi-coding-agent/tools/details/todo";
-import {
-  getLiveHudTodoDescriptions,
-  setLiveHudRenderer,
-} from "@oh-my-pi/pi-coding-agent/ui/dock/live-hud";
+import { setLiveHudRenderer } from "@oh-my-pi/pi-coding-agent/ui/dock/live-hud";
 import { setStatusLinePresentation } from "@oh-my-pi/pi-coding-agent/ui/status/presentation";
 import {
   defineToolLook,
@@ -13,7 +10,10 @@ import {
 import "@oh-my-pi/pi-coding-agent/ui/styles/tools/todo";
 import { createEvalRenderer } from "@oh-my-pi/pi-coding-agent/ui/tools/eval";
 import { registerToolPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/registry";
-import { todoPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/todo";
+import {
+  getActiveTodoDescriptions,
+  todoPresenter,
+} from "@oh-my-pi/pi-coding-agent/ui/tools/todo";
 import { truncate } from "@oh-my-pi/pi-tui/text/width";
 import { compactStatusLine } from "../../lib/compact/billing";
 import { compactEvalHistory } from "../../lib/compact/eval/history";
@@ -58,7 +58,7 @@ const compactTodoPresenter: typeof todoPresenter = {
     if (state.expanded || result.isError) return stock;
     const phases = result.details?.phases;
     if (!phases?.some((phase) => phase.tasks.length > 0)) return stock;
-    const descriptions = getLiveHudTodoDescriptions();
+    const descriptions = getActiveTodoDescriptions();
     const summary = summarizeTodos(phases, (task) =>
       todoMatchesAnyDescription(task.content, descriptions),
     );
