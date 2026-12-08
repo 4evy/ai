@@ -145,11 +145,8 @@ export function validateRuntime(root: string, artifact: RuntimeArtifact) {
   return run(validateRuntimeEffect(root, artifact));
 }
 
-const isInstalled = Effect.fnUntraced(function* (
-  root: string,
-  artifact: RuntimeArtifact,
-) {
-  return yield* Effect.gen(function* () {
+const isInstalled = Effect.fnUntraced(
+  function* (root: string, artifact: RuntimeArtifact) {
     if (
       !isDeepStrictEqual(
         yield* attempt(() => Bun.file(join(root, "complete.json")).json()),
@@ -159,8 +156,9 @@ const isInstalled = Effect.fnUntraced(function* (
       return false;
     yield* validateRuntimeEffect(root, artifact);
     return true;
-  }).pipe(Effect.catch(() => Effect.succeed(false)));
-});
+  },
+  Effect.orElseSucceed(() => false),
+);
 
 const installLockedRuntimeEffect = Effect.fnUntraced(function* (
   root: string,

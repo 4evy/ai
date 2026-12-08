@@ -56,7 +56,7 @@ export function tcpProbe(
         reason: `Connected to ${ready.host}:${ready.port}`,
       }),
     ),
-  ).pipe(Effect.catch((error) => Effect.succeed(networkFailure(error))));
+  ).pipe(Effect.orElseSucceed(networkFailure));
 }
 
 export function httpProbe(
@@ -101,8 +101,5 @@ export function httpProbe(
           ? "HTTP body match was not found within the 64 KiB limit"
           : "HTTP body did not contain the required text",
     };
-  }).pipe(
-    Effect.scoped,
-    Effect.catch((error) => Effect.succeed(networkFailure(error))),
-  );
+  }).pipe(Effect.scoped, Effect.orElseSucceed(networkFailure));
 }

@@ -263,9 +263,9 @@ export class JobSupervisor {
           scopedSocket({
             port: job.spec.ready?.port ?? 0,
             host: job.spec.ready?.host ?? "127.0.0.1",
-          }).pipe(Effect.as(true)),
+          }),
         ).pipe(
-          Effect.catch(() => Effect.succeed(false)),
+          Effect.isSuccess,
           Effect.timeoutOrElse({ duration: 250, orElse: () => Effect.succeed(false) }),
           Effect.tap((ready) =>
             Effect.sync(() => {

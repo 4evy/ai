@@ -91,13 +91,11 @@ class ReadinessWait {
 
   private attempt(probe: Probe) {
     return probe.observe.pipe(
-      Effect.catch((error) =>
-        Effect.succeed({
-          ready: false,
-          fatal: true,
-          reason: errorMessage(error),
-        }),
-      ),
+      Effect.orElseSucceed((error) => ({
+        ready: false,
+        fatal: true,
+        reason: errorMessage(error),
+      })),
       Effect.timeoutOrElse({
         duration: ATTEMPT_MS,
         orElse: () =>
@@ -152,20 +150,18 @@ class ReadinessWait {
   private childExit() {
     const { context } = this;
     return attempt(() => context.exited).pipe(
-      Effect.map((code) =>
-        this.result(
-          "failed",
-          `Managed child exited with code ${code} before readiness`,
-        ),
-      ),
-      Effect.catch((error) =>
-        Effect.succeed(
+      Effect.match({
+        onSuccess: (code) =>
+          this.result(
+            "failed",
+            `Managed child exited with code ${code} before readiness`,
+          ),
+        onFailure: (error) =>
           this.result(
             "failed",
             `Managed child exit observation failed: ${errorMessage(error)}`,
           ),
-        ),
-      ),
+      }),
     );
   }
 

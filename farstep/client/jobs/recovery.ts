@@ -265,7 +265,7 @@ export class JobRoutes<Scope extends JobScope, Connection> {
                   !launch ||
                   (known.canLaunch &&
                     (yield* attempt(() => known.isCurrent()).pipe(
-                      Effect.catch(() => Effect.succeed(false)),
+                      Effect.orElseSucceed(() => false),
                     )));
                 if (known && !reusable) {
                   this.#forget(known);

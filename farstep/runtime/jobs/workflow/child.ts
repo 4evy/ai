@@ -167,7 +167,7 @@ export class WorkflowChild implements RunningChild {
         this.#tracked,
         (reference) =>
           attempt(() => reference.waitForExit({ timeoutMs: 5000 })).pipe(
-            Effect.catch(() => Effect.succeed(false)),
+            Effect.orElseSucceed(() => false),
           ),
         { concurrency: "unbounded" },
       );
