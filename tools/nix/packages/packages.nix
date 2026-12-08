@@ -1,6 +1,9 @@
 {
   bun2nix,
   crane,
+  ghidra-nix,
+  home-manager,
+  nixpkgs,
   rustFor,
 }:
 pkgs:
@@ -41,7 +44,15 @@ let
       farstep-javascript = self.callPackage ../../../farstep/nix/javascript.nix { };
       farstep-modules = self.farstep-javascript.modules;
       ai-app-modules = self.ai-javascript.modules;
-      ai-tools = self.callPackage ../../runtime/runtime.nix { };
+      ghidra-suite = import ./ghidra.nix {
+        inherit
+          pkgs
+          ghidra-nix
+          home-manager
+          nixpkgs
+          ;
+      };
+      ai-tools = self.callPackage ../../runtime/bundle.nix { };
       farstep = self.callPackage ../../../farstep {
         farstep-sky = self.farstep-sky or null;
       };

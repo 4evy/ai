@@ -1,4 +1,8 @@
-{ lib, host }:
+{
+  lib,
+  host,
+  ghidra,
+}:
 let
   rule = action: resource: effect: { inherit action resource effect; };
 in
@@ -49,6 +53,15 @@ in
     };
     mcp = {
       servers = {
+        ghidra = {
+          type = "local";
+          command = [ ghidra.command ];
+          disabled = false;
+          timeout = {
+            catalog = ghidra.startupTimeout * 1000;
+            execution = 1800000;
+          };
+        };
         lldb = {
           type = "local";
           command = [
@@ -61,16 +74,6 @@ in
           };
         };
       }
-      // lib.attrsets.mapAttrs (_: server: {
-        type = "local";
-        command = [ server.command ] ++ server.args;
-        environment = server.env;
-        disabled = !server.enabled;
-        timeout = {
-          catalog = 60000;
-          execution = 1800000;
-        };
-      }) (import ./ghidra/ghidra.nix { inherit lib host; })
       // lib.attrsets.optionalAttrs ((host.farstep or "") != "") (
         lib.attrsets.mapAttrs (_: server: {
           type = "local";

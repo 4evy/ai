@@ -36,7 +36,7 @@ in
 
       packages = packages // {
         ai-configs = pkgs.callPackage ../../../config/settings/generate/generate.nix {
-          configs = mkSettings { };
+          configs = mkSettings { ghidra = packages.ghidra-suite; };
         };
         default = lib.mkDefault config.packages.ai-tools;
       };

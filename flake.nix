@@ -13,6 +13,10 @@
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst";
     crane.url = "github:ipetkov/crane";
+    ghidra-nix = {
+      url = "github:4evy/ghidra-nix";
+      inputs.flake-parts.follows = "flake-parts";
+    };
     bun2nix = {
       url = "github:nix-community/bun2nix";
       inputs = {

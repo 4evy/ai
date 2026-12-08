@@ -1,4 +1,4 @@
-{ lib, host }:
+{ ghidra }:
 {
   config = {
     modelRoles = {
@@ -37,15 +37,13 @@
       };
     };
   };
-  mcp.mcpServers = lib.attrsets.mapAttrs (
-    _: server:
-    server
-    // {
-      startup = "manual";
-      shutdown = "agent_end";
-      timeout = 1800000;
-    }
-  ) (import ./ghidra/ghidra.nix { inherit lib host; });
+  mcp.mcpServers.ghidra = {
+    inherit (ghidra) command;
+    enabled = true;
+    startup = "manual";
+    shutdown = "agent_end";
+    timeout = 1800000;
+  };
   keybindings = {
     "app.editor.external" = [
       "ctrl+x"

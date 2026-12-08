@@ -4,6 +4,7 @@
   bun,
   makeBinaryWrapper,
   ai-javascript,
+  ghidra-suite,
   nix,
   bash,
   curl,
@@ -65,6 +66,12 @@ stdenvNoCC.mkDerivation {
         --set OPENCODE_DISABLE_AUTOUPDATE true \
         --set AI_TOOLS_WRAPPER_BIN "$out/bin/${name}" \
         --prefix PATH : ${lib.strings.escapeShellArg runtimePath} \
+        ${
+          lib.strings.optionalString (name == "omp") (
+            "--set JAVA_HOME ${lib.escapeShellArg ghidra-suite.runtimeEnvironment.JAVA_HOME} "
+            + "--prefix PI_CONFIG_FILES : ${lib.escapeShellArg ghidra-suite.runtimeEnvironment.PI_CONFIG_FILES}"
+          )
+        } \
         ${lib.strings.optionalString stdenv.hostPlatform.isLinux "--prefix NIX_LD_LIBRARY_PATH : ${lib.strings.escapeShellArg nativeLibraries}"} \
         ${lib.strings.optionalString (
           stdenv.hostPlatform.isLinux && name == "omp"

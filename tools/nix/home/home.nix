@@ -24,6 +24,7 @@ let
       ${lib.strings.escapeShellArg resources} ${lib.strings.escapeShellArg codexHome} "$@"
   '';
   settings = mkSettings {
+    ghidra = packages.ghidra-suite;
     host = {
       os = if pkgs.stdenv.hostPlatform.isDarwin then "darwin" else "linux";
       inherit (config.home) homeDirectory;
@@ -55,6 +56,10 @@ in
       inherit settings;
       # Defaults apply to leaves so a user can override one setting independently
       inherit defaults;
+    };
+    programs.mcp = lib.modules.mkIf cfg.claude.enable {
+      enable = lib.mkDefault true;
+      servers.ghidra.command = lib.mkDefault packages.ghidra-suite.command;
     };
     home.packages = lib.modules.mkIf aiBundleEnabled [ cfg.package ];
   };

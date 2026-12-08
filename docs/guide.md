@@ -541,15 +541,14 @@ and `chatgpt`. The extensions and KDE bridge are Linux-only.
   after launcher environment changes. Check Sky archives and checksums in
   [pins.json](../farstep/runtime/sky/runtime/pins.json): platform releases
   are independent, so matching version strings don't prove matching artifacts.
-- **Ghidra:** use [ghidra-nix] for Ghidra, extensions, MCP servers, and
-  `ghidra-*` AI launchers. Configure `programs.ghidra` on Linux or macOS;
-  use WSL on Windows. `ai ghidra` and `programs.ai.ghidra` no longer exist.
-  For macOS shared caches, import the Mach-O from `ipsw dyld extract`.
-  For OMP `read` and `dsm`, use `ghidra-omp` with native runtime selection;
-  older launchers only configure MCP. For ordinary MCP clients, set
-  `programs.ai.host.ghidraBridge` to the configured profile's
-  `programs.ghidra.ai.enabledServers.ghidra.command`. The `ai` module
-  doesn't start another backend.
+- **Ghidra:** the AI package includes the [ghidra-nix] suite on Linux and
+  macOS; use WSL on Windows. `programs.ai.enable` installs it and wires its
+  on-demand MCP bridge into the clients. No separate flake input, service,
+  or host command is needed. The packaged `omp` uses the suite's Ghidra,
+  JDK, and Python for native `read` analysis views and `dsm`. MCP projects
+  remain separate from native OMP databases. Use `ghidra-omp` for the
+  upstream launcher's additional MCP servers and instructions. For macOS
+  shared caches, import the Mach-O from `ipsw dyld extract`.
 
 [ghidra-nix]: https://redirect.github.com/4evy/ghidra-nix
 

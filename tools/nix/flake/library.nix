@@ -13,7 +13,13 @@ in
   flake.lib = {
     inherit mkSettings rustFor;
     packagesFor = import ../packages/packages.nix {
-      inherit (inputs) bun2nix crane;
+      inherit (inputs)
+        bun2nix
+        crane
+        ghidra-nix
+        home-manager
+        nixpkgs
+        ;
       inherit rustFor;
     };
     mkConfigs =
@@ -23,9 +29,12 @@ in
         overrides ? { },
       }:
       withSystem system (
-        { pkgs, ... }:
+        { pkgs, config, ... }:
         pkgs.callPackage ../../../config/settings/generate/generate.nix {
-          configs = mkSettings { inherit host overrides; };
+          configs = mkSettings {
+            inherit host overrides;
+            ghidra = config.packages.ghidra-suite;
+          };
         }
       );
   };

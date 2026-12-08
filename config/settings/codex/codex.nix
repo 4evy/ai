@@ -1,14 +1,16 @@
-{ lib, host }:
+{
+  lib,
+  host,
+  ghidra,
+}:
 let
-  ghidra = lib.attrsets.mapAttrs (
-    _: server:
-    server
-    // {
-      startup_timeout_sec = 60;
-      tool_timeout_sec = 1800;
-      default_tools_approval_mode = "approve";
-    }
-  ) (import ../ghidra/ghidra.nix { inherit lib host; });
+  ghidraServer.ghidra = {
+    inherit (ghidra) command;
+    enabled = true;
+    startup_timeout_sec = ghidra.startupTimeout;
+    tool_timeout_sec = 1800;
+    default_tools_approval_mode = "approve";
+  };
   darwin = (host.os or "") == "darwin";
   resources = host.chatgptResources or "";
   nodeRepl = host.nodeRepl or "";
@@ -91,13 +93,13 @@ let
   profile =
     name: rule:
     lib.attrsets.recursiveUpdate (import (./. + "/${name}.nix")) {
-      mcp_servers = lib.attrsets.mapAttrs (_: _: rule) (ghidra // lldb // node // farstep);
+      mcp_servers = lib.attrsets.mapAttrs (_: _: rule) (ghidraServer // lldb // node // farstep);
     };
 in
 {
   config = lib.attrsets.recursiveUpdate (import ./base.nix) (
     {
-      mcp_servers = ghidra // lldb // node // farstep;
+      mcp_servers = ghidraServer // lldb // node // farstep;
     }
     // lib.attrsets.optionalAttrs darwin {
       computer_use.default_app_access = "allow";

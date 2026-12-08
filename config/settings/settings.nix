@@ -1,13 +1,14 @@
 {
   lib,
+  ghidra,
   host ? { },
   overrides ? { },
 }:
 let
   claude = import ./claude/claude.nix;
-  codex = import ./codex/codex.nix { inherit lib host; };
-  omp = import ./omp.nix { inherit lib host; };
-  opencode = import ./opencode.nix { inherit lib host; };
+  codex = import ./codex/codex.nix { inherit lib host ghidra; };
+  omp = import ./omp.nix { inherit ghidra; };
+  opencode = import ./opencode.nix { inherit lib host ghidra; };
   file = format: settings: {
     inherit format settings;
     private = true;
