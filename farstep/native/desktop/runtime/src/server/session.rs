@@ -76,7 +76,7 @@ impl SessionOperations {
             self.channel.shared.sessions.fetch_sub(1, Ordering::AcqRel);
         }
         let _profile = self.channel.shared.profiles.lock().await;
-        let next = match self
+        let next = self
             .channel
             .shared
             .backend
@@ -87,13 +87,9 @@ impl SessionOperations {
                 &self.channel.shared.state,
             )
             .await
-        {
-            Ok(session) => session,
-            Err(error) => {
+            .inspect_err(|_| {
                 control.take();
-                return Err(error);
-            }
-        };
+            })?;
         let result = json!({
             "status": "ok",
             "sessionId": next.id(),
@@ -112,7 +108,20 @@ impl SessionOperations {
             request.session_id.as_deref(),
             "Capture session is not owned by this channel",
         )?;
-        if session.is_none() {
+        let active = if let Some(active) = session.as_mut() {
+            if request
+                .source
+                .as_ref()
+                .is_some_and(|s| active.source() != s)
+            {
+                return Err(Failure::new(
+                    "invalid-request",
+                    "Requested source differs from the owned session; release this channel's \
+                     session before capturing another source",
+                ));
+            }
+            active
+        } else {
             let _gate = self
                 .channel
                 .shared
@@ -126,22 +135,10 @@ impl SessionOperations {
                 .backend
                 .create_session(source, false, None, &self.channel.shared.state)
                 .await?;
-            *session = Some(next);
+            let active = session.insert(next);
             self.channel.shared.sessions.fetch_add(1, Ordering::AcqRel);
-        } else if request
-            .source
-            .as_ref()
-            .is_some_and(|source| session.as_ref().is_some_and(|s| s.source() != source))
-        {
-            return Err(Failure::new(
-                "invalid-request",
-                "Requested source differs from the owned session; release this channel's session \
-                 before capturing another source",
-            ));
-        }
-        let active = session
-            .as_mut()
-            .ok_or_else(|| Failure::new("closed-session", "No capture session"))?;
+            active
+        };
         active.capture().await
     }
 

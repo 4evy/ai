@@ -14,8 +14,7 @@ pub struct BoundedIo<T> {
     inner: T,
     count: usize,
     limit: usize,
-    closed: CancellationToken,
-    _close_guard: DropGuard,
+    closed: DropGuard,
 }
 
 impl<T> BoundedIo<T> {
@@ -24,8 +23,7 @@ impl<T> BoundedIo<T> {
             inner,
             count: 0,
             limit,
-            _close_guard: closed.clone().drop_guard(),
-            closed,
+            closed: closed.drop_guard(),
         }
     }
 
@@ -34,7 +32,7 @@ impl<T> BoundedIo<T> {
         for segment in buffer.split_inclusive(|byte| *byte == b'\n') {
             let payload = segment.strip_suffix(b"\n").unwrap_or(segment);
             if payload.len() > self.limit.saturating_sub(count) {
-                self.closed.cancel();
+                self.closed.token().cancel();
                 return Err(io::Error::new(io::ErrorKind::InvalidData, message));
             }
             count = if payload.len() < segment.len() {
@@ -57,9 +55,9 @@ impl<T: AsyncRead + Unpin> AsyncRead for BoundedIo<T> {
         Pin::new(&mut self.inner)
             .poll_read(cx, buffer)
             .map(|result| {
-                result.inspect_err(|_| self.closed.cancel())?;
+                result.inspect_err(|_| self.closed.token().cancel())?;
                 if buffer.filled().len() == before && buffer.remaining() != 0 {
-                    self.closed.cancel();
+                    self.closed.token().cancel();
                 }
                 // AsyncRead must leave the filled length unchanged on error
                 self.count = self
@@ -80,7 +78,7 @@ impl<T: AsyncWrite + Unpin> AsyncWrite for BoundedIo<T> {
         Pin::new(&mut self.inner)
             .poll_write(cx, buffer)
             .map(|result| {
-                let written = result.inspect_err(|_| self.closed.cancel())?;
+                let written = result.inspect_err(|_| self.closed.token().cancel())?;
                 self.count = if written == buffer.len() {
                     next
                 } else {
@@ -93,12 +91,12 @@ impl<T: AsyncWrite + Unpin> AsyncWrite for BoundedIo<T> {
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         Pin::new(&mut self.inner)
             .poll_flush(cx)
-            .map(|result| result.inspect_err(|_| self.closed.cancel()))
+            .map(|result| result.inspect_err(|_| self.closed.token().cancel()))
     }
 
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         Pin::new(&mut self.inner)
             .poll_shutdown(cx)
-            .map(|result| result.inspect_err(|_| self.closed.cancel()))
+            .map(|result| result.inspect_err(|_| self.closed.token().cancel()))
     }
 }
