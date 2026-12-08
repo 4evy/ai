@@ -28,7 +28,7 @@ export function validateEnvironment(
     )
   )
     throw new Error(`${kind} identity environment must match the gateway`);
-  if (!v.safeParse(jobEnvironmentSchema, changes).success)
+  if (!v.is(jobEnvironmentSchema, changes))
     throw new Error(
       `${kind} environment overrides must use allowed names and bounded NUL-free values`,
     );

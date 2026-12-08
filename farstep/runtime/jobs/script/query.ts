@@ -34,18 +34,13 @@ export class Query<A, E = never, R = never> {
   pick<const Keys extends readonly (keyof A)[]>(
     ...keys: Keys
   ): Query<Pick<A, Keys[number]>, E, R> {
-    return this.select((row) => {
-      // Define own properties even for selected keys such as "__proto__"
-      const selected = {} as Pick<A, Keys[number]>;
-      for (const key of keys)
-        Object.defineProperty(selected, key, {
-          value: row[key],
-          enumerable: true,
-          writable: true,
-          configurable: true,
-        });
-      return selected;
-    });
+    return this.select(
+      (row) =>
+        Object.fromEntries(keys.values().map((key) => [key, row[key]])) as Pick<
+          A,
+          Keys[number]
+        >,
+    );
   }
 
   decode<S extends Schema.Constraint>(

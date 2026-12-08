@@ -325,7 +325,7 @@ export function connectPipeline(
         if (!sink.destroyed && !sink.writableEnded) sink.end();
       } catch (error) {
         source.destroy();
-        if (signal.aborted) throw signal.reason;
+        signal.throwIfAborted();
         if (failure !== undefined) throw failure;
         if (!ended.signal.aborted && (!descriptor(error) || error.code !== "EPIPE"))
           throw error;
