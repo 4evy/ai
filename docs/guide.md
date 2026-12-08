@@ -38,11 +38,11 @@ nix develop .#blaze -c blaze test -p farstep-protocol --workers 2
 ```
 
 The [pinned Blaze release][blaze-release] has no x86-64 binary. Its shell
-adds missing records to `~/.blaze/v2/toolchain`. Blaze's compiler cannot
+adds missing records to `~/.blaze/toolchain`. Blaze's compiler cannot
 check the full macOS workspace (Swift bridge build scripts and `rmcp` macro
 expansions). Use Cargo for definitive checks and Nix for releases.
 
-[blaze-release]: https://redirect.github.com/indexable-inc/blaze/releases/tag/v0.20261127.0
+[blaze-release]: https://redirect.github.com/indexable-inc/blaze/releases/tag/v0.20261203.1
 
 ### Find a command
 

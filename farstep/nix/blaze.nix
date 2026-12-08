@@ -10,22 +10,22 @@ let
     mkShell
     ;
   inherit (stdenv.hostPlatform) system isLinux;
-  version = "0.20261127.0";
+  version = "0.20261203.1";
   releases = {
     aarch64-darwin = {
       target = "aarch64-apple-darwin";
-      hash = "sha256:6609cacfd2256545e37f6850aaf4c39a8fe38616641c3cc450f6ad3776ada62e";
+      hash = "sha256:411745821a802ffecf76cb6803395199a07c8e457a41119f71f2903427e00492";
     };
     aarch64-linux = {
       target = "aarch64-unknown-linux-gnu";
-      hash = "sha256:0596aa141016ef068ae3cf9191881f9661d6a824cbc561267df4eb54a401fbc9";
+      hash = "sha256:997fd38cd2fc1ddbd280fe118a5c873a12f277d9fd7b312ab14bc06b6af04d2a";
     };
   };
   release = releases.${system};
   blaze = stdenvNoCC.mkDerivation {
     pname = "rust-blaze";
     inherit version;
-    # This v2 release ships the shelf; the upstream flake's build script is missing
+    # The release archive includes the content-addressed toolchain shelf
     src = fetchurl {
       url = "https://github.com/indexable-inc/blaze/releases/download/v${version}/blaze-v${version}-${release.target}.tar.xz";
       inherit (release) hash;
@@ -61,7 +61,7 @@ lib.optionalAttrs (releases ? ${system}) {
     shellHook = ''
       (
         # Publish complete records without replacing the user's existing shelf
-        shelf="$HOME/.blaze/v2/toolchain"
+        shelf="$HOME/.blaze/toolchain"
         mkdir -p "$shelf" || exit 1
         pending=
         trap 'if [[ -n "$pending" ]]; then rm -f -- "$pending"; fi' EXIT
