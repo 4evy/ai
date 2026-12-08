@@ -42,14 +42,13 @@ impl Browser {
     fn launch(&mut self, executable: &str) -> Result<(DevTools, Snapshot)> {
         let state = state()?;
         protect_directory(&state)?;
-        let mut profile = tempfile::Builder::new()
+        // Never delete a profile still used by a browser after a helper crash
+        let profile = tempfile::Builder::new()
             .prefix("workspace-")
+            .disable_cleanup(true)
             .tempdir_in(&state)
             .map_err(failure)?;
-        // Retain the directory on an abnormal helper exit; never delete a
-        // profile that may still be used by a live GUI process
-        profile.disable_cleanup(true);
-        let arguments = vec![
+        let arguments = [
             format!("--user-data-dir={}", profile.path().display()),
             "--no-startup-window".into(),
             "--no-first-run".into(),
@@ -77,8 +76,7 @@ impl Browser {
     pub(super) fn stop(&mut self) -> Result<()> {
         self.devtools.take();
         if let Some(child) = &mut self.child {
-            let group = rustix::process::Pid::from_raw(child.id() as i32)
-                .ok_or_else(|| failure("Owned browser has no process group"))?;
+            let group = rustix::process::Pid::from_child(child);
             let _ = rustix::process::kill_process_group(group, rustix::process::Signal::TERM);
             std::thread::sleep(BROWSER_STOP_GRACE);
             let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);

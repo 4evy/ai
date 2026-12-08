@@ -73,14 +73,13 @@ fn report(value: &Value) -> Result<()> {
 pub async fn host(id: &str, uri: &str) -> Result<()> {
     let mut browser = Browser::default();
     let mut input = process::owner_input()?;
-    let mut byte = [0];
     let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
         .map_err(failure)?;
     let mut interrupt = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())
         .map_err(failure)?;
     let result = tokio::select! {
         result = prepare(uri, &mut browser) => result,
-        _ = input.read(&mut byte) => Err(prerequisite("Workspace owner disconnected before readiness")),
+        _ = input.read_u8() => Err(prerequisite("Workspace owner disconnected before readiness")),
         _ = terminate.recv() => Err(prerequisite("Workspace launch was terminated")),
         _ = interrupt.recv() => Err(prerequisite("Workspace launch was interrupted")),
     };
@@ -90,7 +89,7 @@ pub async fn host(id: &str, uri: &str) -> Result<()> {
                 &json!({"status": "ok", "workspaceId": id, "space": browser.space, "pid": browser.pid()}),
             )?;
             tokio::select! {
-                _ = input.read(&mut byte) => {},
+                _ = input.read_u8() => {},
                 _ = terminate.recv() => {},
                 _ = interrupt.recv() => {},
             }

@@ -1,30 +1,22 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
+use apple_cf::cg::Display as CGDisplay;
 use axuielement::ax_ui_element::AXUIElement;
 use backon::BlockingRetryable;
-use core_foundation::base::TCFType;
-use core_foundation::string::CFString;
-use core_foundation::uuid::{CFUUIDCreateString, CFUUIDRef};
-use core_graphics::display::CGDisplay;
-use farstep_protocol::{Failure, Result};
+use farstep_protocol::Result;
 use objc2_app_kit::NSRunningApplication;
 use objc2_foundation::{NSProcessInfo, NSString};
 
 use super::super::prerequisite;
 use super::SPACE_WAIT;
-use super::api::{empty, owned, topology};
+use super::api::{empty, topology};
 use super::model::{CreatedSpace, Display, OwnedSpace, Removal};
 
 const WINDOW_MANAGER_MAJOR_VERSION: isize = 27;
 const MISSION_ROOT_DEPTH: usize = 2;
 const SPACE_CONTROL_DEPTH: usize = 3;
 const MISSION_CONTROL_ANIMATION: Duration = Duration::from_millis(500);
-
-#[link(name = "ApplicationServices", kind = "framework")]
-unsafe extern "C" {
-    fn CGDisplayCreateUUIDFromDisplayID(display: u32) -> CFUUIDRef;
-}
 
 fn children(element: &AXUIElement) -> Vec<AXUIElement> {
     element.children().unwrap_or_default()
@@ -79,23 +71,12 @@ fn mission_root(application: &AXUIElement) -> Option<AXUIElement> {
 }
 
 pub(super) fn wait_for<T>(mut inspect: impl FnMut() -> Result<Option<T>>) -> Result<Option<T>> {
-    enum Readiness {
-        Pending,
-        Failed(Failure),
-    }
-    (|| {
-        inspect()
-            .map_err(Readiness::Failed)?
-            .ok_or(Readiness::Pending)
-    })
-    .retry(SPACE_WAIT)
-    .when(|error| matches!(error, Readiness::Pending))
-    .call()
-    .map(Some)
-    .or_else(|error| match error {
-        Readiness::Pending => Ok(None),
-        Readiness::Failed(error) => Err(error),
-    })
+    // Only absence retries; an inspection failure is already a final result
+    (|| inspect().transpose().ok_or(()))
+        .retry(SPACE_WAIT)
+        .call()
+        .ok()
+        .transpose()
 }
 
 fn toggle() -> bool {
@@ -172,33 +153,25 @@ fn display_element(root: &AXUIElement, identifier: &str) -> Option<AXUIElement> 
             ) else {
                 continue;
             };
-            let Ok(displays) = CGDisplay::active_displays() else {
-                continue;
-            };
-            for candidate in displays {
-                let bounds = CGDisplay::new(candidate).bounds();
-                if bounds.origin.x == origin.x
+            let Some(candidate) = CGDisplay::active().into_iter().find(|display| {
+                let bounds = display.bounds();
+                bounds.origin.x == origin.x
                     && bounds.origin.y == origin.y
                     && bounds.size.width == dimensions.width
                     && bounds.size.height == dimensions.height
-                {
-                    display = candidate;
-                    break;
-                }
-            }
+            }) else {
+                continue;
+            };
+            display = candidate.id();
         }
-        // SAFETY: Create returns an owned CFUUID for this valid display
-        let Some(uuid) = owned(unsafe { CGDisplayCreateUUIDFromDisplayID(display) }.cast()) else {
+        let Some(uuid) = CGDisplay::new(display).uuid() else {
             continue;
         };
-        // SAFETY: uuid is a live CFUUID; the returned string is owned
-        let name = owned(unsafe {
-            CFUUIDCreateString(std::ptr::null(), uuid.as_CFTypeRef().cast()).cast()
-        })?;
-        if name
-            .downcast::<CFString>()
-            .is_some_and(|name| name == identifier)
-            || identifier == "Main"
+        if identifier == "Main"
+            || uuid::Uuid::from_bytes(uuid.bytes())
+                .as_hyphenated()
+                .encode_upper(&mut uuid::Uuid::encode_buffer())
+                == identifier
         {
             return Some(element);
         }

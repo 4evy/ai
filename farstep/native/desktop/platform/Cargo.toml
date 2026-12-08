@@ -42,6 +42,7 @@ uuid = { workspace = true, features = ["v4"] }
 enigo.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
+apple-cf = { workspace = true, features = ["cg"] }
 serde = { workspace = true, features = ["derive"] }
 axuielement.workspace = true
 command-fds.workspace = true

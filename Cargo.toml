@@ -20,6 +20,7 @@ license = "MIT"
 [workspace.dependencies]
 # Refresh exact requirements with cargo upgrade --pinned --incompatible
 # Update transitive pins with cargo update
+apple-cf = { version = "=0.12.0", default-features = false }
 ashpd = { version = "=0.14.3", default-features = false }
 async-io = "=2.6.0"
 async-trait = "=0.1.92"

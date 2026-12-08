@@ -51,7 +51,7 @@ fn api() -> Result<&'static Container<Api>> {
         .ok_or_else(|| prerequisite("Required SkyLight Space APIs are unavailable"))
 }
 
-pub(super) fn owned(pointer: CFTypeRef) -> Option<CFType> {
+fn owned(pointer: CFTypeRef) -> Option<CFType> {
     if pointer.is_null() {
         None
     } else {
