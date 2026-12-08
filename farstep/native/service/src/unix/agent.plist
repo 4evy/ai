@@ -2,14 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
   <dict>
-    <!-- @MARKER@ -->
+    <!-- {marker} -->
     <key>Label</key>
-    <string>@NAME@</string>
+    <string>{name}</string>
     <key>ProgramArguments</key>
     <array>
-      <string>@BINARY@</string>
+      <string>{binary}</string>
       <string>run</string>
-      <string>@OWNER@</string>
+      <string>{owner}</string>
     </array>
     <key>RunAtLoad</key>
     <true/>

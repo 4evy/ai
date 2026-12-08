@@ -62,7 +62,7 @@ async fn output(mut stream: impl tokio::io::AsyncRead + Unpin) -> Result<(String
         .read_to_end(&mut bytes)
         .await?;
     let truncated = tokio::io::copy(&mut stream, &mut tokio::io::sink()).await? != 0;
-    Ok((String::from_utf8_lossy(&bytes).into_owned(), truncated))
+    Ok((String::from_utf8_lossy_owned(bytes), truncated))
 }
 
 async fn execute(command: String, cwd: String, timeout: u64) -> Result<Value> {
@@ -146,11 +146,10 @@ where
             } => execute(command, cwd, timeout).await,
         }
     };
-    let mut extra = [0];
     let result: Result<Value> = tokio::select! {
         _ = stop.cancelled() => return,
         // Exactly one request per connection; EOF or extra input cancels work
-        _ = read.read(&mut extra) => return,
+        _ = read.read_u8() => return,
         result = reply => result,
     };
     let value = match result {

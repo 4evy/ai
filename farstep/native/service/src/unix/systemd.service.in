@@ -1,12 +1,12 @@
-# @MARKER@
+# {marker}
 [Unit]
-Description=Farstep privileged system service for UID @OWNER@
+Description=Farstep privileged system service for UID {owner}
 After=local-fs.target
 
 [Service]
 Type=simple
 # Enter the distro shell's service domain before loading Nix ELF interpreters
-ExecStart=@SHELL@ --noprofile --norc -p -c 'exec @BINARY@ run @OWNER@'
+ExecStart={shell} --noprofile --norc -p -c 'exec {binary} run {owner}'
 Restart=on-failure
 RestartSec=2
 UMask=0077

@@ -1,16 +1,13 @@
 use std::path::PathBuf;
-#[cfg(target_os = "linux")]
-use std::process::Command;
-#[cfg(target_os = "macos")]
 use std::process::Command;
 
 use backon::{ConstantBuilder, Retryable};
 use serde_json::Value;
 
 use super::storage::{directory, marker};
-use super::{name, shell, socket, uid};
+use super::{name, socket, uid};
 #[cfg(target_os = "linux")]
-use super::{system_path, systemd};
+use super::{shell, system_path, systemd};
 use crate::Result;
 
 const HEALTH_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
@@ -59,28 +56,22 @@ pub(super) fn start(owner: &str) -> Result<()> {
 pub(super) fn definition(owner: &str) -> Result<String> {
     let binary = directory(owner).join("farstep-service");
     #[cfg(target_os = "linux")]
-    let template = include_str!("systemd.service.in");
+    let definition = format!(
+        include_str!("systemd.service.in"),
+        marker = marker(owner),
+        owner = owner,
+        shell = shell()?.display(),
+        binary = binary.display(),
+    );
     #[cfg(target_os = "macos")]
-    let template = include_str!("agent.plist");
-
-    // Expand source placeholders once so inserted paths remain literal
-    template
-        .split('@')
-        .enumerate()
-        .map(|(index, part)| {
-            if index % 2 == 0 {
-                return Ok(part.to_owned());
-            }
-            match part {
-                "MARKER" => Ok(marker(owner)),
-                "NAME" => Ok(name(owner)),
-                "BINARY" => Ok(binary.display().to_string()),
-                "SHELL" => Ok(shell()?.display().to_string()),
-                "OWNER" => Ok(owner.to_owned()),
-                _ => Err(format!("Unknown service template placeholder: {part}").into()),
-            }
-        })
-        .collect()
+    let definition = format!(
+        include_str!("agent.plist"),
+        marker = marker(owner),
+        name = name(owner),
+        binary = binary.display(),
+        owner = owner,
+    );
+    Ok(definition)
 }
 
 pub(super) fn labels(owner: &str) -> Result<()> {
@@ -95,7 +86,7 @@ pub(super) fn labels(owner: &str) -> Result<()> {
             .output()
         {
             Ok(output) if !output.status.success() => {
-                return Err(String::from_utf8_lossy(&output.stderr).into_owned().into());
+                return Err(String::from_utf8_lossy_owned(output.stderr).into());
             }
             Ok(_) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
