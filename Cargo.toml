@@ -28,7 +28,7 @@ backon = { version = "=1.7.0", default-features = false }
 base64 = "=0.23.1"
 bytes = "=1.12.2"
 clap = { version = "=4.6.10", default-features = false }
-command-fds = "=0.3.3"
+command-fds = "=0.3.4"
 core-foundation = "=0.10.1"
 core-graphics = "=0.25.0"
 derive_more = { version = "=2.1.1", default-features = false }
@@ -38,7 +38,7 @@ dlopen2 = { version = "=0.9.0", default-features = false, features = [
   "wrapper",
 ] }
 # Stay on git until the crates.io release uses windows 0.62
-enigo = { git = "https://github.com/enigo-rs/enigo", rev = "bdbbb413f60c2cb82f74e10411de74e77fc56ea2", default-features = false }
+enigo = { git = "https://github.com/enigo-rs/enigo", rev = "24beca2abfd89e2b2b291db90248e1a17e6f84c1", default-features = false }
 futures-util = "=0.3.34"
 gstreamer = "=0.25.4"
 gstreamer-app = "=0.25.2"
@@ -60,7 +60,7 @@ scopeguard = { version = "=1.2.0", default-features = false }
 # AXUIElement still needs apple-cf 0.11; 0.11.7 and 0.12.0 share a Swift bridge
 screencapturekit = "=12.0.1"
 serde = "=1.0.229"
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 smithay-client-toolkit = { version = "=0.21.1", default-features = false }
 tempfile = "=3.27.0"
 tokio = "=1.54.1"

@@ -38,8 +38,8 @@ let
   ];
   vendorDir = craneLib.vendorMultipleCargoDeps {
     cargoLockList = [ ../../../Cargo.lock ];
-    outputHashes."git+https://github.com/enigo-rs/enigo?rev=bdbbb413f60c2cb82f74e10411de74e77fc56ea2#bdbbb413f60c2cb82f74e10411de74e77fc56ea2" =
-      "sha256-uLEtXo8HfdNYgOvQR18LS6KGY48kYZBIvsY+NmBlIW4=";
+    outputHashes."git+https://github.com/enigo-rs/enigo?rev=24beca2abfd89e2b2b291db90248e1a17e6f84c1#24beca2abfd89e2b2b291db90248e1a17e6f84c1" =
+      "sha256-stNpylAsOuK08HZX5zef/3kUQ7K3qyNbFz1vR08D6H8=";
     overrideVendorCargoPackage =
       pkg: drv:
       if stdenv.hostPlatform.isDarwin && builtins.elem pkg.name swiftCrates then
