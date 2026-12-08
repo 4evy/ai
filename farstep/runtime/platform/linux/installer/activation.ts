@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, hash as digest, randomUUID } from "node:crypto";
 import { lstat, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -118,10 +118,7 @@ export async function stageDesktopFiles(
     staged.set(
       join(p.workspaceExtension, name),
       name === "extension.js"
-        ? source.replace(
-            "@SOURCE_HASH@",
-            createHash("sha256").update(source).digest("hex"),
-          )
+        ? source.replace("@SOURCE_HASH@", digest("sha256", source))
         : source,
     );
   }
@@ -330,7 +327,7 @@ export async function activateDesktop({
     ...(previous ? { previous } : {}),
     files: [...staged].map(([path, content]) => ({
       path,
-      sha256: createHash("sha256").update(content).digest("hex"),
+      sha256: digest("sha256", content),
     })),
   };
   await atomicWrite(p.record, `${JSON.stringify(record)}\n`);

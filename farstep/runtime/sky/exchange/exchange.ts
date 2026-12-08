@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { hash } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, realpath, rename } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -15,7 +15,6 @@ import type { ToolRegistrar } from "../../jobs/tools";
 const LIMIT = MAX_SYNC_BYTES;
 const pathSchema = v.pipe(v.string(), v.minLength(1), v.excludes("\0"));
 const hashSchema = v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/));
-const digest = (data: Uint8Array) => createHash("sha256").update(data).digest("hex");
 
 const readEffect = Effect.fnUntraced(function* (path: string) {
   const file = yield* openFile(path, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -46,7 +45,7 @@ const readEffect = Effect.fnUntraced(function* (path: string) {
       new Error("Sky exchange conflict: source changed during export"),
     );
   const bytes = data.subarray(0, size);
-  return { data: bytes.toString("base64"), sha256: digest(bytes), size };
+  return { data: bytes.toString("base64"), sha256: hash("sha256", bytes), size };
 }, Effect.scoped);
 
 const writeEffect = Effect.fnUntraced(function* (
@@ -140,7 +139,7 @@ export function registerExchange(
       if (
         data.length > LIMIT ||
         data.toString("base64") !== input.data ||
-        digest(data) !== input.sha256
+        hash("sha256", data) !== input.sha256
       )
         throw new Error("Sky exchange content or SHA-256 mismatch");
       const destination = resolve(cwd, input.path);

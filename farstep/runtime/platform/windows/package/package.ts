@@ -55,9 +55,7 @@ export const installPackageEffect = Effect.fnUntraced(function* (packagePath: st
         "Use a newly built Windows payload with its matching installer for install or upgrade",
       ),
     );
-  const sha256 = new Bun.CryptoHasher("sha256")
-    .update(yield* attempt(() => artifact.arrayBuffer()))
-    .digest("hex");
+  const sha256 = Bun.SHA256.hash(yield* attempt(() => artifact.arrayBuffer()), "hex");
   const exported = yield* winget(["settings", "export"]);
   const settings = yield* Effect.try({
     try: () => JSON.parse(exported),

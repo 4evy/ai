@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, hash } from "node:crypto";
 import { readdir, readFile, realpath } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -187,15 +187,10 @@ export async function scriptActivation(
               try: () => assertCurrentJobPackage(activation, runner.packagePath),
               catch: (error) => error,
             });
-          return createHash("sha256")
-            .update(
-              JSON.stringify({
-                activation,
-                installation,
-                runner: inspectedRunner,
-              }),
-            )
-            .digest("hex");
+          return hash(
+            "sha256",
+            JSON.stringify({ activation, installation, runner: inspectedRunner }),
+          );
         }
       }),
       {

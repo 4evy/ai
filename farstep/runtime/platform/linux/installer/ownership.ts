@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { hash } from "node:crypto";
 import { lstat, readFile, readlink, realpath } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { exists } from "#farstep/runtime/state";
@@ -43,9 +43,7 @@ async function assertFile(
     !expected ||
     !info.isFile() ||
     info.uid !== process.getuid?.() ||
-    createHash("sha256")
-      .update(await readFile(file))
-      .digest("hex") !== expected.sha256
+    hash("sha256", await readFile(file)) !== expected.sha256
   )
     throw new Error(`Refusing to replace unrelated or modified file: ${file}`);
 }

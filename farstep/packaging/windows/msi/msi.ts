@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { hash as digest } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { readdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -15,7 +15,7 @@ import { run } from "../../common";
 const template = readFileSync(new URL("./msi.wxs", import.meta.url), "utf8");
 
 function hash(value: string) {
-  return createHash("sha256").update(`4evy.Farstep:${value}`).digest("hex");
+  return digest("sha256", `4evy.Farstep:${value}`);
 }
 
 function guid(value: string) {

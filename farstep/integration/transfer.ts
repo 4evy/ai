@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { run } from "@ai/runtime/effect/effect";
 import { stageFile } from "@ai/runtime/effect/fs/fs";
 import { quotePosixArgument as quote } from "@ai/values/shell/shell";
+import { isEnoent } from "@oh-my-pi/pi-utils/fs-error";
 import * as v from "valibot";
 import { scriptCommandEffect } from "../client/execution/execution";
 import { MAX_FILE_BYTES } from "../protocol/files/files";
@@ -27,7 +28,7 @@ const stat = await lstat(path);
 if (!stat.isFile() || stat.size > ${MAX_FILE_BYTES}) throw new Error('Transfer requires a regular file at most 16 MiB');
 const bytes = await readFile(path);
 if (bytes.length > ${MAX_FILE_BYTES}) throw new Error('File grew beyond transfer limit');
-console.log(JSON.stringify({sha256: new Bun.CryptoHasher('sha256').update(bytes).digest('hex'), base64: bytes.toString('base64')}));`;
+console.log(JSON.stringify({sha256: Bun.SHA256.hash(bytes, 'hex'), base64: bytes.toString('base64')}));`;
   const response = await run(
     scriptCommandEffect(
       async (script) => connection.command(script),
@@ -56,15 +57,7 @@ console.log(JSON.stringify({sha256: new Bun.CryptoHasher('sha256').update(bytes)
       )
         throw new Error("Destination exists or does not match expectedSha256");
     } catch (error) {
-      if (
-        !(
-          error instanceof Error &&
-          "code" in error &&
-          error.code === "ENOENT" &&
-          expectedSha256 === null
-        )
-      )
-        throw error;
+      if (!isEnoent(error) || expectedSha256 !== null) throw error;
     }
   };
   await checkDestination();

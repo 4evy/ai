@@ -128,9 +128,7 @@ export async function packageWindows(output: string, release = "1") {
     payload,
   );
   const artifact = await packageMsi(payload, version, process.arch, compiler);
-  const sha256 = new Bun.CryptoHasher("sha256")
-    .update(await Bun.file(artifact).arrayBuffer())
-    .digest("hex");
+  const sha256 = Bun.SHA256.hash(await Bun.file(artifact).arrayBuffer(), "hex");
   console.log(
     JSON.stringify({
       payload,
