@@ -1,16 +1,16 @@
+import { remainingTokens } from "@oh-my-pi/pi-coding-agent/goals/runtime";
 import type {
   RpcGoalCommand,
   RpcGoalResult,
 } from "@oh-my-pi/pi-coding-agent/modes/rpc/rpc-goal";
+import { parseSubcommand } from "@oh-my-pi/pi-coding-agent/slash-commands/helpers/parse";
 
-type GoalState = NonNullable<RpcGoalResult["state"]> | undefined;
+type GoalState = RpcGoalResult["state"] | undefined;
 
 interface GoalCommandHost {
-  settled(): Promise<void>;
-  state(): GoalState;
   handle(command: RpcGoalCommand): Promise<RpcGoalResult>;
-  replace(objective: string): Promise<void>;
-  budget(input: string): Promise<void>;
+  replace(objective: string): Promise<RpcGoalResult>;
+  budget(input: string): Promise<RpcGoalResult>;
 }
 
 const HELP =
@@ -41,7 +41,7 @@ function describeGoal(state: GoalState): string {
   const budget =
     goal.tokenBudget === undefined
       ? `${goal.tokensUsed} used (no budget)`
-      : `${goal.tokensUsed} / ${goal.tokenBudget} (${Math.max(0, goal.tokenBudget - goal.tokensUsed)} left)`;
+      : `${goal.tokensUsed} / ${goal.tokenBudget} (${remainingTokens(goal)} left)`;
   return [
     `Objective: ${goal.objective}`,
     `Status: ${goal.status}`,
@@ -55,12 +55,9 @@ export async function runRpcGoalCommand(
   args: string,
   host: GoalCommandHost,
 ): Promise<string> {
-  const trimmed = args.trim();
-  const match = /^(\S+)(?:\s+([\s\S]*))?$/.exec(trimmed);
-  const action = match?.[1]?.toLowerCase();
-  const rest = match?.[2]?.trim() ?? "";
-  await host.settled();
-  if (!action) return `${describeGoal(host.state())}\n\n${HELP}`;
+  const { verb: action, rest } = parseSubcommand(args);
+  let result = await host.handle({ op: "get" });
+  if (!action) return `${describeGoal(result.state)}\n\n${HELP}`;
   if (
     rest &&
     (action === "show" ||
@@ -74,25 +71,25 @@ export async function runRpcGoalCommand(
     case "show":
       break;
     case "pause":
-      if (!host.state()?.enabled) throw new Error("No active goal to pause.");
-      await host.handle({ op: "pause" });
+      if (!result.state?.enabled) throw new Error("No active goal to pause.");
+      result = await host.handle({ op: "pause" });
       break;
     case "resume":
-      await host.handle({ op: "resume" });
+      result = await host.handle({ op: "resume" });
       break;
     case "drop":
-      if (!host.state()?.goal) return "No goal set.";
+      if (!result.goal) return "No goal set.";
       await host.handle({ op: "drop" });
       return "Goal dropped. No goal set.";
     case "budget":
-      await host.budget(rest);
+      result = await host.budget(rest);
       break;
     case "set":
       if (!rest) throw new Error("Usage: /goal set <objective>");
-      await host.replace(rest);
+      result = await host.replace(rest);
       break;
     default:
-      await host.handle({ op: "create", objective: trimmed });
+      result = await host.handle({ op: "create", objective: args.trim() });
   }
-  return describeGoal(host.state());
+  return describeGoal(result.state);
 }

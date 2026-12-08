@@ -13,12 +13,11 @@ import type { SymbolSet } from "@oh-my-pi/pi-tui/theme/contract";
 import type { TspSpan } from "@oh-my-pi/pi-wire";
 
 const quotaView: NonNullable<StatusLinePresentation["usage"]> = (
-  facts,
+  usage,
+  resets,
   symbols,
   resetCountdown,
 ) => {
-  const usage = facts.quota;
-  if (!usage) return null;
   const spans: TspSpan[] = [];
   const separate = () => {
     if (spans.length > 0) spans.push({ t: "   " });
@@ -54,9 +53,8 @@ const quotaView: NonNullable<StatusLinePresentation["usage"]> = (
     window("Wk", usage.sevenDay.percent, usage.sevenDay.resetHours, "h");
   if (usage.monthly)
     window("mo", usage.monthly.percent, usage.monthly.resetHours, "h", true);
-  if (usage.resetCredits) {
+  if (resets) {
     separate();
-    const resets = usage.resetCredits;
     spans.push({ t: "Rs ", s: "muted" }, { t: `${resets.bankedCount}`, s: "text" });
     if (resets.redeemableCount !== resets.bankedCount) {
       spans.push({ t: ` (${resets.redeemableCount} usable)`, s: "muted" });

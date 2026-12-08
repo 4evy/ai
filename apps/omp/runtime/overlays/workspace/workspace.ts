@@ -1,6 +1,7 @@
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
+import { findUserDataDirInArgs } from "@oh-my-pi/pi-coding-agent/tools/browser/attach";
 import { ToolError } from "@oh-my-pi/pi-coding-agent/tools/tool-errors";
 import { isEnoent } from "@oh-my-pi/pi-utils/fs-error";
 import type { LaunchOptions, PuppeteerNode } from "puppeteer-core";
@@ -39,11 +40,6 @@ export function assertBrowserAppReuseAllowed(): void {
   }
 }
 
-export function browserDaemonName(headless: boolean): string {
-  if (headless) return "omp.browser.headless";
-  return process.platform === "linux" ? "omp.browser.workspace" : "omp.browser.headed";
-}
-
 export async function adaptBrowserLaunch(
   executablePath: string,
   args: string[],
@@ -70,10 +66,8 @@ export async function adaptBrowserLaunch(
   ) {
     throw new ToolError("Isolated Linux browsers require native Wayland, not X11");
   }
-  const profile = args
-    .find((arg) => arg.startsWith("--user-data-dir="))
-    ?.slice("--user-data-dir=".length);
-  if (!profile || !path.isAbsolute(profile)) {
+  const profile = findUserDataDirInArgs(args);
+  if (!profile || !path.isAbsolute(profile) || args.includes("--user-data-dir")) {
     throw new ToolError(
       "An isolated Linux browser requires a dedicated absolute --user-data-dir",
     );

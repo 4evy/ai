@@ -45,7 +45,20 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  		if (cfgComposerShape.get(settings) !== "band") return undefined;
  		const name = this.sessionManager.getSessionName();
  		if (!name) return undefined;
-@@ -4194,15 +4196,21 @@
+@@ -1855,10 +1857,11 @@
+ 			this.shell.native();
+ 			// Tern lays figures out itself: its rasters keep their full size.
+ 			const figureRows = nativeRendering() ? undefined : computeFigureMaxRows(rows);
++			const compactTodo = rows < TODO_COMPACT_ROWS && getLiveHudRenderer()?.compactTodoInStatus !== false;
+ 			untrack(() => {
+ 				this.#display.figureRows.set(figureRows);
+ 				this.#syncEditorMaxHeight();
+-				this.hud.todo.compact.set(rows < TODO_COMPACT_ROWS);
++				this.hud.todo.compact.set(compactTodo);
+ 				this.hud.deferred.maxRows.set(deferredMaxRows(rows));
+ 			});
+ 		});
+@@ -4194,15 +4197,21 @@
  	#renderSubagentList(): void {
  		const hud = this.hud.subagents;
  		const mode = cfgDisplayPinnedAgents.get(settings);
@@ -76,11 +89,15 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
 diff --git a/packages/coding-agent/src/modes/interactive/frame.tsx b/packages/coding-agent/src/modes/interactive/frame.tsx
 --- a/packages/coding-agent/src/modes/interactive/frame.tsx
 +++ b/packages/coding-agent/src/modes/interactive/frame.tsx
-@@ -595,7 +595,10 @@
+@@ -595,7 +595,13 @@
  		dock.slot("pendingShell").set(() => <PendingShellRuns runs={this.pendingShellRuns} />);
  		dock.slot("pendingMessages").set(() => <QueuedMessages model={hud.queue} />);
- 		dock.slot("todo").set(() => <TodoHud model={hud.todo} />);
+-		dock.slot("todo").set(() => <TodoHud model={hud.todo} />);
 -		dock.slot("subagents").set(() => <SubagentHud model={hud.subagents} />);
++		dock.slot("todo").set(() => {
++			const custom = hud.todo.presentation()?.todo;
++			return custom === undefined ? <TodoHud model={hud.todo} /> : custom;
++		});
 +		dock.slot("subagents").set(() => {
 +			const custom = hud.todo.presentation()?.subagents;
 +			return custom === undefined ? <SubagentHud model={hud.subagents} /> : custom;
@@ -107,14 +124,12 @@ diff --git a/packages/coding-agent/src/ui/dock/todo.tsx b/packages/coding-agent/
  
  /** Stages shown after the active one while collapsed. */
  const FOLLOWING_STAGES = 4;
-@@ -48,7 +50,23 @@
+@@ -48,7 +50,21 @@
  	readonly compact = signal(false);
  	/** Descriptions of the running subagents: a pending task they match lights up. */
  	readonly descriptions = signal<readonly string[]>([]);
 +	readonly liveAgents = signal<LiveHudAgents | undefined>(undefined);
  
-+	readonly foldIntoStatus = computed(() => this.compact() && getLiveHudRenderer()?.compactTodoInStatus !== false);
-+
 +	readonly presentation = computed(() => {
 +		const renderer = getLiveHudRenderer();
 +		const agents = this.liveAgents();
@@ -131,7 +146,7 @@ diff --git a/packages/coding-agent/src/ui/dock/todo.tsx b/packages/coding-agent/
  	/** The window to show, or undefined while hidden or empty (reactive). */
  	readonly window: Accessor<TodoWindow | undefined> = computed(() =>
  		this.hidden() ? undefined : todoWindow(this.phases(), this.expanded(), this.descriptions()),
-@@ -207,11 +225,11 @@
+@@ -207,11 +223,11 @@
  export function todoChecklistPhases(view: TodoWindow): TspChecklistPhase[] {
  	return view.phases.map((phase, phaseIndex) => ({
  		id: `${phaseIndex}`,
@@ -145,7 +160,7 @@ diff --git a/packages/coding-agent/src/ui/dock/todo.tsx b/packages/coding-agent/
  			status:
  				todo.status === "completed"
  					? "done"
-@@ -220,7 +238,7 @@
+@@ -220,7 +236,7 @@
  						: todo.status === "in_progress" || view.matched(todo)
  							? "active"
  							: "pending",
@@ -154,15 +169,6 @@ diff --git a/packages/coding-agent/src/ui/dock/todo.tsx b/packages/coding-agent/
  		})),
  	}));
  }
-@@ -233,6 +251,8 @@
- export function TodoHud(props: { readonly model: TodoHudModel }): JSXNode {
- 	const model = props.model;
- 	return () => {
-+		const custom = model.presentation()?.todo;
-+		if (custom !== undefined) return custom;
- 		const view = model.window();
- 		if (!view) return undefined;
- 		return (
 diff --git a/packages/coding-agent/src/ui/dock/subagents.tsx b/packages/coding-agent/src/ui/dock/subagents.tsx
 --- a/packages/coding-agent/src/ui/dock/subagents.tsx
 +++ b/packages/coding-agent/src/ui/dock/subagents.tsx
@@ -207,39 +213,3 @@ diff --git a/packages/coding-agent/src/ui/tools/todo.tsx b/packages/coding-agent
  		collapsed: phase.tasks.length > 0 && phase.tasks.every(isClosed),
  	}));
  }
-diff --git a/packages/coding-agent/src/ui/styles/dock/status.ts b/packages/coding-agent/src/ui/styles/dock/status.ts
---- a/packages/coding-agent/src/ui/styles/dock/status.ts
-+++ b/packages/coding-agent/src/ui/styles/dock/status.ts
-@@ -32,7 +32,7 @@
- 	const status = node.children().find(child => roleOf(child) === "omp.hud.status");
- 	const block = status ? cx.paint(status, cx.width) : EMPTY_BLOCK;
- 	const todo = model.todo;
--	const view = todo?.compact() ? todo.window() : undefined;
-+	const view = todo?.foldIntoStatus() ? todo.window() : undefined;
- 	if (view) {
- 		const lines = block.rows;
- 		const right = todoCompactLine(cx.theme, view);
-diff --git a/packages/coding-agent/src/ui/styles/dock/todo.ts b/packages/coding-agent/src/ui/styles/dock/todo.ts
---- a/packages/coding-agent/src/ui/styles/dock/todo.ts
-+++ b/packages/coding-agent/src/ui/styles/dock/todo.ts
-@@ -148,7 +148,7 @@
- function paintTodoHud(node: UiNode, cx: PaintContext): Block {
- 	const model = termOf<{ todo: TodoHudModel }>(node).todo;
- 	const view = model?.window();
--	if (!model || !view || model.compact()) return EMPTY_BLOCK;
-+	if (!model || !view || model.foldIntoStatus()) return EMPTY_BLOCK;
- 	return { rows: todoHudRows(cx.theme, view, cx.width) };
- }
- 
-diff --git a/packages/coding-agent/src/ui/dock/status.tsx b/packages/coding-agent/src/ui/dock/status.tsx
---- a/packages/coding-agent/src/ui/dock/status.tsx
-+++ b/packages/coding-agent/src/ui/dock/status.tsx
-@@ -85,7 +85,7 @@
- 	readonly occupied: Accessor<boolean> = () =>
- 		this.current() !== undefined ||
- 		this.idleTrailer() !== undefined ||
--		(this.todo?.compact() === true && this.todo.window() !== undefined);
-+		(this.todo?.foldIntoStatus() === true && this.todo.window() !== undefined);
- }
- 
- /** See the module docs. */

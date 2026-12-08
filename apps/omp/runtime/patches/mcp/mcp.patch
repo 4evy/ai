@@ -261,23 +261,6 @@ diff --git a/packages/coding-agent/src/mcp/config.ts b/packages/coding-agent/src
 diff --git a/packages/coding-agent/src/mcp/host/contract.ts b/packages/coding-agent/src/mcp/host/contract.ts
 --- a/packages/coding-agent/src/mcp/host/contract.ts
 +++ b/packages/coding-agent/src/mcp/host/contract.ts
-@@ -159,12 +159,12 @@
- }
- 
- /**
-- * Unit key of the upstream `instance` reaches. Every session shares the one
-- * modern unit; a handshake-era unit belongs to a single MCP manager.
-+ * Unit key of the upstream `instance` reaches. Handshake-era and explicitly
-+ * session-owned units are private; other modern units are shared.
-  */
--export function mcpUnitKey(spec: McpServerSpec, era: McpEra, instance: string): string {
-+export function mcpUnitKey(spec: McpServerSpec, era: McpEra, instance: string, sessionOwned = false): string {
- 	const identity = mcpIdentity(spec);
--	return era === "modern" ? identity : `${identity}#${instance}`;
-+	return era === "modern" && !sessionOwned ? identity : `${identity}#${instance}`;
- }
- 
- /**
 @@ -366,6 +366,8 @@
  	name: string;
  	/** Owner of a handshake-era unit: one id per MCP manager, the same on every re-attach. */
@@ -299,39 +282,42 @@ diff --git a/packages/coding-agent/src/mcp/host/contract.ts b/packages/coding-ag
 diff --git a/packages/coding-agent/src/mcp/host/local.ts b/packages/coding-agent/src/mcp/host/local.ts
 --- a/packages/coding-agent/src/mcp/host/local.ts
 +++ b/packages/coding-agent/src/mcp/host/local.ts
-@@ -137,7 +137,7 @@
+@@ -137,7 +137,8 @@
  	async attach(request: McpAttachRequest, signal?: AbortSignal): Promise<McpAttachment> {
  		signal?.throwIfAborted();
  		if (this.#disposed) throw new Error("MCP host is disposed");
 -		const key = mcpUnitKey(request.spec, request.era, request.instance);
-+		const key = mcpUnitKey(request.spec, request.era, request.instance, request.sessionOwned);
++		// Use a manager-private unit key without changing the protocol era of the endpoint
++		const key = mcpUnitKey(request.spec, request.sessionOwned ? "legacy" : request.era, request.instance);
  		let unit = this.#units.get(key);
  		if (!unit) {
  			const endpoint = new McpEndpoint({
-@@ -165,6 +165,7 @@
+@@ -165,7 +166,7 @@
  				if (released) return;
  				released = true;
  				held.leases--;
-+				if (request.sessionOwned && held.leases === 0) return this.#stopUnit(key, held);
- 				this.#collect(key, held);
+-				this.#collect(key, held);
++				return this.#collect(key, held, request.sessionOwned);
  			},
  		};
-@@ -196,6 +197,10 @@
+ 	}
+@@ -191,9 +192,9 @@
+ 
+ 	/** Stop an unleased unit, once the work its last session left behind has wound down. */
+-	#collect(key: string, unit: LocalUnit): void {
++	#collect(key: string, unit: LocalUnit, stopNow = false): void | Promise<void> {
+ 		if (unit.leases > 0 || this.#units.get(key) !== unit) return;
+-		if (unit.endpoint.busy()) {
++		if (!stopNow && unit.endpoint.busy()) {
  			setTimeout(() => this.#collect(key, unit), RELEASE_POLL_MS).unref();
  			return;
  		}
-+		void this.#stopUnit(key, unit);
-+	}
-+
-+	#stopUnit(key: string, unit: LocalUnit): Promise<void> {
  		this.#units.delete(key);
- 		const stopping = unit.endpoint
- 			.stop("released")
-@@ -204,6 +209,7 @@
+@@ -204,6 +205,7 @@
  			})
  			.finally(() => this.#stopping.delete(stopping));
  		this.#stopping.add(stopping);
-+		return stopping;
++		if (stopNow) return stopping;
  	}
  }
  
@@ -398,14 +384,17 @@ diff --git a/packages/coding-agent/src/mcp/link.ts b/packages/coding-agent/src/m
  
  	/** The link lost its attachment and could not take a new one. */
  	onClose?: () => void;
-@@ -170,6 +176,7 @@
+@@ -170,8 +176,9 @@
  		this.#instance = options.instance;
  		this.#roots = options.roots;
  		this.#idleMs = options.idleMs;
 +		this.#sessionOwned = options.sessionOwned ?? false;
  		this.#timeout = options.timeout;
- 		this.#injectedAccess = options.access;
+-		this.#injectedAccess = options.access;
++		this.#injectedAccess = options.access ?? (this.#sessionOwned ? localMcpHost() : undefined);
  	}
+ 
+ 	get connected(): boolean {
 @@ -201,7 +208,13 @@
  	async connect(signal?: AbortSignal): Promise<void> {
  		signal?.throwIfAborted();
@@ -421,15 +410,6 @@ diff --git a/packages/coding-agent/src/mcp/link.ts b/packages/coding-agent/src/m
  	}
  
  	/**
-@@ -260,7 +273,7 @@
- 	 * link moves with {@link retarget}; a restart would reach the old host.
- 	 */
- 	async hostMoved(): Promise<boolean> {
--		if (this.#injectedAccess || !this.#access) return false;
-+		if (this.#sessionOwned || this.#injectedAccess || !this.#access) return false;
- 		return (await mcpHostAccess()).shared !== this.#access.shared;
- 	}
- 
 @@ -276,17 +289,22 @@
  	}
  
@@ -466,15 +446,6 @@ diff --git a/packages/coding-agent/src/mcp/link.ts b/packages/coding-agent/src/m
  		await this.#retake(generation, undefined, signal, replaced, recovery, era);
  	}
  
-@@ -363,7 +383,7 @@
- 		mayRefresh: boolean,
- 		resolvedEra?: McpEra,
- 	): Promise<void> {
--		const access = this.#injectedAccess ?? (await mcpHostAccess());
-+		const access = this.#injectedAccess ?? (this.#sessionOwned ? localMcpHost() : await mcpHostAccess());
- 		// Checked before the listener is registered: a link closed meanwhile would never remove it.
- 		this.#assertCurrent(generation);
- 		if (access !== this.#access) {
 @@ -375,12 +395,19 @@
  		this.#assertCurrent(generation);
  		const spec = this.#spec;
@@ -1174,6 +1145,21 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		const reconnect: MCPReconnect = options => this.reconnectServer(name, options);
  		const customTools = MCPTool.fromTools(connection, serverTools, reconnect, this.#observeToolCall(name));
  		if (callProvoked) this.#scopeAddedTools(name, customTools);
+diff --git a/packages/coding-agent/src/mcp/server-scope.ts b/packages/coding-agent/src/mcp/server-scope.ts
+--- a/packages/coding-agent/src/mcp/server-scope.ts
++++ b/packages/coding-agent/src/mcp/server-scope.ts
+@@ -110,6 +110,11 @@
+ 		return this.base.getConnectedServers().filter(name => this.#has(name));
+ 	}
+ 
++	async controlServer(name: string, action: "start" | "stop" | "restart"): Promise<void> {
++		if (!this.#has(name)) throw outOfScope(name);
++		await this.base.controlServer(name, action);
++	}
++
+ 	getServerResources(name: string): { resources: MCPResource[]; templates: MCPResourceTemplate[] } | undefined {
+ 		return this.#has(name) ? this.base.getServerResources(name) : undefined;
+ 	}
 diff --git a/packages/coding-agent/src/mcp/tool-bridge.ts b/packages/coding-agent/src/mcp/tool-bridge.ts
 --- a/packages/coding-agent/src/mcp/tool-bridge.ts
 +++ b/packages/coding-agent/src/mcp/tool-bridge.ts
@@ -1361,7 +1347,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  		if (this.isStreaming || this.#postPromptTasks.size > 0 || this.#abortUnwinds.size > 0) return;
  		if (this.#admittedSubmissionCount > 0 || this.#settleCallbackFlushes > 0) return;
  		// Transitions and `/compact` detach the agent while they abort and rebuild; the
-@@ -6936,16 +6946,57 @@
+@@ -6936,16 +6946,48 @@
  			return;
  		}
  		const end = this.#loopEnd;
@@ -1371,7 +1357,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
 +		const finalization = Promise.withResolvers<void>();
 +		this.#runFinalization = finalization.promise;
 +		this.#inFlightEventHandlers.add(finalization.promise);
-+		void this.#finishRun(end, this.#runEnded, this.#sessionGeneration, finalization).catch(error =>
++		void this.#finishRun(end, this.#sessionGeneration, finalization).catch(error =>
 +			logger.warn("Run finalization failed", { error: String(error) }),
  		);
 -		// A subscriber may queue input from `agent_end` itself (a collab guest's steer racing
@@ -1383,7 +1369,6 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
 +	/** Finish accepted teardown and emit the final end before exposing idle */
 +	async #finishRun(
 +		end: LoopEnd,
-+		runEnded: PromiseWithResolvers<void> | undefined,
 +		sessionGeneration: number,
 +		finalization: PromiseWithResolvers<void>,
 +	): Promise<void> {
@@ -1395,20 +1380,12 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
 +				logger.warn("Failed to stop turn-scoped MCP servers", { error: String(error) });
 +			}
 +			// A transition may have abandoned this run while shutdown was pending
-+			if (
-+				this.#runEnded !== runEnded ||
-+				this.#loopEnd !== end ||
-+				this.#sessionGeneration !== sessionGeneration
-+			) return;
++			if (this.#loopEnd !== end || this.#sessionGeneration !== sessionGeneration) return;
 +			void this.#emitSessionEvent(end.event).catch(error =>
 +				logger.warn("agent_end session event emission failed", { error: String(error) }),
 +			);
 +			// Terminal listeners may synchronously replace or dispose the session
-+			if (
-+				this.#runEnded !== runEnded ||
-+				this.#loopEnd !== end ||
-+				this.#sessionGeneration !== sessionGeneration
-+			) return;
++			if (this.#loopEnd !== end || this.#sessionGeneration !== sessionGeneration) return;
 +			this.#closeRun();
 +			finished = true;
 +		} finally {
@@ -1426,7 +1403,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  	/** Whether the latest model turn ended on its own with an answer: no error, abort, or stop mid-tool-use. */
  	#lastTurnSettledCleanly(): boolean {
  		const last = this.getLastAssistantMessage();
-@@ -7692,7 +7743,7 @@
+@@ -7692,7 +7734,7 @@
  		this.#wakeInFlightDrainWaiters();
  		this.#wakeQueueDrainWaiters();
  		for (const dispose of this.#disposers.splice(0)) dispose();
@@ -1435,7 +1412,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  		this.#modelDiscoveryAbortController.abort();
  		this.#queuedMessageDrainBlocked = false;
  		this.#usagePreflightReadyForNextModelCall = false;
-@@ -7849,7 +7900,7 @@
+@@ -7849,7 +7891,7 @@
  		try {
  			await withTimeout(
  				this.#disconnectOwnedMcpManager(),
@@ -1444,7 +1421,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  				"Timed out disconnecting owned MCP manager during dispose",
  			);
  		} catch (error) {
-@@ -7895,6 +7946,7 @@
+@@ -7895,6 +7937,7 @@
  
  	async #doDispose(options: AgentSessionDisposeOptions = {}): Promise<void> {
  		this.beginDispose();
@@ -1452,7 +1429,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  		// Stop cache warming before the drain windows below: an armed tick firing
  		// mid-dispose would issue a paid warm request and persist usage into the
  		// closing session writer.
-@@ -10903,6 +10955,10 @@
+@@ -10903,6 +10946,10 @@
  		const setupAbort = new AbortController();
  		this.#promptSetupAbortController = setupAbort;
  		try {
@@ -1463,7 +1440,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  			options?.onPromptAdmitted?.();
  			await this.#recovery.maybeRestoreRetryFallbackPrimary();
  			// Auto-prewalk: return from the previous task's handoff before the usage preflight checks the model,
-@@ -12256,6 +12312,8 @@
+@@ -12256,6 +12303,8 @@
  		let turnError: unknown;
  		let observation: TurnObservation | undefined;
  		try {

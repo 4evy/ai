@@ -13,7 +13,7 @@ export interface TodoSummary {
 
 type SummarizedTodo = Pick<TodoItem, "content" | "status">;
 
-/** Counts and current work shared by the compact HUD and transcript result */
+/** Counts and current work for the compact HUD */
 export function summarizeTodos(
   phases: readonly { readonly tasks: readonly SummarizedTodo[] }[],
   isMatched: (task: SummarizedTodo) => boolean = () => false,

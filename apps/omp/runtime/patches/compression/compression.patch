@@ -1,34 +1,31 @@
 diff --git a/packages/coding-agent/src/ssh/file-transfer.ts b/packages/coding-agent/src/ssh/file-transfer.ts
 --- a/packages/coding-agent/src/ssh/file-transfer.ts
 +++ b/packages/coding-agent/src/ssh/file-transfer.ts
-@@ -8,6 +8,7 @@
-  */
+@@ -9,6 +9,7 @@
  import { type ShellFsDirEntry, ShellFsFileType } from "@oh-my-pi/pi-natives";
  import { ConcatSink, ptree } from "@oh-my-pi/pi-utils";
-+import { fileTransferAdapter } from "./file-transfer-policy";
  import { buildRemoteCommand, ensureConnection, ensureHostInfo, type SSHConnectionTarget } from "./connection-manager";
++import { createFileTransfer } from "./file-transfer-policy";
  import { quotePosixArgument } from "../utils/shell-quote";
  import { wrapInPosixShell } from "./utils";
-@@ -69,6 +70,18 @@
- 	timeoutMs?: number;
- }
  
-+/** Byte transport policy, independent of path validation and staged commits */
-+export interface RemoteFileTransfer {
-+	inputCommand: string;
-+	read(shell: "sh" | "bash" | "zsh", command: string, limit: number): Promise<Uint8Array>;
-+	write(shell: "sh" | "bash" | "zsh", command: string, content: Uint8Array): Promise<void>;
-+}
-+
-+export type RemoteFileTransferAdapter = (
-+	target: SSHConnectionTarget,
-+	opts: RemoteFileWriteOptions,
-+) => Promise<RemoteFileTransfer>;
-+
- /**
-  * Identity of the host account `target` connects to: the one key the HOME cache
-  * and `ssh://` edit mirrors share. The alias name is a label, not part of the
-@@ -258,18 +271,26 @@
+@@ -84,12 +85,12 @@
+  * Spawn `remoteCommand` on `target` over ssh, piping `stdin` when given, bounded by the caller's signal
+  * and timeout (default {@link DEFAULT_TIMEOUT_MS}).
+  */
+-async function spawnSshCommand(
++async function spawnSshCommand<In extends Uint8Array | "pipe">(
+ 	target: SSHConnectionTarget,
+ 	remoteCommand: string,
+ 	opts: { signal?: AbortSignal; timeoutMs?: number },
+-	stdin?: Uint8Array,
+-): Promise<ptree.ChildProcess> {
++	stdin?: In,
++): Promise<ptree.ChildProcess<In>> {
+ 	const args = await buildRemoteCommand(target, remoteCommand, stdin ? { allowStdin: true } : undefined);
+ 	return ptree.spawn(["ssh", ...args], {
+ 		...(stdin ? { stdin } : {}),
+@@ -258,18 +259,20 @@
  	remotePath: string,
  	opts: RemoteFileReadOptions,
  ): Promise<RemoteFileReadResult> {
@@ -36,11 +33,10 @@ diff --git a/packages/coding-agent/src/ssh/file-transfer.ts b/packages/coding-ag
 +		throw new Error("ssh://: maxBytes must be a nonnegative safe byte bound");
 +	}
  	const shell = await ensurePosixRemote(target);
-+	const transfer = await fileTransferAdapter?.(target, opts);
++	const transfer = await createFileTransfer(target, shell, opts, spawnSshCommand);
  	const p = quotePosixArgument(remotePath);
--	// On a failed read, nothing at the path (not even a dangling symlink) exits with the reserved status;
--	// `head`'s own stderr stays the message either way.
-+	// Preserve the reserved missing-path status across any transport adapter
+ 	// On a failed read, nothing at the path (not even a dangling symlink) exits with the reserved status;
+ 	// `head`'s own stderr stays the message either way.
  	const command =
  		`head -c ${opts.maxBytes + 1} ${p} || { s=$?; ` +
  		`if [ ! -e ${p} ] && [ ! -L ${p} ]; then exit ${REMOTE_MISSING_EXIT}; fi; exit $s; }`;
@@ -50,31 +46,24 @@ diff --git a/packages/coding-agent/src/ssh/file-transfer.ts b/packages/coding-ag
 +	let raw: Uint8Array;
  	try {
 -		await child.exitedCleanly;
-+		if (transfer) {
-+			raw = await transfer.read(shell, command, opts.maxBytes + 1);
-+		} else {
-+			using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts);
-+			// Drain stdout before awaiting exit so a full pipe can't deadlock the child.
-+			raw = await child.bytes();
-+			await child.exitedCleanly;
-+		}
++		raw = await transfer.read(command, opts.maxBytes + 1);
  	} catch (error) {
  		if (error instanceof ptree.NonZeroExitError && error.exitCode === REMOTE_MISSING_EXIT) {
  			throw Object.assign(new Error(error.message, { cause: error }), { code: "ENOENT" });
-@@ -314,6 +335,7 @@
+@@ -314,6 +317,7 @@
  	if (remotePath.endsWith("/")) {
  		throw new Error("ssh://: destination is a directory path (trailing '/'); ssh:// write requires a file path");
  	}
-+	const transfer = await fileTransferAdapter?.(target, opts);
++	const transfer = await createFileTransfer(target, shell, opts, spawnSshCommand);
  	const dest = quotePosixArgument(remotePath);
  	const tmp = quotePosixArgument(`${remotePath}.omp-tmp.${crypto.randomUUID()}`);
  	// Stage stdin into the temp first (so the remote never blocks on an unread
-@@ -329,14 +351,18 @@
+@@ -329,14 +333,13 @@
  	const command =
  		`t=${tmp}; trap 'rm -f -- "$t"' 0; ` +
  		`mkdir -p -- "$(dirname "$t")" && ` +
 -		`cat > "$t" && { ` +
-+		`${transfer?.inputCommand ?? "cat"} > "$t" && { ` +
++		`${transfer.inputCommand} > "$t" && { ` +
  		`if [ -d ${dest} ]; then echo 'ssh://: destination is a directory' >&2; exit 1; ` +
  		`elif [ -f ${dest} ] && [ ! -L ${dest} ]; then cat "$t" > ${dest} || exit 1; ` +
  		`elif [ -e ${dest} ] && [ ! -L ${dest} ]; then echo 'ssh://: destination is a special file (not a regular file)' >&2; exit 1; ` +
@@ -82,12 +71,7 @@ diff --git a/packages/coding-agent/src/ssh/file-transfer.ts b/packages/coding-ag
  		`}`;
 -	using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts, content);
 -	await child.exitedCleanly;
-+	if (transfer) {
-+		await transfer.write(shell, command, content);
-+	} else {
-+		using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts, content);
-+		await child.exitedCleanly;
-+	}
++	await transfer.write(command, content);
  }
  
  /** Classification of a remote path, used by the read handler's directory dispatch. */

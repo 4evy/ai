@@ -65,23 +65,14 @@ diff --git a/packages/coding-agent/src/tools/browser/registry.ts b/packages/codi
 diff --git a/packages/coding-agent/src/tools/browser/shared-daemon.ts b/packages/coding-agent/src/tools/browser/shared-daemon.ts
 --- a/packages/coding-agent/src/tools/browser/shared-daemon.ts
 +++ b/packages/coding-agent/src/tools/browser/shared-daemon.ts
-@@ -24,6 +24,7 @@
- import { ToolError, throwIfAborted } from "../tool-errors";
- import { findProfileLockOwner, probeCdpStatus } from "./attach";
- import { discardOwnedProfileSessions, resolveSharedBrowserLaunchSpec, seedOwnedProfilePreferences } from "./launch";
-+import { browserDaemonName } from "./launch-adapter";
- import type { SharedTargetScope } from "./orphan-registry";
- import { describeUnit, isLiveUnit, type UnitIdentity, UnitLease } from "./unit-lease";
- 
-@@ -80,7 +81,7 @@
+@@ -80,6 +80,7 @@
  
  /** Stable unit key of the shared automation browser. */
  export function sharedBrowserDaemonName(headless: boolean): string {
--	return headless ? "omp.browser.headless" : "omp.browser.headed";
-+	return browserDaemonName(headless);
++	if (!headless && process.platform === "linux") return "omp.browser.workspace";
+ 	return headless ? "omp.browser.headless" : "omp.browser.headed";
  }
  
- /** True for the project-shared browser units. */
 diff --git a/packages/coding-agent/src/utils/browser-session.ts b/packages/coding-agent/src/utils/browser-session.ts
 --- a/packages/coding-agent/src/utils/browser-session.ts
 +++ b/packages/coding-agent/src/utils/browser-session.ts

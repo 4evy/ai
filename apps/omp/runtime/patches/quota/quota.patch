@@ -68,56 +68,54 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  	if (facts.slowModeLabel) {
  		pieces.push({ icon: "sep.dot", s: "warning", space: "none" }, { t: facts.slowModeLabel, s: "warning" });
  		spans.push(span(`${glyph(input, "sep.dot")}${facts.slowModeLabel}`, "warning"));
-@@ -476,22 +482,33 @@
+@@ -476,7 +482,7 @@
  function costSeg(input: SegInput): SegView | null {
  	const { facts, symbols } = input;
  	const { own, subagents, aiu } = spend(facts);
 -	const text = billingSummary(
--		{
--			cost: own,
--			subagentCost: subagents,
--			usingSubscription: facts.usingSubscription,
--			premiumRequests: facts.usage.premiumRequests,
--			digits: 2,
--			pricingPeriod: facts.pricingPeriod,
--			advisor: facts.advisorCost,
--			aiu,
--			forkBaseline: facts.forkBaseline,
--		},
--		symbols,
--	);
-+	const billing = {
-+		cost: own,
-+		subagentCost: subagents,
-+		usingSubscription: facts.usingSubscription,
-+		premiumRequests: facts.usage.premiumRequests,
-+		digits: 2,
-+		pricingPeriod: facts.pricingPeriod,
-+		advisor: facts.advisorCost,
-+		aiu,
-+		forkBaseline: facts.forkBaseline,
-+	};
-+	const text = billingSummary(billing, symbols);
++	const summary = (hideSubagents = false) => billingSummary(
+ 		{
+ 			cost: own,
+ 			subagentCost: subagents,
+@@ -489,9 +495,27 @@
+ 			forkBaseline: facts.forkBaseline,
+ 		},
+ 		symbols,
++		hideSubagents,
+ 	);
++	const text = summary();
  	if (!text) return null;
 -	return view(input, [span(text, "statusLineCost")], [{ t: text, s: "statusLineCost" }]);
-+	const segment = view(input, [span(text, "statusLineCost")], [{ t: text, s: "statusLineCost" }]);
-+	const minWidth = getStatusLinePresentation()?.subagentCostMinWidth;
-+	if (!billing.subagentCost || !minWidth) return segment;
++	const label = (t: string) => ({ t, s: "statusLineCost" });
++	const pieces = [label(text)];
++	const segment = view(input, pieces, pieces);
++	const min = getStatusLinePresentation()?.subagentCostMinWidth;
++	if (!subagents || !min) return segment;
++	let narrow: SegLook | undefined;
 +	return {
 +		...segment,
 +		look: {
 +			...segment.look,
-+			narrowPieces: width => {
-+				if (width >= minWidth || width <= 0) return segment.look.pieces;
-+				const fitted = billingSummary(billing, symbols, true);
-+				return fitted ? [{ t: fitted, s: "statusLineCost" }] : [];
++			fit: width => {
++				if (width <= 0 || width >= min) return segment.look;
++				narrow ??= { pieces: [label(summary(true) ?? "")] };
++				return narrow;
 +			},
 +		},
 +	};
  }
  
  function contextSeg(input: SegInput): SegView {
-@@ -699,8 +716,11 @@
+@@ -547,6 +571,8 @@
+ 	if (!quota || (!quota.fiveHour && !quota.daily && !quota.sevenDay && !quota.monthly && !limited && !resets)) {
+ 		return null;
+ 	}
++	const present = getStatusLinePresentation()?.usage;
++	if (present) return present(quota, resets, input.symbols, resetSpan);
+ 	const groups: TspSpan[][] = [];
+ 	if (quota.tier) {
+ 		const tier = sanitizeStatusText(quota.tier);
+@@ -699,8 +725,11 @@
  			return gitSeg(input);
  		case "pr":
  			return prSeg(input);
@@ -131,7 +129,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  		case "token_in":
  			return statSeg(input, usage.input, "input", "statusLineSpend");
  		case "token_out":
-@@ -729,7 +749,7 @@
+@@ -729,7 +758,7 @@
  		case "cost":
  			return costSeg(input);
  		case "context_pct":
@@ -140,25 +138,6 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  		case "context_total": {
  			const window = facts.context.window;
  			if (!window) return null;
-@@ -815,8 +835,16 @@
- 			pieces.push({ t: name, s: lookAccent(input, "accent") });
- 			return view(input, [span(name)], pieces, facts.pinned ? "pin" : undefined);
- 		}
--		case "usage":
--			return usageSeg(input);
-+		case "usage": {
-+			const present = getStatusLinePresentation()?.usage;
-+			if (!present) return usageSeg(input);
-+			const quota = facts.quota;
-+			if (input.options.usage?.showResetCredits === false && quota?.resetCredits) {
-+				const { resetCredits: _resetCredits, ...visibleQuota } = quota;
-+				return present({ ...facts, quota: visibleQuota }, input.symbols, resetSpan);
-+			}
-+			return present(facts, input.symbols, resetSpan);
-+		}
- 		case "collab": {
- 			const collab = facts.collab;
- 			if (!collab) return null;
 diff --git a/packages/coding-agent/src/ui/status/look.ts b/packages/coding-agent/src/ui/status/look.ts
 --- a/packages/coding-agent/src/ui/status/look.ts
 +++ b/packages/coding-agent/src/ui/status/look.ts
@@ -174,8 +153,8 @@ diff --git a/packages/coding-agent/src/ui/status/look.ts b/packages/coding-agent
  /** A segment's terminal look. */
  export type SegLook = {
  	readonly pieces: readonly LookPiece[];
-+	/** Width-dependent cost detail for the terminal; native spans remain complete. */
-+	readonly narrowPieces?: (width: number) => readonly LookPiece[];
++	/** Select the terminal look before normal measuring and truncation */
++	readonly fit?: (width: number) => SegLook;
  	/** Which end gives way when the segment is cut (default `end`). */
  	readonly truncate?: "start" | "end";
  	/** Seed of the session accent (`sessionAccent` tokens). */
@@ -303,26 +282,12 @@ diff --git a/packages/coding-agent/src/ui/styles/status/status-line.ts b/package
  		if ("icon" in piece) {
  			const glyph = this.glyph(piece);
  			if (!glyph) return piece.else === undefined ? "" : this.style(piece.s, piece.else);
-@@ -158,17 +162,18 @@
- 	/** The look at `width` cells, cut from the end it names. */
- 	row(look: SegLook, width: number): string {
- 		const ellipsis = this.#theme.symbols.ellipsis;
--		const full = look.pieces.map(piece => this.piece(piece)).join("");
-+		const pieces = look.narrowPieces?.(width) ?? look.pieces;
-+		const full = pieces.map(piece => this.piece(piece)).join("");
- 		if (visibleWidth(full) <= width) return full;
- 		if (look.truncate !== "start") return truncate(full, width, ellipsis);
- 		// Start-cut: the leading icons stay, the text keeps its tail (in its own style).
- 		let lead = 0;
--		while (lead < look.pieces.length && "icon" in look.pieces[lead]!) lead++;
--		const prefix = look.pieces
-+		while (lead < pieces.length && "icon" in pieces[lead]!) lead++;
-+		const prefix = pieces
- 			.slice(0, lead)
- 			.map(piece => this.piece(piece))
- 			.join("");
--		const rest = look.pieces.slice(lead);
-+		const rest = pieces.slice(lead);
- 		const first = rest[0];
- 		if (!first || !("t" in first)) return truncate(full, width, ellipsis);
- 		const plain = rest.map(piece => ("t" in piece ? piece.t : "")).join("");
+@@ -206,7 +210,7 @@
+ 	const props = node.props() as { term?: SegLook };
+ 	const look = props.term;
+ 	if (!look) return EMPTY_BLOCK;
+-	const row = new LookPainter(cx, look.title).row(look, cx.width);
++	const row = new LookPainter(cx, look.title).row(look.fit?.(cx.width) ?? look, cx.width);
+ 	return row ? { rows: [row] } : EMPTY_BLOCK;
+ }
+ 

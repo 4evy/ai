@@ -121,14 +121,3 @@ diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packag
  		return {
  			...(mounted.label ? { label: mounted.label } : {}),
  			...(presenter ? { presenter } : {}),
-diff --git a/packages/coding-agent/src/ui/tools/todo.tsx b/packages/coding-agent/src/ui/tools/todo.tsx
---- a/packages/coding-agent/src/ui/tools/todo.tsx
-+++ b/packages/coding-agent/src/ui/tools/todo.tsx
-@@ -197,3 +197,7 @@
- };
- 
- registerToolPresenter("todo", todoPresenter);
-+
-+export function getActiveTodoDescriptions(): readonly string[] {
-+	return activeTodoDescriptions();
-+}

@@ -19,8 +19,8 @@ diff --git a/dist/types/exec/tool-command-host.d.ts b/dist/types/exec/tool-comma
      onDispatch?: (dispatch: ToolCommandDispatch, index: number) => void;
      /** A running dispatch reported partial details. */
      onProgress?: (dispatch: ToolCommandDispatch, index: number) => void;
-+    /** A validated invocation is ready to execute */
-+    onQueued?: (dispatch: ToolCommandDispatch, index: number) => void;
++    /** Also report validated invocations before execution for the live shell card */
++    includeQueued?: boolean;
  }): (request: ShellCommandRequest) => Promise<ShellCommandResult>;
 diff --git a/dist/types/extensibility/extensions/compact-handler.d.ts b/dist/types/extensibility/extensions/compact-handler.d.ts
 --- a/dist/types/extensibility/extensions/compact-handler.d.ts
@@ -134,20 +134,6 @@ diff --git a/dist/types/mcp/client.d.ts b/dist/types/mcp/client.d.ts
 diff --git a/dist/types/mcp/host/contract.d.ts b/dist/types/mcp/host/contract.d.ts
 --- a/dist/types/mcp/host/contract.d.ts
 +++ b/dist/types/mcp/host/contract.d.ts
-@@ -89,10 +89,10 @@
-  */
- export declare function mcpPublicIdentity(spec: McpServerSpec): string;
- /**
-- * Unit key of the upstream `instance` reaches. Every session shares the one
-- * modern unit; a handshake-era unit belongs to a single MCP manager.
-+ * Unit key of the upstream `instance` reaches. Handshake-era and explicitly
-+ * session-owned units are private; other modern units are shared.
-  */
--export declare function mcpUnitKey(spec: McpServerSpec, era: McpEra, instance: string): string;
-+export declare function mcpUnitKey(spec: McpServerSpec, era: McpEra, instance: string, sessionOwned?: boolean): string;
- /**
-  * Lifetime policy of a unit. `idleMs` is how long an unleased modern unit
-  * lingers for the next session; a handshake-era unit stops with its last
 @@ -232,6 +232,8 @@
      name: string;
      /** Owner of a handshake-era unit: one id per MCP manager, the same on every re-attach. */
@@ -330,26 +316,18 @@ diff --git a/dist/types/ssh/file-transfer-policy.d.ts b/dist/types/ssh/file-tran
 new file mode 100644
 --- /dev/null
 +++ b/dist/types/ssh/file-transfer-policy.d.ts
-@@ -0,0 +1,2 @@
-+import type { RemoteFileTransferAdapter } from "@oh-my-pi/pi-coding-agent/ssh/file-transfer";
-+export declare const fileTransferAdapter: RemoteFileTransferAdapter | undefined;
-diff --git a/dist/types/ssh/file-transfer.d.ts b/dist/types/ssh/file-transfer.d.ts
---- a/dist/types/ssh/file-transfer.d.ts
-+++ b/dist/types/ssh/file-transfer.d.ts
-@@ -24,6 +24,13 @@
-     signal?: AbortSignal;
-     timeoutMs?: number;
- }
-+/** Byte transport policy, independent of path validation and staged commits */
-+export interface RemoteFileTransfer {
+@@ -0,0 +1,11 @@
++import type { SSHConnectionTarget, SSHHostInfo } from "@oh-my-pi/pi-coding-agent/ssh/connection-manager";
++import type { RemoteFileWriteOptions } from "@oh-my-pi/pi-coding-agent/ssh/file-transfer";
++import { ptree } from "@oh-my-pi/pi-utils";
++type SpawnTransfer = <In extends Uint8Array | "pipe">(target: SSHConnectionTarget, command: string, options: RemoteFileWriteOptions, stdin?: In) => Promise<ptree.ChildProcess<In>>;
++/** Keep compression and process lifetimes out of upstream's file operations */
++export declare function createFileTransfer(target: SSHConnectionTarget, shell: NonNullable<SSHHostInfo["transferShell"]>, opts: RemoteFileWriteOptions, spawnSsh: SpawnTransfer): Promise<{
 +    inputCommand: string;
-+    read(shell: "sh" | "bash" | "zsh", command: string, limit: number): Promise<Uint8Array>;
-+    write(shell: "sh" | "bash" | "zsh", command: string, content: Uint8Array): Promise<void>;
-+}
-+export type RemoteFileTransferAdapter = (target: SSHConnectionTarget, opts: RemoteFileWriteOptions) => Promise<RemoteFileTransfer>;
- /**
-  * Identity of the host account `target` connects to: the one key the HOME cache
-  * and `ssh://` edit mirrors share. The alias name is a label, not part of the
++    read(command: string, limit: number): Promise<Uint8Array>;
++    write(command: string, content: Uint8Array): Promise<void>;
++}>;
++export {};
 diff --git a/dist/types/thread/services/mcp-remote.d.ts b/dist/types/thread/services/mcp-remote.d.ts
 --- a/dist/types/thread/services/mcp-remote.d.ts
 +++ b/dist/types/thread/services/mcp-remote.d.ts
@@ -407,7 +385,7 @@ diff --git a/dist/types/tools/tool-commands.d.ts b/dist/types/tools/tool-command
  export declare function toolCommandDocsFor(state: ToolCommandState, names: Iterable<string>, mode: ToolCommandDocsMode, inlinePatterns?: readonly string[]): string;
  /** Validate and execute one enabled tool with already-parsed arguments. */
 -export declare function dispatchToolCommand(state: ToolCommandState, name: string, args: Record<string, unknown>, toolCallId: string, signal?: AbortSignal, onUpdate?: AgentToolUpdateCallback<ToolCommandDispatch>, context?: AgentToolContext): Promise<{
-+export declare function dispatchToolCommand(state: ToolCommandState, name: string, args: Record<string, unknown>, toolCallId: string, signal?: AbortSignal, onUpdate?: AgentToolUpdateCallback<ToolCommandDispatch>, context?: AgentToolContext, onQueued?: (dispatch: ToolCommandDispatch) => void): Promise<{
++export declare function dispatchToolCommand(state: ToolCommandState, name: string, args: Record<string, unknown>, toolCallId: string, signal?: AbortSignal, onUpdate?: AgentToolUpdateCallback<ToolCommandDispatch>, context?: AgentToolContext, includeQueued?: boolean): Promise<{
      result: AgentToolResult<unknown>;
      dispatch: ToolCommandDispatch;
  }>;
@@ -450,7 +428,7 @@ new file mode 100644
 --- /dev/null
 +++ b/dist/types/ui/status/presentation.d.ts
 @@ -0,0 +1,14 @@
-+import type { StatusFacts } from "@oh-my-pi/pi-coding-agent/ui/status/facts";
++import type { StatusFacts, StatusQuota } from "@oh-my-pi/pi-coding-agent/ui/status/facts";
 +import type { SegView } from "@oh-my-pi/pi-coding-agent/ui/status/segments";
 +import type { SymbolSet } from "@oh-my-pi/pi-tui/theme/contract";
 +/** Optional presentation policy, leaving accounting and layout with the host */
@@ -458,7 +436,7 @@ new file mode 100644
 +    thinkingLevelLabel?: (level: string) => string;
 +    subscriptionAsDollars?: boolean;
 +    subagentCostMinWidth?: number;
-+    usage?: (facts: StatusFacts, symbols: SymbolSet, formatReset: (value: number, unit: "m" | "h") => string) => SegView | null;
++    usage?: (quota: StatusQuota, resets: StatusQuota["resetCredits"], symbols: SymbolSet, formatReset: (value: number, unit: "m" | "h") => string) => SegView | null;
 +    context?: (facts: StatusFacts, symbols: SymbolSet, accent?: string) => SegView;
 +    subagents?: (count: number) => SegView | null;
 +}
@@ -467,15 +445,7 @@ new file mode 100644
 diff --git a/dist/types/ui/styles/tools/code-cell.d.ts b/dist/types/ui/styles/tools/code-cell.d.ts
 --- a/dist/types/ui/styles/tools/code-cell.d.ts
 +++ b/dist/types/ui/styles/tools/code-cell.d.ts
-@@ -1,5 +1,7 @@
- import type { PaintContext } from "@oh-my-pi/pi-tui/term/paint";
- import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
-+import { sourcePreview } from "./tool-preview.js";
-+export { sourcePreview };
- /** A cell's state. */
- export type CellStatus = "pending" | "running" | "warning" | "complete" | "error";
- /** What a cell shows. */
-@@ -13,9 +15,14 @@
+@@ -13,9 +13,14 @@
      readonly status?: CellStatus;
      readonly duration?: number;
      readonly output?: string;
@@ -491,7 +461,7 @@ diff --git a/dist/types/ui/styles/tools/code-cell.d.ts b/dist/types/ui/styles/to
      readonly codeTail?: boolean;
      readonly expanded: boolean;
      /** Lead the head with the language icon. */
-@@ -36,8 +43,8 @@
+@@ -36,8 +41,8 @@
  };
  /** A cell's output section lines: the head `outputMaxLines` lines (all when expanded) and a hidden-line note. */
  export declare function cellOutputLines(theme: Theme, output: string | undefined, expanded: boolean, maxLines: number): string[];
@@ -506,17 +476,18 @@ diff --git a/dist/types/ui/styles/tools/eval.d.ts b/dist/types/ui/styles/tools/e
 --- a/dist/types/ui/styles/tools/eval.d.ts
 +++ b/dist/types/ui/styles/tools/eval.d.ts
 @@ -1,1 +1,11 @@
+-export {};
++import type { PaintContext } from "@oh-my-pi/pi-tui/term/paint";
 +import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
 +import type { EvalStatusEvent } from "../../../tools/details/eval.js";
++export { agentRows, statusEventLine, statusEventLines };
 +/** One status event as a line: icon, muted op, dim summary. */
-+export declare function formatStatusEvent(event: EvalStatusEvent, theme: Theme): string;
++declare function statusEventLine(theme: Theme, event: EvalStatusEvent): string;
 +/** A status event's line plus, expanded, its listed items or preview. */
-+export declare function formatStatusEventExpanded(event: EvalStatusEvent, theme: Theme): string[];
-+type AgentEventStatus = "pending" | "running" | "completed" | "failed" | "aborted";
-+export declare function agentEventStatus(value: unknown): AgentEventStatus;
++declare function statusEventLines(theme: Theme, event: EvalStatusEvent): string[];
++export declare function agentEventStatus(value: unknown): "pending" | "running" | "completed" | "failed" | "aborted";
 +/** `agent()` progress rows under a cell. */
-+export declare function renderAgentProgressEvents(events: readonly EvalStatusEvent[], theme: Theme, width: number, spinnerFrame?: number): string[];
- export {};
++declare function agentRows(cx: PaintContext, events: readonly EvalStatusEvent[], width: number): string[];
 diff --git a/dist/types/ui/styles/tools/frame.d.ts b/dist/types/ui/styles/tools/frame.d.ts
 --- a/dist/types/ui/styles/tools/frame.d.ts
 +++ b/dist/types/ui/styles/tools/frame.d.ts
@@ -532,15 +503,12 @@ diff --git a/dist/types/ui/styles/tools/frame.d.ts b/dist/types/ui/styles/tools/
 diff --git a/dist/types/ui/styles/tools/json-tree.d.ts b/dist/types/ui/styles/tools/json-tree.d.ts
 --- a/dist/types/ui/styles/tools/json-tree.d.ts
 +++ b/dist/types/ui/styles/tools/json-tree.d.ts
-@@ -6,6 +6,11 @@
+@@ -6,6 +6,8 @@
      /** Longest scalar, in cells. */
      readonly maxScalar: number;
  }
-+/** Optional label styling for JSON trees */
-+export interface JsonTreePresentation {
-+    keyColor(depth: number, color: string | undefined, native: boolean): string | undefined;
-+}
-+export declare function setJsonTreePresentation(policy: JsonTreePresentation | undefined): void;
++/** Color of object keys at the root; indices and nested keys keep their colors */
++export declare function setJsonTreeRootKeyColor(color: string): void;
  /** Limits of an expanded tree. */
  export declare const EXPANDED_TREE: JsonTreeLimits;
  /** Limits of a collapsed tree. */
@@ -561,9 +529,7 @@ new file mode 100644
 diff --git a/dist/types/ui/tools/bash.d.ts b/dist/types/ui/tools/bash.d.ts
 --- a/dist/types/ui/tools/bash.d.ts
 +++ b/dist/types/ui/tools/bash.d.ts
-@@ -1,7 +1,9 @@
-+import type { JSXNode } from "@oh-my-pi/pi-tui";
- import type { OutputMeta } from "../../tools/output-meta-format.js";
+@@ -2,6 +2,7 @@
  import { type BashAccess } from "../../tools/details/bash.js";
  import type { ToolPresenter } from "./contract.js";
  import { type ToolCommandDispatch, type ToolCommandResolver } from "./tool-command.js";
@@ -571,7 +537,7 @@ diff --git a/dist/types/ui/tools/bash.d.ts b/dist/types/ui/tools/bash.d.ts
  /** Shell result details the presenter reads. */
  export interface BashDetails {
      readonly meta?: OutputMeta;
-@@ -73,6 +75,8 @@
+@@ -73,6 +74,8 @@
      readonly previewLines?: number;
      /** The whole call was one tool command, whose card stands for the output. */
      readonly sole?: boolean;
@@ -580,18 +546,15 @@ diff --git a/dist/types/ui/tools/bash.d.ts b/dist/types/ui/tools/bash.d.ts
  }
  /** How a shell-like tool's args map to a command line. */
  export interface ShellConfig<TArgs> {
-@@ -82,7 +86,20 @@
-     readonly env?: (args: TArgs | undefined) => Record<string, unknown> | undefined;
+@@ -83,6 +86,17 @@
      /** Draw the status line in the frame's top edge. */
      readonly header: boolean;
-+    readonly presentation?: ShellRendererPolicy;
  }
 +/** Display choices shared by shell-like tools on both surfaces */
 +export interface ShellRendererPolicy {
 +    previewLines?: number;
 +    codeMaxLines?: number;
 +    shellPreviewLines?: number | false;
-+    describeInput?: (source: string, language: string, role: string) => JSXNode;
 +    serviceFacts?: (service: NonNullable<BashDetails["service"]>, expanded: boolean) => string[];
 +    showTimeout?: (expanded: boolean) => boolean;
 +    stateLabel?: (state: RunState | "queued") => string;
@@ -604,24 +567,25 @@ diff --git a/dist/types/ui/tools/bash.d.ts b/dist/types/ui/tools/bash.d.ts
 diff --git a/dist/types/ui/tools/eval.d.ts b/dist/types/ui/tools/eval.d.ts
 --- a/dist/types/ui/tools/eval.d.ts
 +++ b/dist/types/ui/tools/eval.d.ts
-@@ -8,7 +8,9 @@
+@@ -8,7 +8,10 @@
   *
   * Terminal look: `eval` (`src/ui/styles/tools/eval.ts`), fed by {@link EvalTerm}.
   */
 -import { type EvalCellResult, type EvalLanguage, type EvalStatusEvent, type EvalToolDetails, type EvalViewEntry } from "../../tools/details/eval.js";
 +import type { JSXNode } from "@oh-my-pi/pi-tui";
++import type { PaintContext } from "@oh-my-pi/pi-tui/term/paint";
 +import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
 +import { type EvalCellResult, type EvalLanguage, type EvalStatusEvent, type EvalToolDetails, type EvalViewEntry, type StatusEventLog } from "../../tools/details/eval.js";
  import { type OutputMeta } from "../../tools/output-meta-format.js";
  import type { ToolPresenter } from "./contract.js";
  interface EvalCellArg {
-@@ -37,9 +39,28 @@
+@@ -37,9 +40,26 @@
      /** `agent()` progress snapshots, drawn as a tree under the cell. */
      readonly agents?: readonly EvalStatusEvent[];
  }
 +/** Status history presentation shared by terminal and native eval views */
 +export interface EvalStatusRenderer {
-+    render(events: readonly EvalStatusEvent[], theme: Theme, expanded: boolean, elided?: number, width?: number, spinnerFrame?: number): string[];
++    render(events: readonly EvalStatusEvent[], cx: PaintContext, expanded: boolean, elided?: number, width?: number): string[];
 +    describe(log: StatusEventLog, expanded: boolean): JSXNode;
 +}
 +/** Optional display choices for an eval presenter */
@@ -631,8 +595,6 @@ diff --git a/dist/types/ui/tools/eval.d.ts b/dist/types/ui/tools/eval.d.ts
 +    codeTail?: boolean;
 +    expandErrors?: boolean;
 +    structuredHead?: boolean;
-+    hiddenRootKeys?: readonly string[];
-+    describeInput?: (source: string, language: string, role: string) => JSXNode;
 +    outputDisclosure?: (hidden: number, theme: Theme) => string;
 +}
  /** Terminal-only facts of an eval call (`term`). */
@@ -644,7 +606,7 @@ diff --git a/dist/types/ui/tools/eval.d.ts b/dist/types/ui/tools/eval.d.ts
      readonly phase: "call" | "cells" | "output";
      readonly cells: readonly EvalTermCell[];
      /** The viewport context's expansion (over the block's), results only. */
-@@ -70,5 +91,7 @@
+@@ -70,5 +90,7 @@
      total?: number;
      message?: string;
  }, max?: number): string;
@@ -652,15 +614,17 @@ diff --git a/dist/types/ui/tools/eval.d.ts b/dist/types/ui/tools/eval.d.ts
 +export declare function createEvalRenderer(statusRenderer?: EvalStatusRenderer, presentation?: EvalRendererOptions): ToolPresenter<EvalArgs, EvalToolDetails>;
  export declare const evalPresenter: ToolPresenter<EvalArgs, EvalToolDetails>;
  export {};
-diff --git a/dist/types/ui/tools/todo.d.ts b/dist/types/ui/tools/todo.d.ts
---- a/dist/types/ui/tools/todo.d.ts
-+++ b/dist/types/ui/tools/todo.d.ts
-@@ -30,4 +30,5 @@
- /** Feed the running subagents' descriptions: collapsed todo cards light the pending tasks they match. */
- export declare function setActiveTodoDescriptions(descriptions: readonly string[]): void;
- export declare const todoPresenter: ToolPresenter<TodoArgs, TodoDetails>;
-+export declare function getActiveTodoDescriptions(): readonly string[];
- export {};
+diff --git a/dist/types/ui/tools/run.d.ts b/dist/types/ui/tools/run.d.ts
+--- a/dist/types/ui/tools/run.d.ts
++++ b/dist/types/ui/tools/run.d.ts
+@@ -29,6 +29,7 @@
+     readonly role: string;
+     readonly lang: string;
+     readonly wrap: boolean;
++    readonly previewLines?: number;
+ }): JSXNode;
+ /** A run's terminal output: follows its tail, clamped to the last `previewLines` lines while folded. */
+ export declare function RunOutput(props: {
 diff --git a/dist/types/ui/tools/tool-command.d.ts b/dist/types/ui/tools/tool-command.d.ts
 --- a/dist/types/ui/tools/tool-command.d.ts
 +++ b/dist/types/ui/tools/tool-command.d.ts
@@ -883,23 +847,20 @@ diff --git a/src/discovery/omp-plugins.ts b/src/discovery/omp-plugins.ts
 diff --git a/src/exec/tool-command-host.ts b/src/exec/tool-command-host.ts
 --- a/src/exec/tool-command-host.ts
 +++ b/src/exec/tool-command-host.ts
-@@ -113,8 +113,10 @@
+@@ -113,6 +113,8 @@
  	onDispatch?: (dispatch: ToolCommandDispatch, index: number) => void;
  	/** A running dispatch reported partial details. */
  	onProgress?: (dispatch: ToolCommandDispatch, index: number) => void;
-+	/** A validated invocation is ready to execute */
-+	onQueued?: (dispatch: ToolCommandDispatch, index: number) => void;
++	/** Also report validated invocations before execution for the live shell card */
++	includeQueued?: boolean;
  }): (request: ShellCommandRequest) => Promise<ShellCommandResult> {
--	const { session, toolCallId, signal, onDispatch, onProgress } = options;
-+	const { session, toolCallId, signal, onDispatch, onProgress, onQueued } = options;
+ 	const { session, toolCallId, signal, onDispatch, onProgress } = options;
  	const base = options.context ?? session.getToolContext?.();
- 	const context = base && { ...base, programmatic: true };
- 	let invocations = 0;
 @@ -172,6 +174,7 @@
  							}
  						: undefined,
  					context,
-+					onQueued ? queued => onQueued(queued, index) : undefined,
++					options.includeQueued,
  				);
  				dispatch = outcome.dispatch;
  				throwIfAborted(signal);
@@ -1128,23 +1089,6 @@ diff --git a/src/mcp/config.ts b/src/mcp/config.ts
 diff --git a/src/mcp/host/contract.ts b/src/mcp/host/contract.ts
 --- a/src/mcp/host/contract.ts
 +++ b/src/mcp/host/contract.ts
-@@ -159,12 +159,12 @@
- }
- 
- /**
-- * Unit key of the upstream `instance` reaches. Every session shares the one
-- * modern unit; a handshake-era unit belongs to a single MCP manager.
-+ * Unit key of the upstream `instance` reaches. Handshake-era and explicitly
-+ * session-owned units are private; other modern units are shared.
-  */
--export function mcpUnitKey(spec: McpServerSpec, era: McpEra, instance: string): string {
-+export function mcpUnitKey(spec: McpServerSpec, era: McpEra, instance: string, sessionOwned = false): string {
- 	const identity = mcpIdentity(spec);
--	return era === "modern" ? identity : `${identity}#${instance}`;
-+	return era === "modern" && !sessionOwned ? identity : `${identity}#${instance}`;
- }
- 
- /**
 @@ -366,6 +366,8 @@
  	name: string;
  	/** Owner of a handshake-era unit: one id per MCP manager, the same on every re-attach. */
@@ -1166,39 +1110,42 @@ diff --git a/src/mcp/host/contract.ts b/src/mcp/host/contract.ts
 diff --git a/src/mcp/host/local.ts b/src/mcp/host/local.ts
 --- a/src/mcp/host/local.ts
 +++ b/src/mcp/host/local.ts
-@@ -137,7 +137,7 @@
+@@ -137,7 +137,8 @@
  	async attach(request: McpAttachRequest, signal?: AbortSignal): Promise<McpAttachment> {
  		signal?.throwIfAborted();
  		if (this.#disposed) throw new Error("MCP host is disposed");
 -		const key = mcpUnitKey(request.spec, request.era, request.instance);
-+		const key = mcpUnitKey(request.spec, request.era, request.instance, request.sessionOwned);
++		// Use a manager-private unit key without changing the protocol era of the endpoint
++		const key = mcpUnitKey(request.spec, request.sessionOwned ? "legacy" : request.era, request.instance);
  		let unit = this.#units.get(key);
  		if (!unit) {
  			const endpoint = new McpEndpoint({
-@@ -165,6 +165,7 @@
+@@ -165,7 +166,7 @@
  				if (released) return;
  				released = true;
  				held.leases--;
-+				if (request.sessionOwned && held.leases === 0) return this.#stopUnit(key, held);
- 				this.#collect(key, held);
+-				this.#collect(key, held);
++				return this.#collect(key, held, request.sessionOwned);
  			},
  		};
-@@ -196,6 +197,10 @@
+ 	}
+@@ -190,9 +191,9 @@
+ 	}
+ 
+ 	/** Stop an unleased unit, once the work its last session left behind has wound down. */
+-	#collect(key: string, unit: LocalUnit): void {
++	#collect(key: string, unit: LocalUnit, stopNow = false): void | Promise<void> {
+ 		if (unit.leases > 0 || this.#units.get(key) !== unit) return;
+-		if (unit.endpoint.busy()) {
++		if (!stopNow && unit.endpoint.busy()) {
  			setTimeout(() => this.#collect(key, unit), RELEASE_POLL_MS).unref();
  			return;
  		}
-+		void this.#stopUnit(key, unit);
-+	}
-+
-+	#stopUnit(key: string, unit: LocalUnit): Promise<void> {
- 		this.#units.delete(key);
- 		const stopping = unit.endpoint
- 			.stop("released")
-@@ -204,6 +209,7 @@
+@@ -204,6 +205,7 @@
  			})
  			.finally(() => this.#stopping.delete(stopping));
  		this.#stopping.add(stopping);
-+		return stopping;
++		if (stopNow) return stopping;
  	}
  }
  
@@ -1265,14 +1212,17 @@ diff --git a/src/mcp/link.ts b/src/mcp/link.ts
  
  	/** The link lost its attachment and could not take a new one. */
  	onClose?: () => void;
-@@ -170,6 +176,7 @@
+@@ -170,8 +176,9 @@
  		this.#instance = options.instance;
  		this.#roots = options.roots;
  		this.#idleMs = options.idleMs;
 +		this.#sessionOwned = options.sessionOwned ?? false;
  		this.#timeout = options.timeout;
- 		this.#injectedAccess = options.access;
+-		this.#injectedAccess = options.access;
++		this.#injectedAccess = options.access ?? (this.#sessionOwned ? localMcpHost() : undefined);
  	}
+ 
+ 	get connected(): boolean {
 @@ -201,7 +208,13 @@
  	async connect(signal?: AbortSignal): Promise<void> {
  		signal?.throwIfAborted();
@@ -1288,15 +1238,6 @@ diff --git a/src/mcp/link.ts b/src/mcp/link.ts
  	}
  
  	/**
-@@ -260,7 +273,7 @@
- 	 * link moves with {@link retarget}; a restart would reach the old host.
- 	 */
- 	async hostMoved(): Promise<boolean> {
--		if (this.#injectedAccess || !this.#access) return false;
-+		if (this.#sessionOwned || this.#injectedAccess || !this.#access) return false;
- 		return (await mcpHostAccess()).shared !== this.#access.shared;
- 	}
- 
 @@ -276,17 +289,22 @@
  	}
  
@@ -1333,15 +1274,6 @@ diff --git a/src/mcp/link.ts b/src/mcp/link.ts
  		await this.#retake(generation, undefined, signal, replaced, recovery, era);
  	}
  
-@@ -363,7 +383,7 @@
- 		mayRefresh: boolean,
- 		resolvedEra?: McpEra,
- 	): Promise<void> {
--		const access = this.#injectedAccess ?? (await mcpHostAccess());
-+		const access = this.#injectedAccess ?? (this.#sessionOwned ? localMcpHost() : await mcpHostAccess());
- 		// Checked before the listener is registered: a link closed meanwhile would never remove it.
- 		this.#assertCurrent(generation);
- 		if (access !== this.#access) {
 @@ -375,12 +395,19 @@
  		this.#assertCurrent(generation);
  		const spec = this.#spec;
@@ -2041,6 +1973,21 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		const reconnect: MCPReconnect = options => this.reconnectServer(name, options);
  		const customTools = MCPTool.fromTools(connection, serverTools, reconnect, this.#observeToolCall(name));
  		if (callProvoked) this.#scopeAddedTools(name, customTools);
+diff --git a/src/mcp/server-scope.ts b/src/mcp/server-scope.ts
+--- a/src/mcp/server-scope.ts
++++ b/src/mcp/server-scope.ts
+@@ -110,6 +110,11 @@
+ 		return this.base.getConnectedServers().filter(name => this.#has(name));
+ 	}
+ 
++	async controlServer(name: string, action: "start" | "stop" | "restart"): Promise<void> {
++		if (!this.#has(name)) throw outOfScope(name);
++		await this.base.controlServer(name, action);
++	}
++
+ 	getServerResources(name: string): { resources: MCPResource[]; templates: MCPResourceTemplate[] } | undefined {
+ 		return this.#has(name) ? this.base.getServerResources(name) : undefined;
+ 	}
 diff --git a/src/mcp/tool-bridge.ts b/src/mcp/tool-bridge.ts
 --- a/src/mcp/tool-bridge.ts
 +++ b/src/mcp/tool-bridge.ts
@@ -2344,7 +2291,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		if (this.isStreaming || this.#postPromptTasks.size > 0 || this.#abortUnwinds.size > 0) return;
  		if (this.#admittedSubmissionCount > 0 || this.#settleCallbackFlushes > 0) return;
  		// Transitions and `/compact` detach the agent while they abort and rebuild; the
-@@ -6936,16 +6946,57 @@
+@@ -6936,16 +6946,48 @@
  			return;
  		}
  		const end = this.#loopEnd;
@@ -2354,7 +2301,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
 +		const finalization = Promise.withResolvers<void>();
 +		this.#runFinalization = finalization.promise;
 +		this.#inFlightEventHandlers.add(finalization.promise);
-+		void this.#finishRun(end, this.#runEnded, this.#sessionGeneration, finalization).catch(error =>
++		void this.#finishRun(end, this.#sessionGeneration, finalization).catch(error =>
 +			logger.warn("Run finalization failed", { error: String(error) }),
  		);
 -		// A subscriber may queue input from `agent_end` itself (a collab guest's steer racing
@@ -2366,7 +2313,6 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
 +	/** Finish accepted teardown and emit the final end before exposing idle */
 +	async #finishRun(
 +		end: LoopEnd,
-+		runEnded: PromiseWithResolvers<void> | undefined,
 +		sessionGeneration: number,
 +		finalization: PromiseWithResolvers<void>,
 +	): Promise<void> {
@@ -2378,20 +2324,12 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
 +				logger.warn("Failed to stop turn-scoped MCP servers", { error: String(error) });
 +			}
 +			// A transition may have abandoned this run while shutdown was pending
-+			if (
-+				this.#runEnded !== runEnded ||
-+				this.#loopEnd !== end ||
-+				this.#sessionGeneration !== sessionGeneration
-+			) return;
++			if (this.#loopEnd !== end || this.#sessionGeneration !== sessionGeneration) return;
 +			void this.#emitSessionEvent(end.event).catch(error =>
 +				logger.warn("agent_end session event emission failed", { error: String(error) }),
 +			);
 +			// Terminal listeners may synchronously replace or dispose the session
-+			if (
-+				this.#runEnded !== runEnded ||
-+				this.#loopEnd !== end ||
-+				this.#sessionGeneration !== sessionGeneration
-+			) return;
++			if (this.#loopEnd !== end || this.#sessionGeneration !== sessionGeneration) return;
 +			this.#closeRun();
 +			finished = true;
 +		} finally {
@@ -2409,7 +2347,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  	/** Whether the latest model turn ended on its own with an answer: no error, abort, or stop mid-tool-use. */
  	#lastTurnSettledCleanly(): boolean {
  		const last = this.getLastAssistantMessage();
-@@ -7692,7 +7743,7 @@
+@@ -7692,7 +7734,7 @@
  		this.#wakeInFlightDrainWaiters();
  		this.#wakeQueueDrainWaiters();
  		for (const dispose of this.#disposers.splice(0)) dispose();
@@ -2418,7 +2356,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		this.#modelDiscoveryAbortController.abort();
  		this.#queuedMessageDrainBlocked = false;
  		this.#usagePreflightReadyForNextModelCall = false;
-@@ -7849,7 +7900,7 @@
+@@ -7849,7 +7891,7 @@
  		try {
  			await withTimeout(
  				this.#disconnectOwnedMcpManager(),
@@ -2427,7 +2365,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  				"Timed out disconnecting owned MCP manager during dispose",
  			);
  		} catch (error) {
-@@ -7895,6 +7946,7 @@
+@@ -7895,6 +7937,7 @@
  
  	async #doDispose(options: AgentSessionDisposeOptions = {}): Promise<void> {
  		this.beginDispose();
@@ -2435,7 +2373,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		// Stop cache warming before the drain windows below: an armed tick firing
  		// mid-dispose would issue a paid warm request and persist usage into the
  		// closing session writer.
-@@ -10903,6 +10955,10 @@
+@@ -10903,6 +10946,10 @@
  		const setupAbort = new AbortController();
  		this.#promptSetupAbortController = setupAbort;
  		try {
@@ -2446,7 +2384,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			options?.onPromptAdmitted?.();
  			await this.#recovery.maybeRestoreRetryFallbackPrimary();
  			// Auto-prewalk: return from the previous task's handoff before the usage preflight checks the model,
-@@ -12256,6 +12312,8 @@
+@@ -12256,6 +12303,8 @@
  		let turnError: unknown;
  		let observation: TurnObservation | undefined;
  		try {
@@ -2455,7 +2393,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			if (!(await this.#runUsageAwarePreflightForNextModelCall())) return false;
  			const acceptTerminalEmptyStop = options?.acceptTerminalEmptyStop === true;
  			if (acceptTerminalEmptyStop) {
-@@ -14377,7 +14435,7 @@
+@@ -14377,7 +14426,7 @@
  	async setModelTemporary(
  		model: Model,
  		thinkingLevel?: ConfiguredThinkingLevel,
@@ -2593,19 +2531,22 @@ diff --git a/src/ssh/file-transfer-policy.ts b/src/ssh/file-transfer-policy.ts
 new file mode 100644
 --- /dev/null
 +++ b/src/ssh/file-transfer-policy.ts
-@@ -0,0 +1,118 @@
-+import {
-+  buildRemoteCommand,
-+  type SSHConnectionTarget,
+@@ -0,0 +1,112 @@
++import type {
++  SSHConnectionTarget,
++  SSHHostInfo,
 +} from "@oh-my-pi/pi-coding-agent/ssh/connection-manager";
-+import type { RemoteFileTransferAdapter } from "@oh-my-pi/pi-coding-agent/ssh/file-transfer";
++import type { RemoteFileWriteOptions } from "@oh-my-pi/pi-coding-agent/ssh/file-transfer";
 +import { wrapInPosixShell } from "@oh-my-pi/pi-coding-agent/ssh/utils";
 +import { $which, ptree, readBoundedBody } from "@oh-my-pi/pi-utils";
 +import { isSameMachineSSH } from "./endpoint";
 +
-+// Static binding reaches native ssh:// and blob callers before extensions load
-+export const fileTransferAdapter: RemoteFileTransferAdapter | undefined =
-+  createFileTransfer;
++type SpawnTransfer = <In extends Uint8Array | "pipe">(
++  target: SSHConnectionTarget,
++  command: string,
++  options: RemoteFileWriteOptions,
++  stdin?: In,
++) => Promise<ptree.ChildProcess<In>>;
 +
 +function requireZstd(): void {
 +  if (!$which("zstd"))
@@ -2615,29 +2556,30 @@ new file mode 100644
 +}
 +
 +/** Keep compression and process lifetimes out of upstream's file operations */
-+async function createFileTransfer(
++export async function createFileTransfer(
 +  target: SSHConnectionTarget,
-+  opts: { signal?: AbortSignal; timeoutMs?: number },
++  shell: NonNullable<SSHHostInfo["transferShell"]>,
++  opts: RemoteFileWriteOptions,
++  spawnSsh: SpawnTransfer,
 +) {
 +  const signal = ptree.combineSignals(opts.signal, opts.timeoutMs ?? 30_000);
 +  const options = signal ? { signal } : {};
 +  const compressed = !(await isSameMachineSSH(target, { signal }));
 +  if (compressed) requireZstd();
++  // The endpoint probe, SSH process and codec share one transfer deadline
++  const transferOptions = { ...options, timeoutMs: 0 };
++  const spawn = <In extends Uint8Array | "pipe">(command: string, stdin?: In) =>
++    spawnSsh(target, wrapInPosixShell(shell, command), transferOptions, stdin);
 +  return {
 +    inputCommand: compressed ? "zstd -q -d -c -M64MB" : "cat",
-+    async read(
-+      shell: "sh" | "bash" | "zsh",
-+      command: string,
-+      limit: number,
-+    ): Promise<Uint8Array> {
++    async read(command: string, limit: number): Promise<Uint8Array> {
 +      // Group the full producer list so every successful branch is compressed
 +      // Stage the bounded prefix so a producer failure cannot be hidden by a pipe
 +      const remote = compressed
 +        ? `command -v zstd >/dev/null 2>&1 || { echo 'ssh://: remote zstd is required' >&2; exit 1; }; ` +
 +          `t=$(mktemp) || exit 1; trap 'rm -f -- "$t"' 0; {\n${command}\n} > "$t" && zstd -q -c -- "$t"`
 +        : command;
-+      const args = await buildRemoteCommand(target, wrapInPosixShell(shell, remote));
-+      using child = ptree.spawn(["ssh", ...args], options);
++      using child = await spawn(remote);
 +      if (compressed) {
 +        using decoder = ptree.spawn(["zstd", "-q", "-d", "-c", "-M64MB"], {
 +          stdin: "pipe",
@@ -2658,23 +2600,13 @@ new file mode 100644
 +      ]);
 +      return raw;
 +    },
-+    async write(
-+      shell: "sh" | "bash" | "zsh",
-+      command: string,
-+      content: Uint8Array,
-+    ): Promise<void> {
-+      const args = await buildRemoteCommand(target, wrapInPosixShell(shell, command), {
-+        allowStdin: true,
-+      });
++    async write(command: string, content: Uint8Array): Promise<void> {
 +      if (compressed) {
 +        using encoder = ptree.spawn(["zstd", "-q", "-c"], {
 +          stdin: content,
 +          ...options,
 +        });
-+        using child = ptree.spawn(["ssh", ...args], {
-+          stdin: "pipe",
-+          ...options,
-+        });
++        using child = await spawn(command, "pipe");
 +        await Promise.all([
 +          child.bytes(),
 +          pipeTransferBytes(encoder.stdout, child.stdin),
@@ -2682,8 +2614,8 @@ new file mode 100644
 +          encoder.exitedCleanly,
 +        ]);
 +      } else {
-+        using child = ptree.spawn(["ssh", ...args], { stdin: content, ...options });
-+        await Promise.all([child.bytes(), child.exitedCleanly]);
++        using child = await spawn(command, content);
++        await child.wait();
 +      }
 +    },
 +  };
@@ -2715,34 +2647,31 @@ new file mode 100644
 diff --git a/src/ssh/file-transfer.ts b/src/ssh/file-transfer.ts
 --- a/src/ssh/file-transfer.ts
 +++ b/src/ssh/file-transfer.ts
-@@ -8,6 +8,7 @@
-  */
+@@ -9,6 +9,7 @@
  import { type ShellFsDirEntry, ShellFsFileType } from "@oh-my-pi/pi-natives";
  import { ConcatSink, ptree } from "@oh-my-pi/pi-utils";
-+import { fileTransferAdapter } from "./file-transfer-policy";
  import { buildRemoteCommand, ensureConnection, ensureHostInfo, type SSHConnectionTarget } from "./connection-manager";
++import { createFileTransfer } from "./file-transfer-policy";
  import { quotePosixArgument } from "../utils/shell-quote";
  import { wrapInPosixShell } from "./utils";
-@@ -69,6 +70,18 @@
- 	timeoutMs?: number;
- }
  
-+/** Byte transport policy, independent of path validation and staged commits */
-+export interface RemoteFileTransfer {
-+	inputCommand: string;
-+	read(shell: "sh" | "bash" | "zsh", command: string, limit: number): Promise<Uint8Array>;
-+	write(shell: "sh" | "bash" | "zsh", command: string, content: Uint8Array): Promise<void>;
-+}
-+
-+export type RemoteFileTransferAdapter = (
-+	target: SSHConnectionTarget,
-+	opts: RemoteFileWriteOptions,
-+) => Promise<RemoteFileTransfer>;
-+
- /**
-  * Identity of the host account `target` connects to: the one key the HOME cache
-  * and `ssh://` edit mirrors share. The alias name is a label, not part of the
-@@ -258,18 +271,26 @@
+@@ -84,12 +85,12 @@
+  * Spawn `remoteCommand` on `target` over ssh, piping `stdin` when given, bounded by the caller's signal
+  * and timeout (default {@link DEFAULT_TIMEOUT_MS}).
+  */
+-async function spawnSshCommand(
++async function spawnSshCommand<In extends Uint8Array | "pipe">(
+ 	target: SSHConnectionTarget,
+ 	remoteCommand: string,
+ 	opts: { signal?: AbortSignal; timeoutMs?: number },
+-	stdin?: Uint8Array,
+-): Promise<ptree.ChildProcess> {
++	stdin?: In,
++): Promise<ptree.ChildProcess<In>> {
+ 	const args = await buildRemoteCommand(target, remoteCommand, stdin ? { allowStdin: true } : undefined);
+ 	return ptree.spawn(["ssh", ...args], {
+ 		...(stdin ? { stdin } : {}),
+@@ -258,18 +259,20 @@
  	remotePath: string,
  	opts: RemoteFileReadOptions,
  ): Promise<RemoteFileReadResult> {
@@ -2750,11 +2679,10 @@ diff --git a/src/ssh/file-transfer.ts b/src/ssh/file-transfer.ts
 +		throw new Error("ssh://: maxBytes must be a nonnegative safe byte bound");
 +	}
  	const shell = await ensurePosixRemote(target);
-+	const transfer = await fileTransferAdapter?.(target, opts);
++	const transfer = await createFileTransfer(target, shell, opts, spawnSshCommand);
  	const p = quotePosixArgument(remotePath);
--	// On a failed read, nothing at the path (not even a dangling symlink) exits with the reserved status;
--	// `head`'s own stderr stays the message either way.
-+	// Preserve the reserved missing-path status across any transport adapter
+ 	// On a failed read, nothing at the path (not even a dangling symlink) exits with the reserved status;
+ 	// `head`'s own stderr stays the message either way.
  	const command =
  		`head -c ${opts.maxBytes + 1} ${p} || { s=$?; ` +
  		`if [ ! -e ${p} ] && [ ! -L ${p} ]; then exit ${REMOTE_MISSING_EXIT}; fi; exit $s; }`;
@@ -2764,31 +2692,24 @@ diff --git a/src/ssh/file-transfer.ts b/src/ssh/file-transfer.ts
 +	let raw: Uint8Array;
  	try {
 -		await child.exitedCleanly;
-+		if (transfer) {
-+			raw = await transfer.read(shell, command, opts.maxBytes + 1);
-+		} else {
-+			using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts);
-+			// Drain stdout before awaiting exit so a full pipe can't deadlock the child.
-+			raw = await child.bytes();
-+			await child.exitedCleanly;
-+		}
++		raw = await transfer.read(command, opts.maxBytes + 1);
  	} catch (error) {
  		if (error instanceof ptree.NonZeroExitError && error.exitCode === REMOTE_MISSING_EXIT) {
  			throw Object.assign(new Error(error.message, { cause: error }), { code: "ENOENT" });
-@@ -314,6 +335,7 @@
+@@ -314,6 +317,7 @@
  	if (remotePath.endsWith("/")) {
  		throw new Error("ssh://: destination is a directory path (trailing '/'); ssh:// write requires a file path");
  	}
-+	const transfer = await fileTransferAdapter?.(target, opts);
++	const transfer = await createFileTransfer(target, shell, opts, spawnSshCommand);
  	const dest = quotePosixArgument(remotePath);
  	const tmp = quotePosixArgument(`${remotePath}.omp-tmp.${crypto.randomUUID()}`);
  	// Stage stdin into the temp first (so the remote never blocks on an unread
-@@ -329,14 +351,18 @@
+@@ -329,14 +333,13 @@
  	const command =
  		`t=${tmp}; trap 'rm -f -- "$t"' 0; ` +
  		`mkdir -p -- "$(dirname "$t")" && ` +
 -		`cat > "$t" && { ` +
-+		`${transfer?.inputCommand ?? "cat"} > "$t" && { ` +
++		`${transfer.inputCommand} > "$t" && { ` +
  		`if [ -d ${dest} ]; then echo 'ssh://: destination is a directory' >&2; exit 1; ` +
  		`elif [ -f ${dest} ] && [ ! -L ${dest} ]; then cat "$t" > ${dest} || exit 1; ` +
  		`elif [ -e ${dest} ] && [ ! -L ${dest} ]; then echo 'ssh://: destination is a special file (not a regular file)' >&2; exit 1; ` +
@@ -2796,12 +2717,7 @@ diff --git a/src/ssh/file-transfer.ts b/src/ssh/file-transfer.ts
  		`}`;
 -	using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts, content);
 -	await child.exitedCleanly;
-+	if (transfer) {
-+		await transfer.write(shell, command, content);
-+	} else {
-+		using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts, content);
-+		await child.exitedCleanly;
-+	}
++	await transfer.write(command, content);
  }
  
  /** Classification of a remote path, used by the read handler's directory dispatch. */
@@ -2847,30 +2763,14 @@ diff --git a/src/tools/bash.ts b/src/tools/bash.ts
  	}
  
  	/** Records so far, in invocation order. */
-@@ -1248,6 +1248,10 @@
- 		const o2ctl = (namespaces.services || namespaces.mcp) && !names.includes(O2CTL_COMMAND);
- 		if (names.length === 0 && !o2ctl) return undefined;
- 		const { recorder, onChange } = options;
-+		const onProgress = (dispatch: ToolCommandDispatch, index: number) => {
-+			recorder.progress(dispatch, index);
-+			onChange?.();
-+		};
- 		const tools = createToolCommandHandler({
- 			session: this.session,
+@@ -1253,6 +1253,7 @@
  			toolCallId: options.toolCallId,
-@@ -1257,10 +1261,8 @@
+ 			signal: options.signal,
+ 			context: options.context && { ...options.context, parentToolCallId: options.toolCallId },
++			includeQueued: !!onChange,
+ 			onDispatch: (dispatch, index) => {
  				recorder.finish(dispatch, index);
  				onChange?.();
- 			},
--			onProgress: (dispatch, index) => {
--				recorder.progress(dispatch, index);
--				onChange?.();
--			},
-+			onQueued: onChange ? onProgress : undefined,
-+			onProgress,
- 		});
- 		return {
- 			names: o2ctl ? [...names, O2CTL_COMMAND] : [...names],
 diff --git a/src/tools/details/tool-commands.ts b/src/tools/details/tool-commands.ts
 --- a/src/tools/details/tool-commands.ts
 +++ b/src/tools/details/tool-commands.ts
@@ -2910,7 +2810,7 @@ diff --git a/src/tools/tool-commands.ts b/src/tools/tool-commands.ts
  	signal?: AbortSignal,
  	onUpdate?: AgentToolUpdateCallback<ToolCommandDispatch>,
  	context?: AgentToolContext,
-+	onQueued?: (dispatch: ToolCommandDispatch) => void,
++	includeQueued = false,
  ): Promise<{ result: AgentToolResult<unknown>; dispatch: ToolCommandDispatch }> {
  	let dispatch: ToolCommandDispatch = { tool: name, mode: "execute", exitCode: 1 };
  	try {
@@ -2918,7 +2818,7 @@ diff --git a/src/tools/tool-commands.ts b/src/tools/tool-commands.ts
  					},
  				}
  			: undefined;
-+		onQueued?.({ ...dispatch, queued: true });
++		if (includeQueued) onUpdate?.({ content: [], details: { ...dispatch, queued: true } });
  		const result = await executable.execute(toolCallId, validated, signal, innerOnUpdate, executionContext);
  		return { result, dispatch: { ...dispatch, exitCode: result.isError ? 1 : 0, inner: result.details } };
  	} catch (error) {
@@ -2970,8 +2870,11 @@ diff --git a/src/ui/status/presentation.ts b/src/ui/status/presentation.ts
 new file mode 100644
 --- /dev/null
 +++ b/src/ui/status/presentation.ts
-@@ -0,0 +1,29 @@
-+import type { StatusFacts } from "@oh-my-pi/pi-coding-agent/ui/status/facts";
+@@ -0,0 +1,33 @@
++import type {
++  StatusFacts,
++  StatusQuota,
++} from "@oh-my-pi/pi-coding-agent/ui/status/facts";
 +import type { SegView } from "@oh-my-pi/pi-coding-agent/ui/status/segments";
 +import type { SymbolSet } from "@oh-my-pi/pi-tui/theme/contract";
 +
@@ -2981,7 +2884,8 @@ new file mode 100644
 +  subscriptionAsDollars?: boolean;
 +  subagentCostMinWidth?: number;
 +  usage?: (
-+    facts: StatusFacts,
++    quota: StatusQuota,
++    resets: StatusQuota["resetCredits"],
 +    symbols: SymbolSet,
 +    formatReset: (value: number, unit: "m" | "h") => string,
 +  ) => SegView | null;
@@ -3075,7 +2979,7 @@ diff --git a/src/ui/styles/tools/bash.ts b/src/ui/styles/tools/bash.ts
 diff --git a/src/ui/styles/tools/code-cell.ts b/src/ui/styles/tools/code-cell.ts
 --- a/src/ui/styles/tools/code-cell.ts
 +++ b/src/ui/styles/tools/code-cell.ts
-@@ -5,11 +5,14 @@
+@@ -5,11 +5,13 @@
   * Shared by the read and eval looks.
   */
  import { formatDuration } from "@oh-my-pi/pi-utils";
@@ -3086,11 +2990,10 @@ diff --git a/src/ui/styles/tools/code-cell.ts b/src/ui/styles/tools/code-cell.ts
  import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
  import { expandHint, frameInner, frameRows, hangingWrap, statusIcon } from "./frame";
 +import { moreLines, sourcePreview } from "./tool-preview";
-+export { sourcePreview };
  
  /** A cell's state. */
  export type CellStatus = "pending" | "running" | "warning" | "complete" | "error";
-@@ -25,9 +28,14 @@
+@@ -25,9 +27,14 @@
  	readonly status?: CellStatus;
  	readonly duration?: number;
  	readonly output?: string;
@@ -3106,7 +3009,7 @@ diff --git a/src/ui/styles/tools/code-cell.ts b/src/ui/styles/tools/code-cell.ts
  	readonly codeTail?: boolean;
  	readonly expanded: boolean;
  	/** Lead the head with the language icon. */
-@@ -50,10 +58,6 @@
+@@ -50,10 +57,6 @@
  	return normalized.includes("\x1b[") ? normalized : theme.fg("toolOutput", normalized);
  }
  
@@ -3117,7 +3020,7 @@ diff --git a/src/ui/styles/tools/code-cell.ts b/src/ui/styles/tools/code-cell.ts
  /** The cell's head: language icon, status (with its word while active), `[i/n]`, title; and the duration meta. */
  export function cellHead(cx: PaintContext, cell: Omit<CodeCell, "code" | "expanded">): string {
  	const theme = cx.theme;
-@@ -122,14 +126,43 @@
+@@ -122,14 +125,43 @@
  	return [...shown, theme.fg("dim", `${moreLines(hidden)} ${expandHint(theme)}`)];
  }
  
@@ -3164,7 +3067,7 @@ diff --git a/src/ui/styles/tools/code-cell.ts b/src/ui/styles/tools/code-cell.ts
  	const start = tail ? raw.length - shownCount : 0;
  	const code = highlightCode(raw.slice(start, start + shownCount).join("\n"), cell.language, theme);
  	let numbers: readonly (number | null)[] | undefined;
-@@ -150,19 +183,14 @@
+@@ -150,19 +182,14 @@
  			lines.push(...hangingWrap(theme.fg("dim", `${label} `), " ".repeat(gutter + 1), code[i]!, frameInner(width)));
  		}
  	} else lines.push(...code);
@@ -3190,7 +3093,7 @@ diff --git a/src/ui/styles/tools/code-cell.ts b/src/ui/styles/tools/code-cell.ts
 diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
 --- a/src/ui/styles/tools/eval.ts
 +++ b/src/ui/styles/tools/eval.ts
-@@ -22,13 +22,14 @@
+@@ -22,14 +22,17 @@
  import { FEED_MODEL_BADGE_WIDTH, isFeedModelBadgeEnabled, shortenPath } from "../../../utils/render-utils";
  import { expandKeyLabel } from "../../keys/hints";
  import { feedModel } from "../../tools/agent-common";
@@ -3204,42 +3107,12 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  import { defineToolLook, isExpanded, toolProps } from "./look";
 +import { visualWindow } from "./tool-preview";
  
++export { agentRows, statusEventLine, statusEventLines };
++
  /** Status lines a collapsed cell shows. */
  const COLLAPSED_STATUS = 3;
-@@ -71,7 +72,7 @@
- }
- 
- /** One status event as a line: icon, muted op, dim summary. */
--function statusEventLine(theme: Theme, event: EvalStatusEvent): string {
-+export function formatStatusEvent(event: EvalStatusEvent, theme: Theme): string {
- 	const { op, ...data } = event;
- 	const icon = theme.fg("muted", theme.symbols.symbol(OP_ICONS[op] ?? "icon.file"));
- 	if (data.error) return `${icon} ${theme.fg("warning", op)}: ${theme.fg("dim", String(data.error))}`;
-@@ -167,8 +168,8 @@
- }
- 
- /** A status event's line plus, expanded, its listed items or preview. */
--function statusEventLines(theme: Theme, event: EvalStatusEvent): string[] {
--	const lines = [statusEventLine(theme, event)];
-+export function formatStatusEventExpanded(event: EvalStatusEvent, theme: Theme): string[] {
-+	const lines = [formatStatusEvent(event, theme)];
- 	const { op, ...data } = event;
- 	const items = (value: unknown, format: (item: unknown) => string, max = 5): void => {
- 		const list = Array.isArray(value) ? value : [];
-@@ -233,10 +234,10 @@
- 		const last = i === visible.length - 1;
- 		const branch = theme.fg("dim", last ? tree.last : tree.branch);
- 		if (!expanded) {
--			rows.push(`${branch} ${statusEventLine(theme, event)}`);
-+			rows.push(`${branch} ${formatStatusEvent(event, theme)}`);
- 			return;
- 		}
--		const lines = statusEventLines(theme, event);
-+		const lines = formatStatusEventExpanded(event, theme);
- 		rows.push(`${branch} ${lines[0]}`);
- 		const cont = theme.fg("dim", last ? "   " : `${tree.vertical}  `);
- 		for (const line of lines.slice(1)) rows.push(`${cont}${line}`);
-@@ -244,20 +245,6 @@
+ /** Cells of a status value / agent detail. */
+@@ -244,20 +247,6 @@
  	return rows;
  }
  
@@ -3260,7 +3133,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  /** A cell's output rows (text in the output or error color, views as trees / Markdown), tail-capped while collapsed. */
  function cellOutputRows(
  	theme: Theme,
-@@ -265,10 +252,12 @@
+@@ -265,10 +254,12 @@
  	expanded: boolean,
  	previewLines: number,
  	width: number,
@@ -3273,12 +3146,12 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  	const style = (line: string): string =>
  		theme.fg(cell.status === "error" ? "error" : "toolOutput", replaceTabs(line));
  	const parts = splitAroundViews(
-@@ -284,36 +273,43 @@
+@@ -284,14 +275,15 @@
  			}
  			const view = part.view;
  			if (view.kind === "json") {
 -				const tree = jsonTreeRows(theme, view.value, expanded ? EXPANDED_TREE : COLLAPSED_TREE);
-+				const tree = jsonTreeRows(theme, view.value, full ? EXPANDED_TREE : COLLAPSED_TREE, presentation?.hiddenRootKeys);
++				const tree = jsonTreeRows(theme, view.value, full ? EXPANDED_TREE : COLLAPSED_TREE);
  				lines.push(...tree.rows);
  				if (tree.truncated) lines.push(theme.fg("dim", "…"));
  			} else if (view.kind === "markdown") lines.push(...renderMarkdown(view.text, inner, { theme }));
@@ -3292,15 +3165,15 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  	return { rows: tail.rows, hidden: tail.skipped };
  }
  
--/** The spinner (or the still running glyph) in the accent color. */
--function runningGlyph(cx: PaintContext): string {
--	const theme = cx.theme;
--	if (cx.spinnerInterval === 0) return theme.fg("accent", theme.symbols.symbol("status.running"));
--	const frames = theme.symbols.spinnerFrames;
+@@ -300,9 +292,21 @@
+ 	const theme = cx.theme;
+ 	if (cx.spinnerInterval === 0) return theme.fg("accent", theme.symbols.symbol("status.running"));
+ 	const frames = theme.symbols.spinnerFrames;
 -	return theme.fg("accent", frames[spinnerIndex(cx, frames.length)]!);
-+type AgentEventStatus = "pending" | "running" | "completed" | "failed" | "aborted";
-+
-+export function agentEventStatus(value: unknown): AgentEventStatus {
++	return theme.fg("accent", frames[spinnerIndex(cx, frames.length)] ?? theme.symbols.symbol("status.running"));
+ }
+ 
++export function agentEventStatus(value: unknown): "pending" | "running" | "completed" | "failed" | "aborted" {
 +	switch (value) {
 +		case "pending":
 +		case "completed":
@@ -3310,17 +3183,12 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
 +		default:
 +			return "running";
 +	}
- }
- 
++}
++
  /** `agent()` progress rows under a cell. */
--function agentRows(cx: PaintContext, events: readonly EvalStatusEvent[], width: number): string[] {
--	const theme = cx.theme;
-+export function renderAgentProgressEvents(
-+	events: readonly EvalStatusEvent[], theme: Theme, width: number, spinnerFrame?: number,
-+): string[] {
- 	const symbol = (key: string): string => theme.symbols.symbol(key);
- 	const rows: string[] = [];
- 	events.forEach((event, i) => {
+ function agentRows(cx: PaintContext, events: readonly EvalStatusEvent[], width: number): string[] {
+ 	const theme = cx.theme;
+@@ -312,8 +316,7 @@
  		const last = i === events.length - 1;
  		const prefix = theme.fg("dim", last ? symbol("tree.last") : symbol("tree.branch"));
  		const cont = last ? "   " : `${theme.fg("dim", symbol("tree.vertical"))}  `;
@@ -3330,27 +3198,16 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  		const text = (key: string): string | undefined => {
  			const value = event[key];
  			return typeof value === "string" && value.length > 0 ? value : undefined;
-@@ -326,7 +322,7 @@
- 			status === "completed"
- 				? theme.fg("accent", symbol("tool.eval"))
- 				: status === "running"
--					? runningGlyph(cx)
-+					? theme.fg("accent", theme.symbols.spinnerFrames[spinnerFrame ?? -1] ?? symbol("status.running"))
- 					: status === "failed"
- 						? theme.fg("error", symbol("status.error"))
- 						: status === "aborted"
-@@ -425,6 +421,10 @@
+@@ -425,6 +428,8 @@
  	const width = cx.width;
  	const expanded = term.cellsExpanded ?? isExpanded(props);
  	const cells = term.cells;
 +	const presentation = term.presentation;
 +	const renderer = term.statusRenderer;
-+	const frameCount = theme.symbols.spinnerFrames.length;
-+	const spinnerFrame = cx.spinnerInterval > 0 && frameCount > 0 ? spinnerIndex(cx, frameCount) : undefined;
  	if (term.phase === "call") {
  		if (cells.length === 0)
  			return {
-@@ -444,8 +444,9 @@
+@@ -444,8 +449,9 @@
  						total: cells.length,
  						...(cell.title !== undefined ? { title: cell.title } : {}),
  						status: cx.spinnerInterval === 0 ? "pending" : "running",
@@ -3362,7 +3219,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  						expanded,
  					},
  					width,
-@@ -459,13 +460,17 @@
+@@ -459,13 +465,17 @@
  	if (term.phase === "cells") {
  		const rows: string[] = [];
  		cells.forEach((cell, i) => {
@@ -3370,7 +3227,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
 -			const output = cellOutputRows(theme, cell, expanded, previewLines, width);
 +			const events = cell.events ?? [];
 +			const status = renderer
-+				? renderer.render(events, theme, expanded, cell.elided, frameInner(width), spinnerFrame)
++				? renderer.render(events, cx, expanded, cell.elided, frameInner(width))
 +				: statusRows(theme, events, expanded, cell.elided);
 +			const output = cellOutputRows(theme, cell, expanded, previewLines, width, presentation);
  			const lines = [...output.rows];
@@ -3384,7 +3241,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  				lines.push(...status);
  			}
  			rows.push(
-@@ -480,15 +485,16 @@
+@@ -480,15 +490,16 @@
  						...(cell.title !== undefined ? { title: cell.title } : {}),
  						...(cell.status ? { status: cell.status } : {}),
  						...(cell.durationMs !== undefined ? { duration: cell.durationMs } : {}),
@@ -3401,11 +3258,11 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  				),
  			);
 -			if (cell.agents && cell.agents.length > 0) rows.push(...agentRows(cx, cell.agents, width));
-+			if (!renderer && cell.agents?.length) rows.push(...renderAgentProgressEvents(cell.agents, theme, width, spinnerFrame));
++			if (!renderer && cell.agents?.length) rows.push(...agentRows(cx, cell.agents, width));
  			if (i < cells.length - 1) rows.push("");
  		});
  		return { rows: [...rows, ...imagePlaceholderRows(node, cx), ...notes] };
-@@ -498,17 +504,20 @@
+@@ -498,17 +509,20 @@
  		props.term?.imageLinks,
  		resultPictures(node, cx).length,
  	).trimEnd();
@@ -3413,7 +3270,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
 -	const statusBlock = status.length > 0 ? [theme.fg("dim", "Status"), ...status] : [];
 +	const events = term.events ?? [];
 +	const status = renderer
-+		? renderer.render(events, theme, expanded, term.elided, width, spinnerFrame)
++		? renderer.render(events, cx, expanded, term.elided, width)
 +		: statusRows(theme, events, expanded, term.elided);
 +	const statusBlock = !renderer && status.length > 0 ? [theme.fg("dim", "Status"), ...status] : status;
  	if (!output && status.length === 0) return { rows: notes.length > 0 ? wrap(notes.join("\n"), width) : [] };
@@ -3475,25 +3332,21 @@ diff --git a/src/ui/styles/tools/frame.ts b/src/ui/styles/tools/frame.ts
 diff --git a/src/ui/styles/tools/json-tree.ts b/src/ui/styles/tools/json-tree.ts
 --- a/src/ui/styles/tools/json-tree.ts
 +++ b/src/ui/styles/tools/json-tree.ts
-@@ -22,6 +22,17 @@
+@@ -22,6 +22,13 @@
  	readonly maxScalar: number;
  }
  
-+/** Optional label styling for JSON trees */
-+export interface JsonTreePresentation {
-+	keyColor(depth: number, color: string | undefined, native: boolean): string | undefined;
-+}
++let rootKeyColor = "muted";
 +
-+let jsonTreePresentation: JsonTreePresentation | undefined;
-+
-+export function setJsonTreePresentation(policy: JsonTreePresentation | undefined): void {
-+	jsonTreePresentation = policy;
++/** Color of object keys at the root; indices and nested keys keep their colors */
++export function setJsonTreeRootKeyColor(color: string): void {
++	rootKeyColor = color;
 +}
 +
  /** Limits of an expanded tree. */
  export const EXPANDED_TREE: JsonTreeLimits = { maxDepth: 6, maxLines: 200, maxScalar: 2000 };
  /** Limits of a collapsed tree. */
-@@ -95,11 +106,15 @@
+@@ -95,11 +102,15 @@
  	const rows: string[] = [];
  	let truncated = false;
  	const entriesOf = (container: unknown, root: boolean): [string, unknown, string][] => {
@@ -3505,63 +3358,22 @@ diff --git a/src/ui/styles/tools/json-tree.ts b/src/ui/styles/tools/json-tree.ts
  		const out: [string, unknown, string][] = [];
  		for (const key in container as Record<string, unknown>) {
 -			if (root && hidden.includes(key)) continue;
+-			out.push([key, (container as Record<string, unknown>)[key], "muted"]);
 +			if (!Object.hasOwn(container as object, key) || (root && hidden.includes(key))) continue;
- 			out.push([key, (container as Record<string, unknown>)[key], "muted"]);
++			out.push([key, (container as Record<string, unknown>)[key], root ? rootKeyColor : "muted"]);
 +			if (out.length >= limit) break;
  		}
  		return out;
  	};
-@@ -111,11 +126,12 @@
- 	const entryRows = (
- 		key: string,
- 		keyColor: string,
-+		depth: number,
- 		entry: unknown,
- 		first: string,
- 		continuation: string,
- 	): { rows: string[]; container: boolean } => {
--		const label = theme.fg(keyColor, key);
-+		const label = theme.fg(jsonTreePresentation?.keyColor(depth, keyColor, false) ?? keyColor, key);
- 		if (entry !== null && typeof entry === "object") {
- 			const inline = inlineValue(theme, entry);
- 			if (inline !== undefined) return { rows: [`${first}${label}: ${inline}`], container: false };
-@@ -142,6 +158,14 @@
- 			container: false,
- 		};
- 	};
-+	const append = (lines: readonly string[]): void => {
-+		const room = limits.maxLines - rows.length;
-+		if (lines.length <= room) rows.push(...lines);
-+		else {
-+			for (let i = 0; i < room; i++) rows.push(lines[i]!);
-+			truncated = true;
-+		}
-+	};
- 	const lastBranch = theme.fg("dim", theme.symbols.symbol("tree.last"));
- 	const branch = theme.fg("dim", theme.symbols.symbol("tree.branch"));
- 	const hook = theme.symbols.symbol("tree.hook");
-@@ -164,8 +188,8 @@
- 			const last = i === entries.length - 1;
- 			// The rails of open ancestors stay unstyled.
- 			const below = `${gutter}${last ? "   " : `${vertical}  `}`;
--			const row = entryRows(key, keyColor, entry, `${gutter}${last ? lastBranch : branch} `, below);
--			rows.push(...row.rows);
-+			const row = entryRows(key, keyColor, depth, entry, `${gutter}${last ? lastBranch : branch} `, below);
-+			append(row.rows);
- 			if (row.container) walk(entry as object, depth + 1, below);
- 		});
- 	};
-@@ -183,8 +207,8 @@
- 			return;
+@@ -133,7 +144,7 @@
+ 				out.push(`${indent}${theme.fg("syntaxString", truncate(lines[i]!, limits.maxScalar))}`);
+ 			if (lines.length > shown) {
+ 				truncated = true;
+-				out.push(`${indent}${theme.fg("dim", `…(${lines.length - shown} more lines)"`)}`);
++				if (rows.length + shown < limits.maxLines) out.push(`${indent}${theme.fg("dim", `…(${lines.length - shown} more lines)"`)}`);
+ 			} else out[out.length - 1] += theme.fg("syntaxString", '"');
+ 			return { rows: out, container: false };
  		}
- 		const lead = i === 0 ? `${theme.fg("dim", hook)} ` : hookPad;
--		const row = entryRows(key, keyColor, entry, `${lead}${theme.fg("dim", bullet)} `, gutter);
--		rows.push(...row.rows);
-+		const row = entryRows(key, keyColor, 1, entry, `${lead}${theme.fg("dim", bullet)} `, gutter);
-+		append(row.rows);
- 		if (row.container) walk(entry as object, 2, gutter);
- 	});
- 	return { rows, truncated };
 diff --git a/src/ui/styles/tools/tool-command.ts b/src/ui/styles/tools/tool-command.ts
 --- a/src/ui/styles/tools/tool-command.ts
 +++ b/src/ui/styles/tools/tool-command.ts
@@ -3574,7 +3386,7 @@ diff --git a/src/ui/styles/tools/tool-command.ts b/src/ui/styles/tools/tool-comm
  import { defineToolLook, isExpanded, toolLook, toolProps } from "./look";
  
  /** The `--help` row. */
-@@ -20,11 +20,23 @@
+@@ -20,6 +20,17 @@
  	return truncate(line, width);
  }
  
@@ -3592,13 +3404,7 @@ diff --git a/src/ui/styles/tools/tool-command.ts b/src/ui/styles/tools/tool-comm
  /** A nested tool command card inside a shell run, at `width`. */
  export function toolCommandRows(node: UiNode, cx: PaintContext, width: number, expanded: boolean): string[] {
  	const term = (node.props() as { term?: ToolCommandTerm & { tone?: string } }).term;
- 	if (!term) return [];
- 	if (term.mode === "help") return [helpRow(cx, term, width)];
-+	if (term.mode === "queued") return queuedRows(cx, term, node.children().slice(1), width);
- 	if (term.mode === "legacy") return legacyPartRows(cx, term.parts ?? [], width);
- 	const inner = term.inner && term.inner !== "default" ? toolLook(term.inner) : undefined;
- 	// The wrapped tool's look at the nested card's width (getters keep reading the paint environment).
-@@ -52,6 +64,7 @@
+@@ -52,6 +63,7 @@
  	const term = props.term as ToolCommandTerm | undefined;
  	if (!term) return { rows: [] };
  	if (term.mode === "help") return { rows: [helpRow(cx, term, cx.width)] };
@@ -3719,11 +3525,8 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  }
  
  /** How a shell-like tool's args map to a command line. */
-@@ -143,8 +145,27 @@
- 	readonly env?: (args: TArgs | undefined) => Record<string, unknown> | undefined;
- 	/** Draw the status line in the frame's top edge. */
+@@ -145,6 +147,23 @@
  	readonly header: boolean;
-+	readonly presentation?: ShellRendererPolicy;
  }
  
 +/** Display choices shared by shell-like tools on both surfaces */
@@ -3731,7 +3534,6 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
 +	previewLines?: number;
 +	codeMaxLines?: number;
 +	shellPreviewLines?: number | false;
-+	describeInput?: (source: string, language: string, role: string) => JSXNode;
 +	serviceFacts?: (service: NonNullable<BashDetails["service"]>, expanded: boolean) => string[];
 +	showTimeout?: (expanded: boolean) => boolean;
 +	stateLabel?: (state: RunState | "queued") => string;
@@ -3747,7 +3549,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  /** Collapsed output rows of a shell result. */
  const DEFAULT_PREVIEW_LINES = 10;
  
-@@ -263,8 +284,9 @@
+@@ -263,8 +282,9 @@
  	isPartial: boolean,
  	cancelled: boolean,
  ): RunState {
@@ -3758,7 +3560,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  	if (isPartial) return "running";
  	if (details?.timedOut === true) return "timed-out";
  	if (isError || (details?.exitCode !== undefined && details.exitCode !== 0)) return "failed";
-@@ -305,12 +327,16 @@
+@@ -305,12 +325,16 @@
  	contextTimeout: number | undefined,
  	artifactId: string | undefined,
  	isError: boolean,
@@ -3776,7 +3578,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  		stats.push({ icon: "icon.server", text: service.name });
  		stats.push({ icon: serviceStateIcon(service.state), text: service.state });
  		stats.push(
-@@ -322,8 +348,9 @@
+@@ -322,8 +346,9 @@
  		);
  		if (service.pid !== undefined) stats.push({ icon: "icon.pid", iconSeparator: "", text: String(service.pid) });
  	}
@@ -3788,7 +3590,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  	let timeoutLabel: string | undefined;
  	if (timeoutDisabled) timeoutLabel = "disabled";
  	else if (typeof timeoutSeconds === "number") {
-@@ -352,11 +379,17 @@
+@@ -352,11 +377,17 @@
  }
  
  /** The run box's quiet foot facts. */
@@ -3808,7 +3610,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  		facts.push(`Service ${service.name}`, service.state);
  		facts.push(service.ready ? "ready" : service.timedOut ? "ready timed out" : "not ready");
  		if (service.pid !== undefined) facts.push(`PID ${service.pid}`);
-@@ -410,6 +443,7 @@
+@@ -410,6 +441,7 @@
  	readonly liveOrigin: boolean;
  	readonly stream?: boolean;
  	readonly cwd?: string;
@@ -3816,7 +3618,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  }): JSXNode {
  	const step = props.context.shellStep;
  	const onEvent = props.context.shellEvent;
-@@ -423,7 +457,7 @@
+@@ -423,7 +455,7 @@
  			liveOrigin={props.liveOrigin}
  			stream={props.stream}
  			cwd={props.cwd}
@@ -3825,22 +3627,15 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			steps={step ? true : undefined}
  			focus={step?.focus}
  			{...(onEvent
-@@ -450,10 +484,14 @@
- 			details?.cwd !== undefined ? details.cdSeparator : undefined,
- 		);
- 	};
-+	const describeInput = (command: string, policy: ShellRendererPolicy | undefined): JSXNode =>
-+		policy?.describeInput?.(command, "bash", "omp.tool.bash.command") ??
-+		<RunInput source={command} role="omp.tool.bash.command" lang="bash" wrap />;
- 	return {
+@@ -454,6 +486,7 @@
  		merge: true,
  		inline: true,
  		call(args, state): ToolView {
-+			const policy = config.presentation ?? shellRendererPolicy;
++			const policy = shellRendererPolicy;
  			const cmd = line(args);
  			const started = state.executionStarted;
  			const shell = state.renderContext as ShellContext | undefined;
-@@ -466,11 +504,12 @@
+@@ -466,11 +499,12 @@
  							<ShellInput
  								context={shell!}
  								presentation={presentation}
@@ -3850,11 +3645,11 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  							/>
  						) : (
 -							<RunInput source={cmd.text} role="omp.tool.bash.command" lang="bash" wrap />
-+							describeInput(cmd.text, policy)
++							<RunInput source={cmd.text} role="omp.tool.bash.command" lang="bash" wrap previewLines={policy?.codeMaxLines} />
  						)}
  						{started && <RunFoot state={state.cancelled ? "cancelled" : "running"} elapsedMs={state.elapsedMs} />}
  					</RunBox>
-@@ -481,14 +520,17 @@
+@@ -481,14 +515,17 @@
  					look: "bash",
  					prefix: cmd.prefix,
  					header: config.header,
@@ -3865,7 +3660,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			};
  		},
  		result(result: ToolResult<BashDetails>, state: ToolViewState, args?: TArgs): ToolView {
-+			const policy = config.presentation ?? shellRendererPolicy;
++			const policy = shellRendererPolicy;
  			const details = result.details;
  			const context = state.renderContext as BashRenderContext | undefined;
 -			const isError = result.isError === true;
@@ -3873,7 +3668,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			const isPartial = state.isPartial;
  			const raw = context?.output ?? resultText(result);
  			const stripped = stripNotices(raw, details);
-@@ -496,7 +538,7 @@
+@@ -496,7 +533,7 @@
  			const expanded = context?.expanded ?? state.expanded;
  			const showingFull = expanded && context?.isFullOutput === true;
  			const cmd = line(args);
@@ -3882,7 +3677,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			const shell = state.renderContext as ShellContext | undefined;
  			const presentation = shell?.shellPresentation;
  			// The traced script is the command after the executor hoisted any leading `cd`,
-@@ -514,7 +556,13 @@
+@@ -514,7 +551,13 @@
  			const dispatches = details?.toolCommands ?? [];
  			const only = dispatches.length === 1 ? dispatches[0] : undefined;
  			const sole = only?.mode === "execute" && isSoleInvocation(config.command(args), only.tool);
@@ -3896,7 +3691,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  				const running = isPartial && index === dispatches.length - 1;
  				const nested: ToolViewState = {
  					expanded,
-@@ -526,7 +574,7 @@
+@@ -526,7 +569,7 @@
  				return (
  					<ToolCommandNode
  						nodeKey={`tool-command-${index}`}
@@ -3905,7 +3700,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  						state={nested}
  					/>
  				);
-@@ -537,26 +585,26 @@
+@@ -537,26 +580,26 @@
  						<ShellInput
  							context={shell!}
  							presentation={presentation}
@@ -3915,7 +3710,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  						/>
  					) : (
 -						<RunInput source={cmd.text} role="omp.tool.bash.command" lang="bash" wrap />
-+						describeInput(cmd.text, policy)
++						<RunInput source={cmd.text} role="omp.tool.bash.command" lang="bash" wrap previewLines={policy?.codeMaxLines} />
  					)}
  					{commandNodes}
 -					{!sole && output.trim().length > 0 && (
@@ -3936,7 +3731,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			const warning = outputNotices(
  				meta ? { ...meta, truncation: showingFull ? undefined : meta.truncation } : undefined,
  			).join(". ");
-@@ -564,7 +612,7 @@
+@@ -564,7 +607,7 @@
  				head: shellHead(config.title(args), cmd.text, callIntent(args), details, !isPartial),
  				body,
  				...(details?.access ? { access: details.access } : {}),
@@ -3945,7 +3740,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  				preview: "children",
  				inline: true,
  				term: {
-@@ -573,12 +621,20 @@
+@@ -573,12 +616,20 @@
  					header: config.header,
  					...(callIntent(args) ? { intent: callIntent(args) } : {}),
  					result: true,
@@ -3972,15 +3767,16 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
 diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
 --- a/src/ui/tools/eval.tsx
 +++ b/src/ui/tools/eval.tsx
-@@ -10,6 +10,7 @@
+@@ -10,6 +10,8 @@
   */
  
  import type { JSXNode } from "@oh-my-pi/pi-tui";
++import type { PaintContext } from "@oh-my-pi/pi-tui/term/paint";
 +import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
  import { replaceTabs, truncate } from "@oh-my-pi/pi-tui/text/width";
  import { sanitizeText } from "@oh-my-pi/pi-utils";
  import { splitAroundViews } from "@oh-my-pi/pi-utils/view-split";
-@@ -68,9 +69,37 @@
+@@ -68,9 +70,34 @@
  	readonly agents?: readonly EvalStatusEvent[];
  }
  
@@ -3988,11 +3784,10 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
 +export interface EvalStatusRenderer {
 +	render(
 +		events: readonly EvalStatusEvent[],
-+		theme: Theme,
++		cx: PaintContext,
 +		expanded: boolean,
 +		elided?: number,
 +		width?: number,
-+		spinnerFrame?: number,
 +	): string[];
 +	describe(log: StatusEventLog, expanded: boolean): JSXNode;
 +}
@@ -4004,8 +3799,6 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
 +	codeTail?: boolean;
 +	expandErrors?: boolean;
 +	structuredHead?: boolean;
-+	hiddenRootKeys?: readonly string[];
-+	describeInput?: (source: string, language: string, role: string) => JSXNode;
 +	outputDisclosure?: (hidden: number, theme: Theme) => string;
 +}
 +
@@ -4018,7 +3811,7 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
  	readonly phase: "call" | "cells" | "output";
  	readonly cells: readonly EvalTermCell[];
  	/** The viewport context's expansion (over the block's), results only. */
-@@ -237,9 +266,21 @@
+@@ -237,9 +264,21 @@
  }
  
  /** A cell's outputs in print order: text as a following terminal, views in place of their text. */
@@ -4042,25 +3835,15 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
  		if (part.kind === "text")
  			return (
  				<RunOutput
-@@ -251,9 +292,16 @@
- 			);
- 		const view = part.view;
- 		if (view.kind === "table") return <TableView view={view} nodeKey={`table-${i}`} />;
--		if (view.kind === "json") return <json key={`json-${i}`} value={view.value as never} />;
-+		if (view.kind === "json") {
-+			const hidden = presentation?.hiddenRootKeys;
-+			const value = hidden?.length && view.value !== null && typeof view.value === "object" && !Array.isArray(view.value)
-+				? Object.fromEntries(Object.entries(view.value).filter(([key]) => !hidden.includes(key)))
-+				: view.value;
-+			return <json key={`json-${i}`} value={value as never} />;
-+		}
+@@ -254,6 +293,7 @@
+ 		if (view.kind === "json") return <json key={`json-${i}`} value={view.value as never} />;
  		return <md key={`markdown-${i}`} text={view.text} />;
  	});
 +	return structured ? [<card key="output" variant="bare" preview={{ lines: previewLines }}>{nodes}</card>] : nodes;
  }
  
  function cellState(status: EvalCellResult["status"], cancelled: boolean): RunState | undefined {
-@@ -279,7 +327,7 @@
+@@ -279,7 +319,7 @@
  }
  
  /** One cell as one run box; a failed cell tints its box. */
@@ -4069,15 +3852,17 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
  	const { cell, index, total } = props;
  	let caption: JSXNode;
  	if (total > 1) {
-@@ -292,6 +340,7 @@
- 		<RunBox nodeKey={`cell-${index}`} tone={cell.foot?.state === "failed" ? "error" : undefined}>
- 			{caption}
- 			{cell.code.trim().length > 0 && (
-+				props.presentation?.describeInput?.(cell.code, highlightLanguage(cell.language), "omp.tool.eval.input") ??
- 				<RunInput
+@@ -296,7 +336,8 @@
  					source={cell.code}
  					role="omp.tool.eval.input"
-@@ -326,7 +375,7 @@
+ 					lang={highlightLanguage(cell.language)}
+-					wrap={false}
++					wrap={props.presentation?.codeMaxLines !== undefined}
++					previewLines={props.presentation?.codeMaxLines}
+ 				/>
+ 			)}
+ 			{cell.outputs}
+@@ -326,7 +367,7 @@
  	};
  }
  
@@ -4086,7 +3871,7 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
  	const cells = argCells(args);
  	const startFoot: RunFootProps | undefined = state.executionStarted
  		? {
-@@ -345,24 +394,38 @@
+@@ -345,24 +386,38 @@
  				cell={{ ...cell, ...(i === 0 && startFoot ? { foot: startFoot } : {}) }}
  				index={i}
  				total={cells.length}
@@ -4128,7 +3913,7 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
  		cellsExpanded: expanded,
  		previewLines,
  		...(typeof context?.timeout === "number" ? { timeout: context.timeout } : {}),
-@@ -374,6 +437,7 @@
+@@ -374,6 +429,7 @@
  	if (cellResults && cellResults.length > 0) {
  		const languages = cellResults.map(cell => cell.language ?? details?.language ?? "python");
  		const states = cellResults.map(cell => cellState(cell.status, cancelled));
@@ -4136,7 +3921,7 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
  		const factsIndex = states.findLastIndex(value => value !== undefined);
  		let earlierMs = 0;
  		const boxes = cellResults.map((cell, i) => {
-@@ -390,10 +454,10 @@
+@@ -390,10 +446,10 @@
  				<CellBox
  					cell={{
  						language,
@@ -4150,7 +3935,7 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
  						...(cellStateValue
  							? {
  									foot: {
-@@ -407,21 +471,22 @@
+@@ -407,21 +463,22 @@
  					}}
  					index={i}
  					total={cellResults.length}
@@ -4176,7 +3961,7 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
  				...(cell.statusEventsElided ? { elided: cell.statusEventsElided } : {}),
  				agents,
  			};
-@@ -446,12 +511,12 @@
+@@ -446,12 +503,12 @@
  		? "cancelled"
  		: state.isPartial
  			? "running"
@@ -4192,7 +3977,7 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
  		foot: { state: runState, elapsedMs: state.elapsedMs, ...callFacts },
  	};
  	const runs: CellRun[] =
-@@ -465,7 +530,7 @@
+@@ -465,7 +522,7 @@
  			calls.length,
  			details,
  		),
@@ -4201,7 +3986,7 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
  		preview: "children",
  		term: {
  			look: "eval",
-@@ -479,10 +544,18 @@
+@@ -479,10 +536,18 @@
  	};
  }
  
@@ -4225,17 +4010,26 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
 +export const evalPresenter = createEvalRenderer();
 +
  registerToolPresenter("eval", evalPresenter);
-diff --git a/src/ui/tools/todo.tsx b/src/ui/tools/todo.tsx
---- a/src/ui/tools/todo.tsx
-+++ b/src/ui/tools/todo.tsx
-@@ -197,3 +197,7 @@
- };
- 
- registerToolPresenter("todo", todoPresenter);
-+
-+export function getActiveTodoDescriptions(): readonly string[] {
-+	return activeTodoDescriptions();
-+}
+diff --git a/src/ui/tools/run.tsx b/src/ui/tools/run.tsx
+--- a/src/ui/tools/run.tsx
++++ b/src/ui/tools/run.tsx
+@@ -94,6 +94,7 @@
+ 	readonly role: string;
+ 	readonly lang: string;
+ 	readonly wrap: boolean;
++	readonly previewLines?: number;
+ }): JSXNode {
+ 	return (
+ 		<code
+@@ -101,7 +102,7 @@
+ 			role={props.role}
+ 			lang={props.lang}
+ 			wrap={props.wrap}
+-			preview={{ lines: RUN_INPUT_PREVIEW_LINES }}
++			preview={{ lines: props.previewLines ?? RUN_INPUT_PREVIEW_LINES }}
+ 			text={props.source.trimEnd()}
+ 		/>
+ 	);
 diff --git a/src/ui/tools/tool-command.tsx b/src/ui/tools/tool-command.tsx
 --- a/src/ui/tools/tool-command.tsx
 +++ b/src/ui/tools/tool-command.tsx
@@ -4278,7 +4072,7 @@ diff --git a/src/ui/tools/tool-command.tsx b/src/ui/tools/tool-command.tsx
  	readonly args?: unknown;
  	/** What a mounted tool's render hooks drew (`legacy` mode). */
  	readonly parts?: readonly ToolRenderPart[];
-@@ -86,18 +80,46 @@
+@@ -86,6 +80,27 @@
  	};
  }
  
@@ -4306,32 +4100,3 @@ diff --git a/src/ui/tools/tool-command.tsx b/src/ui/tools/tool-command.tsx
  /** The view of one invocation. */
  export function toolCommandView(input: ToolCommandInput, state: ToolViewState): ToolView {
  	const { dispatch } = input;
- 	const mounted = input.resolveMounted?.(dispatch.tool);
- 	const label = toolCommandLabel(dispatch.tool, mounted);
--	const isError = dispatch.exitCode !== 0;
-+	const isError = !dispatch.queued && dispatch.exitCode !== 0;
- 	const term = {
- 		look: "tool-command",
- 		exitCode: dispatch.exitCode,
- 		commandLabel: label,
- 		args: dispatch.args ?? {},
- 	} as const;
-+	if (dispatch.queued && dispatch.args) {
-+		return queuedToolCommand(input, state) ?? {
-+			head: { title: label, note: "Queued" },
-+			tone: "pending",
-+			term: { ...term, mode: "queued" } satisfies ToolCommandTerm,
-+		};
-+	}
- 	if (dispatch.mode === "help") {
- 		return {
- 			head: { title: label, target: "--help", targetKind: "text", ...(isError ? { exit: dispatch.exitCode } : {}) },
-@@ -169,7 +191,7 @@
- 		if (!detail) continue;
- 		spans.push({ t: " " }, { t: detail, s: "muted" });
- 	}
--	const exit = head?.exit ?? (dispatch.exitCode !== 0 ? dispatch.exitCode : undefined);
-+	const exit = head?.exit ?? (!dispatch.queued && dispatch.exitCode !== 0 ? dispatch.exitCode : undefined);
- 	if (exit) spans.push({ t: " " }, { t: `exit ${exit}`, s: "error" });
- 	const note = plain(head?.note);
- 	if (note) spans.push({ t: " " }, { t: note, s: "muted" });

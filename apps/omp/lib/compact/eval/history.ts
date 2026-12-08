@@ -5,9 +5,9 @@ import { parseMCPProgress } from "@oh-my-pi/pi-coding-agent/tools/mcp-progress";
 import { expandKeyLabel } from "@oh-my-pi/pi-coding-agent/ui/keys/hints";
 import {
   agentEventStatus,
-  formatStatusEvent,
-  formatStatusEventExpanded,
-  renderAgentProgressEvents,
+  agentRows,
+  statusEventLine,
+  statusEventLines,
 } from "@oh-my-pi/pi-coding-agent/ui/styles/tools/eval";
 import type { EvalStatusRenderer } from "@oh-my-pi/pi-coding-agent/ui/tools/eval";
 import type { JSXNode } from "@oh-my-pi/pi-tui";
@@ -115,7 +115,8 @@ function describeEvent(event: EvalStatusEvent, expanded: boolean): JSXNode {
 
 /** Shared selection keeps terminal rows and native history disclosures aligned */
 export const compactEvalHistory: EvalStatusRenderer = {
-  render(events, theme, expanded, elided = 0, width, spinnerFrame) {
+  render(events, cx, expanded, elided = 0, width) {
+    const { theme } = cx;
     if (events.length === 0 && elided === 0) return [];
     const indices = visibleIndices(events, expanded);
     const label = historyLabel(
@@ -130,11 +131,11 @@ export const compactEvalHistory: EvalStatusRenderer = {
       const isLast = index === indices.at(-1);
       const branch = theme.symbols.symbol(isLast ? "tree.last" : "tree.branch");
       if (event.op === "agent" && width) {
-        lines.push(...renderAgentProgressEvents([event], theme, width, spinnerFrame));
+        lines.push(...agentRows(cx, [event], width));
         continue;
       }
       if (expanded) {
-        const eventLines = formatStatusEventExpanded(event, theme);
+        const eventLines = statusEventLines(theme, event);
         lines.push(`${theme.fg("dim", branch)} ${eventLines[0]}`);
         const continuation = isLast
           ? "   "
@@ -142,7 +143,7 @@ export const compactEvalHistory: EvalStatusRenderer = {
         for (let j = 1; j < eventLines.length; j++)
           lines.push(`${theme.fg("dim", continuation)}${eventLines[j]}`);
       } else {
-        const line = `${theme.fg("dim", branch)} ${formatStatusEvent(event, theme)}`;
+        const line = `${theme.fg("dim", branch)} ${statusEventLine(theme, event)}`;
         lines.push(width && !needsAttention(event) ? truncate(line, width) : line);
       }
     }

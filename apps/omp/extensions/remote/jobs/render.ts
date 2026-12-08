@@ -1,7 +1,4 @@
-import {
-  outputLine,
-  sourcePreview,
-} from "@oh-my-pi/pi-coding-agent/ui/styles/tools/code-cell";
+import { outputLine } from "@oh-my-pi/pi-coding-agent/ui/styles/tools/code-cell";
 import {
   expandHint,
   frameInner,
@@ -15,6 +12,7 @@ import {
   isExpanded,
   toolProps,
 } from "@oh-my-pi/pi-coding-agent/ui/styles/tools/look";
+import { sourcePreview } from "@oh-my-pi/pi-coding-agent/ui/styles/tools/tool-preview";
 import {
   type ShellConfig,
   shellPresenter,

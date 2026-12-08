@@ -1,31 +1,3 @@
-diff --git a/packages/coding-agent/src/modes/rpc/rpc-compat.ts b/packages/coding-agent/src/modes/rpc/rpc-compat.ts
---- a/packages/coding-agent/src/modes/rpc/rpc-compat.ts
-+++ b/packages/coding-agent/src/modes/rpc/rpc-compat.ts
-@@ -1,4 +1,5 @@
- import type { SessionEntry } from "../../session/session-entries";
-+import { presentRpcMessage } from "./rpc-message-display";
- 
- /**
-  * Slice canonical append-history for the Pi-compatible `get_entries` command.
-@@ -9,6 +10,7 @@
-  * - no `since` → all entries in append order;
-  * - `since` → entries strictly after the matching durable entry;
-  * - unknown `since` → throws; the caller maps it to an explicit RPC failure;
-+ * - renders opted-in custom messages and tool results without modifying the stored entries;
-  * - always passes through the current `leafId` unchanged.
-  */
- export function selectRpcEntries(
-@@ -16,8 +18,8 @@
- 	leafId: string | null,
- 	since?: string,
- ): { entries: SessionEntry[]; leafId: string | null } {
--	if (since === undefined) return { entries: [...entries], leafId };
-+	if (since === undefined) return { entries: entries.map(presentRpcMessage), leafId };
- 	const index = entries.findIndex(entry => entry.id === since);
- 	if (index === -1) throw new Error(`Unknown entries cursor: ${since}`);
--	return { entries: entries.slice(index + 1), leafId };
-+	return { entries: entries.slice(index + 1).map(presentRpcMessage), leafId };
- }
 diff --git a/packages/coding-agent/src/modes/rpc/rpc-messages.ts b/packages/coding-agent/src/modes/rpc/rpc-messages.ts
 --- a/packages/coding-agent/src/modes/rpc/rpc-messages.ts
 +++ b/packages/coding-agent/src/modes/rpc/rpc-messages.ts
@@ -56,7 +28,31 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  import { calculateTokensPerSecond } from "../../utils/token-rate";
  import {
  	formatPersistenceDurabilityFailure,
-@@ -3161,7 +3162,7 @@
+@@ -2787,14 +2788,15 @@
+ 			case "get_entries": {
+ 				try {
+-					return success(
+-						id,
+-						"get_entries",
+-						selectRpcEntries(
+-							session.sessionManager.getEntries(),
+-							session.sessionManager.getLeafId(),
+-							command.since,
+-						),
++					const page = selectRpcEntries(
++						session.sessionManager.getEntries(),
++						session.sessionManager.getLeafId(),
++						command.since,
+ 					);
++					// The selector owns this array; project it without copying the page again
++					for (let i = 0; i < page.entries.length; i++) {
++						page.entries[i] = presentRpcMessage(page.entries[i]!);
++					}
++					return success(id, "get_entries", page);
+ 				} catch (err) {
+ 					return error(id, "get_entries", err instanceof Error ? err.message : String(err), "unknown_since");
+ 				}
+@@ -3161,7 +3163,7 @@
  			// =================================================================
  
  			case "get_messages": {

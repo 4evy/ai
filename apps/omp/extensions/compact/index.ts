@@ -1,5 +1,4 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
-import { todoMatchesAnyDescription } from "@oh-my-pi/pi-coding-agent/tools/details/todo";
 import { setLiveHudRenderer } from "@oh-my-pi/pi-coding-agent/ui/dock/live-hud";
 import { setStatusLinePresentation } from "@oh-my-pi/pi-coding-agent/ui/status/presentation";
 import {
@@ -10,11 +9,12 @@ import {
 import "@oh-my-pi/pi-coding-agent/ui/styles/tools/todo";
 import { createEvalRenderer } from "@oh-my-pi/pi-coding-agent/ui/tools/eval";
 import { registerToolPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/registry";
-import {
-  getActiveTodoDescriptions,
-  todoPresenter,
-} from "@oh-my-pi/pi-coding-agent/ui/tools/todo";
+import { todoPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/todo";
+import { isUiNode } from "@oh-my-pi/pi-tui";
+import { plainText } from "@oh-my-pi/pi-tui/term/painters/picker";
+import { flattenLine } from "@oh-my-pi/pi-tui/text/sanitize";
 import { truncate } from "@oh-my-pi/pi-tui/text/width";
+import type { TspChecklistProps, TspText } from "@oh-my-pi/pi-wire";
 import { compactStatusLine } from "../../lib/compact/billing";
 import { compactEvalHistory } from "../../lib/compact/eval/history";
 import { compactLiveHudRenderer } from "../../lib/compact/hud";
@@ -24,7 +24,6 @@ import {
 } from "../../lib/compact/renderers";
 import { installCompactRibbon } from "../../lib/compact/ribbon";
 import { queuedScriptRenderer } from "../../lib/compact/script/queued";
-import { summarizeTodos } from "../../lib/todo/summary";
 
 function installCompactTodoLook(): void {
   const stock = toolLook("todo");
@@ -55,20 +54,26 @@ const compactTodoPresenter: typeof todoPresenter = {
   ...todoPresenter,
   result(result, state, args) {
     const stock = todoPresenter.result?.(result, state, args);
-    if (state.expanded || result.isError) return stock;
-    const phases = result.details?.phases;
-    if (!phases?.some((phase) => phase.tasks.length > 0)) return stock;
-    const descriptions = getActiveTodoDescriptions();
-    const summary = summarizeTodos(phases, (task) =>
-      todoMatchesAnyDescription(task.content, descriptions),
-    );
-    const progress = `${summary.closed}/${summary.total}`;
+    if (state.expanded || !isUiNode(stock?.body) || stock.body.kind !== "checklist")
+      return stock;
+    // The stock checklist already marks pending tasks matched by live subagents
+    const { phases } = stock.body.props() as TspChecklistProps;
+    let current: TspText | undefined;
+    for (const phase of phases) {
+      const active = phase.items.find((item) => item.status === "active");
+      if (active) {
+        current = active.text;
+        break;
+      }
+      current ??= phase.items.find((item) => item.status === "pending")?.text;
+    }
+    const task = flattenLine(plainText(current));
     return {
       ...stock,
       open: false,
       term: {
         look: "compact-todo",
-        compactSummary: `${progress} done${summary.current ? ` · ${summary.current}` : ""}`,
+        compactSummary: `${plainText(stock.head?.target)} done${task ? ` · ${task}` : ""}`,
         margin: false,
       },
     };

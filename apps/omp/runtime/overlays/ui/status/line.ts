@@ -1,4 +1,7 @@
-import type { StatusFacts } from "@oh-my-pi/pi-coding-agent/ui/status/facts";
+import type {
+  StatusFacts,
+  StatusQuota,
+} from "@oh-my-pi/pi-coding-agent/ui/status/facts";
 import type { SegView } from "@oh-my-pi/pi-coding-agent/ui/status/segments";
 import type { SymbolSet } from "@oh-my-pi/pi-tui/theme/contract";
 
@@ -8,7 +11,8 @@ export interface StatusLinePresentation {
   subscriptionAsDollars?: boolean;
   subagentCostMinWidth?: number;
   usage?: (
-    facts: StatusFacts,
+    quota: StatusQuota,
+    resets: StatusQuota["resetCredits"],
     symbols: SymbolSet,
     formatReset: (value: number, unit: "m" | "h") => string,
   ) => SegView | null;
