@@ -13,21 +13,18 @@ let
     modules = [
       ghidra-nix.homeManagerModules.default
       (
-        { ghidraPkgs, ... }:
+        { ghidraPackages, ... }:
         {
-          programs.ghidra.package =
-            (import ghidra-nix { pkgs = ghidraPkgs; }).ghidra.overrideAttrs
-              (previous: {
-                postInstall = (previous.postInstall or "") + ''
-                  # The client links its JARs into other store outputs. Check their
-                  # installation paths before Gradle resolves those symlinks
-                  script="$out/lib/ghidra/support/buildExtension.gradle"
-                  substitute "$script" "$TMPDIR/buildExtension.gradle" \
-                    --replace-fail 'fileAbsPath.startsWith(ghidraInstallDir)' \
-                      'fileTreeElement.file.toPath().startsWith(ghidraInstallDir) || fileAbsPath.startsWith(ghidraInstallDir)'
-                  mv -f "$TMPDIR/buildExtension.gradle" "$script"
-                '';
-              });
+          programs.ghidra.package = ghidraPackages.ghidra.overrideAttrs (previous: {
+            postInstall = (previous.postInstall or "") + ''
+              # Exclude release JARs by their client paths before resolving symlinks
+              script="$out/lib/ghidra/support/buildExtension.gradle"
+              substitute "$script" "$TMPDIR/buildExtension.gradle" \
+                --replace-fail 'fileAbsPath.startsWith(ghidraInstallDir)' \
+                  'fileTreeElement.file.toPath().startsWith(ghidraInstallDir) || fileAbsPath.startsWith(ghidraInstallDir)'
+              mv -f "$TMPDIR/buildExtension.gradle" "$script"
+            '';
+          });
         }
       )
       {
