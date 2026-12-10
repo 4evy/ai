@@ -24,7 +24,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/block.ts b/packages/codin
 -	return {
 -		rows: [truncate(`${theme.fg("dim", "╭─")} ${text}`, cx.width), theme.fg("dim", "╰")],
 -	};
-+	return { rows: frameRows(theme, cx.width, { head: text, sections: [] }) };
++	return { rows: frameRows(cx.theme, cx.width, { head: text, sections: [] }) };
  }
  
  /**
