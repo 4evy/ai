@@ -154,7 +154,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
  import type { AsyncJobSnapshot, SendUserMessageOptions } from "../../session/agent-session";
  import type { ExtensionAgentAccess } from "./agent-run";
  import type { EphemeralTurnOptions, EphemeralTurnResult } from "../../session/agent-session-types";
-@@ -1003,6 +1004,8 @@
+@@ -1008,6 +1009,8 @@
  	sessionManager: ReadonlySessionManager;
  	/** Model registry for API key resolution */
  	modelRegistry: ModelRegistry;
@@ -301,7 +301,8 @@ diff --git a/packages/coding-agent/src/mcp/host/local.ts b/packages/coding-agent
  			},
  		};
  	}
-@@ -191,9 +192,9 @@
+@@ -190,9 +191,9 @@
+ 	}
  
  	/** Stop an unleased unit, once the work its last session left behind has wound down. */
 -	#collect(key: string, unit: LocalUnit): void {
@@ -312,7 +313,6 @@ diff --git a/packages/coding-agent/src/mcp/host/local.ts b/packages/coding-agent
  			setTimeout(() => this.#collect(key, unit), RELEASE_POLL_MS).unref();
  			return;
  		}
- 		this.#units.delete(key);
 @@ -204,6 +205,7 @@
  			})
  			.finally(() => this.#stopping.delete(stopping));
@@ -537,7 +537,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	/** Servers mounted at runtime ({@link mountServer}), by name; kept across {@link disconnectAll}, never written to config. */
  	#mounts = new Map<string, MountedServer>();
  	#discoverOptions: MCPDiscoverOptions | undefined;
-@@ -919,13 +930,13 @@
+@@ -929,13 +940,13 @@
  
  	/**
  	 * `configs` plus every mount not connected now, so mounts outlive `/mcp reload`. A mount whose
@@ -553,7 +553,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  				logger.warn("MCP config now defines a mounted server; the config entry replaces the mount", {
  					path: `mcp:${name}`,
  				});
-@@ -1056,6 +1067,7 @@
+@@ -1066,6 +1077,7 @@
  	 * Interactive enable (`/mcp enable`, `/extensions`) can pass a single
  	 * `{ [name]: config }` without wiping the rest of the registry.
  	 * `startup` claims each connect it starts for the session's startup (see {@link MCPDiscoverOptions.startup}).
@@ -561,7 +561,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	 */
  	async connectServers(
  		configs: Record<string, MCPServerConfig>,
-@@ -1063,6 +1075,7 @@
+@@ -1073,6 +1085,7 @@
  		onStatus?: (event: McpConnectionStatusEvent) => void,
  		startupTimeoutMs?: number,
  		startup?: boolean,
@@ -569,7 +569,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	): Promise<MCPLoadResult> {
  		const notify = (event: McpConnectionStatusEvent) => {
  			onStatus?.(event);
-@@ -1087,7 +1100,6 @@
+@@ -1097,7 +1110,6 @@
  		const connectionTasks: ConnectionTask[] = [];
  
  		for (const [name, config] of Object.entries(configs)) {
@@ -577,7 +577,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			// Connecting a server by name (`/mcp enable`) ends its built-in drop.
  			this.#builtinDrops.delete(name);
  			if (sources[name]) {
-@@ -1098,6 +1110,17 @@
+@@ -1108,6 +1120,17 @@
  				}
  			}
  
@@ -595,7 +595,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			// Skip if already connected
  			if (this.#connections.has(name)) {
  				connectedServers.add(name);
-@@ -1113,6 +1136,7 @@
+@@ -1123,6 +1146,7 @@
  			}
  
  			statusServerNames.push(name);
@@ -603,7 +603,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  
  			// Validate config
  			const validationErrors = validateServerConfig(name, config);
-@@ -1124,16 +1148,13 @@
+@@ -1134,16 +1158,13 @@
  				continue;
  			}
  
@@ -621,7 +621,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			})().then(
  				async connection => {
  					// Store original config (without resolved tokens) to keep
-@@ -1143,9 +1164,8 @@
+@@ -1153,9 +1174,9 @@
  						connection._source = sources[name];
  					}
  
@@ -630,10 +630,11 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
 -						void disconnectServer(connection).catch(() => {});
 +					if (connectSignal.aborted || this.#pendingConnections.get(name) !== connectionPromise) {
 +						await this.#discardConnection(name, connection).catch(() => {});
++						connectSignal.throwIfAborted();
  						throw new Error(`Server "${name}" was disconnected during initial connection`);
  					}
  
-@@ -1168,16 +1188,15 @@
+@@ -1178,16 +1199,15 @@
  
  			const toolsPromise = connectionPromise.then(async connection => {
  				try {
@@ -657,37 +658,41 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  					throw error;
  				}
  			});
-@@ -1195,10 +1214,11 @@
- 			let retrying = false;
+@@ -1206,7 +1226,7 @@
+ 			let published = false;
  			const startupUpdate = toolsPromise
  				.then(async ({ connection, serverTools }) => {
 -					if (this.#pendingToolLoads.get(name) !== toolsPromise) return;
 +					if (connectSignal.aborted || this.#pendingToolLoads.get(name) !== toolsPromise) return;
  					this.#pendingToolLoads.delete(name);
  					this.#publishServerTools(name, connection, serverTools);
- 					await this.#notifyOwnerToolsChanged();
+ 					published = true;
+@@ -1216,6 +1236,7 @@
+ 					} catch (error) {
+ 						logger.warn("MCP owner tools-changed notification failed", { path: `mcp:${name}`, error });
+ 					}
 +					if (connectSignal.aborted) return;
- 
- 					notify({ type: "connected", serverName: name });
- 					void this.#loadServerResourcesAndPrompts(name, connection);
-@@ -1264,6 +1284,7 @@
- 			// well inside the window; an unknown one has nothing to publish yet.
+ 					try {
+ 						notify({ type: "connected", serverName: name });
+ 					} catch (error) {
+@@ -1296,6 +1317,7 @@
  			for (const task of connectionTasks) {
  				const { name } = task;
-+				if (task.connectSignal.aborted) continue;
  				if (task.tracked.status === "fulfilled") {
++					if (task.connectSignal.aborted) continue;
  					const value = task.tracked.value;
  					if (!value) continue;
-@@ -1272,8 +1293,6 @@
+ 					const { connection, serverTools } = value;
+@@ -1303,7 +1325,7 @@
  					// The startup update publishes them too; a disconnect in between already dropped the server.
  					if (this.#connections.get(name) === connection) this.#publishServerTools(name, connection, serverTools);
  				} else if (task.tracked.status === "rejected") {
 -					// disconnectAll aborted this handshake inside the startup window: torn down, not failed.
--					if (isAbortedHandshake(task.connectSignal, task.tracked.reason)) continue;
++					// Keep failures that preceded teardown, even if the scope has since been aborted
+ 					if (isAbortedHandshake(task.connectSignal, task.tracked.reason)) continue;
  					const message =
  						task.tracked.reason instanceof Error ? task.tracked.reason.message : String(task.tracked.reason);
- 					errors.set(name, message);
-@@ -1629,7 +1648,7 @@
+@@ -1660,7 +1682,7 @@
  	 * can recover a discovered server's config without re-reading config files.
  	 */
  	getServerConfig(name: string): MCPServerConfig | undefined {
@@ -696,7 +701,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	}
  
  	/**
-@@ -1654,6 +1673,87 @@
+@@ -1685,6 +1707,87 @@
  		return this.#pendingReconnections.get(name);
  	}
  
@@ -784,7 +789,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	/**
  	 * Wait for a connection to complete (or fail).
  	 */
-@@ -1722,12 +1822,11 @@
+@@ -1753,12 +1856,11 @@
  		return Array.from(this.#connections.keys());
  	}
  
@@ -799,7 +804,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  				...this.#sources.keys(),
  				...this.#connections.keys(),
  				...this.#pendingConnections.keys(),
-@@ -1748,8 +1847,7 @@
+@@ -1779,8 +1881,7 @@
  	}
  
  	listServers(): MCPServerSummary[] {
@@ -809,7 +814,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
  			.map(name => this.#summarize(name));
  	}
-@@ -1772,13 +1870,16 @@
+@@ -1803,13 +1904,16 @@
  	}
  
  	#summarize(name: string): MCPServerSummary {
@@ -827,7 +832,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			// `#tools` is kept sorted by name.
  			tools: this.#tools.filter(tool => tool.mcpServerName === name).map(tool => tool.name),
  		};
-@@ -1805,7 +1906,7 @@
+@@ -1836,7 +1940,7 @@
  		// The lookup awaited: a discovery or another mount may have claimed the name since.
  		this.#assertMountable(name, activate, replace);
  
@@ -836,7 +841,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		const replacing = this.#mounts.has(name);
  		this.#mounts.set(name, mount);
  		let dropping: Promise<void> | undefined;
-@@ -1818,6 +1919,7 @@
+@@ -1849,6 +1953,7 @@
  		try {
  			if (replacing) await this.#teardownServer(name);
  			if (this.#mounts.get(name) !== mount) throw new Error(`MCP mount "${name}" was replaced while connecting`);
@@ -844,7 +849,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			signal?.throwIfAborted();
  			if (activate) this.#builtinDrops.delete(name);
  			await this.#connectMount(name, mount);
-@@ -1864,8 +1966,9 @@
+@@ -1895,8 +2000,9 @@
  			return;
  		}
  		if (!this.#isKnown(name)) return;
@@ -856,7 +861,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		}
  		throw new Error(`"${name}" is a configured MCP server`);
  	}
-@@ -1896,21 +1999,24 @@
+@@ -1927,21 +2033,24 @@
  	 */
  	async #connectMount(name: string, mount: MountedServer): Promise<void> {
  		this.#serverConfigs.set(name, mount.config);
@@ -885,7 +890,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			if (this.#pendingReconnections.get(name) === pending) this.#pendingReconnections.delete(name);
  		}
  		this.#emitConnectionStatus({ type: "connected", serverName: name });
-@@ -1921,6 +2027,7 @@
+@@ -1952,6 +2061,7 @@
  	/** Forget mount `name` and tear its server down. */
  	#forgetMount(name: string): Promise<void> {
  		this.#mounts.delete(name);
@@ -893,7 +898,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		this.#lastConnectErrors.delete(name);
  		return this.#teardownServer(name);
  	}
-@@ -1962,8 +2069,11 @@
+@@ -1993,8 +2103,13 @@
  		return this.#teardownServer(name);
  	}
  
@@ -901,13 +906,15 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
 -	async #teardownServer(name: string): Promise<void> {
 +	/** Disconnect `name`, optionally retaining its config for a later start; any mount record stays. */
 +	async #teardownServer(name: string, retainConfig = false): Promise<void> {
-+		const pending = this.#pendingConnections.get(name);
-+		const loading = this.#pendingToolLoads.get(name);
++		const config = this.getServerConfig(name);
++		const pending = config && isSessionOwned(config)
++			? (this.#pendingToolLoads.get(name) ?? this.#pendingConnections.get(name))
++			: undefined;
 +		const reconnect = this.#serverScopes.get(name)?.reconnect;
  		this.#startupServers.delete(name);
  		this.#startupFailures.delete(name);
  		this.#startupUpdates.delete(name);
-@@ -1971,10 +2081,13 @@
+@@ -2002,10 +2117,13 @@
  		this.#pendingConnections.delete(name);
  		this.#pendingToolLoads.delete(name);
  		this.#pendingReconnections.delete(name);
@@ -923,7 +930,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		this.#ready.delete(name);
  		// A connect still in flight holds a unit lease; nothing else would ever give it back.
  		this.#serverScopes.get(name)?.controller.abort();
-@@ -1991,9 +2104,7 @@
+@@ -2022,9 +2140,7 @@
  		}
  		this.#subscribedResources.delete(name);
  
@@ -934,32 +941,40 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  
  		// Remove tools from this server and notify consumers
  		const hadTools = this.#tools.some(t => t.mcpServerName === name);
-@@ -2005,6 +2116,7 @@
+@@ -2036,6 +2152,8 @@
  
  		// Notify prompt consumers so stale commands are cleared
  		if (connection?.prompts?.length) this.#onPromptsChanged?.(name);
-+		await Promise.all([closing, Promise.allSettled([pending, loading, reconnect])]);
++		if (pending || reconnect) await Promise.all([closing, Promise.allSettled([pending, reconnect])]);
++		else await closing;
  	}
  
  	/**
-@@ -2018,8 +2130,15 @@
+@@ -2049,9 +2167,22 @@
  		this.#epoch++;
  		this.#connectAbort.abort();
  		this.#connectAbort = new AbortController();
 +		this.#serverLifecycle.clear();
 +		this.#stoppedServers.clear();
- 		const promises = Array.from(this.#connections, ([name, connection]) => this.#discardConnection(name, connection));
--		await Promise.allSettled(promises);
-+		await Promise.allSettled([
-+			...promises,
-+			...this.#pendingConnections.values(),
-+			...this.#pendingToolLoads.values(),
-+			...Array.from(this.#serverScopes.values(), scope => scope.reconnect),
-+		]);
- 
- 		this.#pendingConnections.clear();
- 		this.#pendingToolLoads.clear();
-@@ -2071,6 +2190,8 @@
+ 		const pendingConnections = new Map(this.#pendingConnections);
+ 		const pendingToolLoads = new Map(this.#pendingToolLoads);
+-		const promises = Array.from(this.#connections, ([name, connection]) => this.#discardConnection(name, connection));
++		const promises: Promise<unknown>[] = Array.from(this.#connections, ([name, connection]) =>
++			this.#discardConnection(name, connection),
++		);
++		// Shared handshakes may settle later. Only dedicated starts must drain before shutdown
++		for (const [name, config] of this.#serverConfigs) {
++			if (!isSessionOwned(config)) continue;
++			const pending = pendingToolLoads.get(name) ?? pendingConnections.get(name);
++			if (pending) promises.push(pending);
++		}
++		for (const { reconnect } of this.#serverScopes.values()) {
++			if (reconnect) promises.push(reconnect);
++		}
+ 		await Promise.allSettled(promises);
+ 		for (const [name, promise] of pendingConnections) {
+ 			if (this.#pendingConnections.get(name) === promise) this.#pendingConnections.delete(name);
+@@ -2110,6 +2241,8 @@
  		name: string,
  		options?: MCPReconnectOptions & { manual?: boolean },
  	): Promise<MCPServerConnection | null> {
@@ -968,32 +983,29 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		const pending = this.#pendingReconnections.get(name);
  		if (pending) return pending;
  		const attempt = this.#doReconnect(name, options ?? {});
-@@ -2089,7 +2210,14 @@
- 		const connection = this.#connections.get(name);
- 		let config = connection?.config ?? this.#serverConfigs.get(name);
- 		const source = this.#sources.get(name) ?? connection?._source;
--		if (!config) return null;
-+		if (!config || config.enabled === false) return null;
+@@ -2132,6 +2265,12 @@
+ 			this.#emitConnectionStatus({ type: "disconnected", serverName: name });
+ 			return null;
+ 		}
++		if (config.enabled === false) return null;
 +		if (!options.manual && config.startup === "manual" && !this.#startupServers.has(name) && !this.#mounts.has(name)) {
 +			return null;
 +		}
-+		const scope = connection
-+			? (this.#serverScopes.get(name) ?? this.#beginConnect(name))
-+			: this.#beginConnect(name);
++		const scope = (connection && this.#serverScopes.get(name)) || this.#beginConnect(name);
 +		const signal = scope.signal;
  
- 		if (options.authChallenge) {
- 			if (!this.#authHandler) {
-@@ -2100,7 +2228,7 @@
+ 		const reconnectEpoch = this.#epoch;
+ 		const initialConfig = config;
+@@ -2154,7 +2293,7 @@
+ 				authError = error;
  			}
- 			try {
- 				const refreshedConfig = await this.#authHandler(name, options.authChallenge);
--				if (!refreshedConfig) return null;
-+				if (!refreshedConfig || signal.aborted || this.#serverConfigs.get(name) !== config) return null;
- 				config = refreshedConfig;
- 				this.#serverConfigs.set(name, config);
- 				if (connection) connection.config = config;
-@@ -2121,16 +2249,22 @@
+ 			// A disconnect or config change during the auth flow owns this server now.
+-			if (this.#epoch !== reconnectEpoch || this.#serverConfigs.get(name) !== initialConfig) {
++			if (signal.aborted || this.#epoch !== reconnectEpoch || this.#serverConfigs.get(name) !== initialConfig) {
+ 				this.#emitDisconnectedIfIdle(name);
+ 				return null;
+ 			}
+@@ -2191,16 +2330,22 @@
  		try {
  			let live: MCPServerConnection;
  			if (connection) {
@@ -1019,7 +1031,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  				logger.debug("MCP reconnect aborted after configuration changed", {
  					path: `mcp:${name}`,
  					storedEpoch: reconnectEpoch,
-@@ -2144,6 +2278,8 @@
+@@ -2215,6 +2360,8 @@
  			logger.error("MCP reconnect failed", { path: `mcp:${name}`, error: msg });
  			this.#emitConnectionStatus({ type: "failed", serverName: name, error: msg });
  			return null;
@@ -1028,7 +1040,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		}
  	}
  
-@@ -2187,6 +2323,7 @@
+@@ -2258,6 +2405,7 @@
  		this.#ready.delete(name);
  		await discoverServer(connection, { signal });
  		const serverTools = await listTools(connection, { signal });
@@ -1036,7 +1048,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		if (this.#connections.get(name) !== connection) return { catalog: Promise.resolve() };
  		this.#publishServerTools(name, connection, serverTools);
  		this.#notifyOwnerToolsChanged().catch(error => logger.debug("MCP tools-changed handler failed", { error }));
-@@ -2223,22 +2360,28 @@
+@@ -2294,22 +2442,28 @@
  		config: MCPServerConfig,
  		resolvedConfig: MCPServerConfig,
  		scope: ServerScope,
@@ -1069,7 +1081,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			// From the first attach on: the era probe is where a stale token is refused first.
  			onAuthError: this.#authRefreshHook(config),
  		});
-@@ -2271,7 +2414,9 @@
+@@ -2342,7 +2496,9 @@
  			.then(
  				loaded => {
  					catalog = loaded.catalog;
@@ -1080,7 +1092,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  				},
  				error => {
  					if (signal.aborted || this.#connections.get(name) !== connection) return;
-@@ -2290,6 +2435,7 @@
+@@ -2361,6 +2517,7 @@
  	/** Wire a stored connection's link: one reconnect when the link cannot re-attach by itself. */
  	#wireLink(name: string, connection: HostedMCPConnection): void {
  		connection.transport.onClose = () => {
@@ -1088,7 +1100,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			this.#ready.delete(name);
  			if (this.#pendingReconnections.has(name)) return;
  			logger.debug("MCP host link lost, triggering reconnect", { path: `mcp:${name}` });
-@@ -2303,10 +2449,8 @@
+@@ -2374,10 +2531,8 @@
  		name: string,
  		config: MCPServerConfig,
  		source: SourceMeta | undefined,
@@ -1100,7 +1112,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		const resolvedConfig = await this.#resolveAuthConfig(config, { signal: scope.signal });
  		const connection = await this.#connect(name, config, resolvedConfig, scope);
  
-@@ -2315,9 +2459,9 @@
+@@ -2386,9 +2541,9 @@
  
  		// Bail out if the server was disconnected or the manager was reset
  		// while we were connecting (e.g. /mcp reload called disconnectAll).
@@ -1113,7 +1125,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			throw new Error(`Server "${name}" was disconnected during reconnection`);
  		}
  
-@@ -2325,15 +2469,15 @@
+@@ -2396,15 +2551,15 @@
  		this.#wireLink(name, connection);
  		try {
  			const serverTools = await listTools(connection, { signal: scope.signal });
@@ -1133,7 +1145,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			throw error;
  		}
  	}
-@@ -2416,9 +2560,10 @@
+@@ -2487,9 +2642,10 @@
  		try {
  			serverTools = await listTools(connection);
  		} catch (error) {
@@ -1218,7 +1230,7 @@ diff --git a/packages/coding-agent/src/modes/components/extensions/mcp-runtime.t
 diff --git a/packages/coding-agent/src/modes/controllers/mcp-command-controller.ts b/packages/coding-agent/src/modes/controllers/mcp-command-controller.ts
 --- a/packages/coding-agent/src/modes/controllers/mcp-command-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/mcp-command-controller.ts
-@@ -584,7 +584,7 @@
+@@ -604,7 +604,7 @@
  	async #syncManagerConnection(name: string, config: MCPServerConfig): Promise<void> {
  		const manager = this.#ctx.mcpManager;
  		if (!manager || manager.getConnectionStatus(name) !== "disconnected") return;
@@ -1227,7 +1239,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/mcp-command-controller.
  		if (manager.getConnectionStatus(name) === "connected") {
  			await this.#ctx.session.refreshMCPTools(manager.getTools());
  		}
-@@ -1081,7 +1081,14 @@
+@@ -1101,7 +1101,14 @@
  			return;
  		}
  		const source = sources[name];
@@ -1246,7 +1258,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/mcp-command-controller.
 diff --git a/packages/coding-agent/src/sdk.ts b/packages/coding-agent/src/sdk.ts
 --- a/packages/coding-agent/src/sdk.ts
 +++ b/packages/coding-agent/src/sdk.ts
-@@ -4200,6 +4200,7 @@
+@@ -4247,6 +4247,7 @@
  			}),
  			createAnnotationsAPI,
  		);
@@ -1254,7 +1266,7 @@ diff --git a/packages/coding-agent/src/sdk.ts b/packages/coding-agent/src/sdk.ts
  		// A dialog waits for the user, not the agent: the session lets the display sleep while one is open.
  		const trackUserWait: UserWaitTracker = dialog => (hasSession ? session.waitForUser(dialog) : dialog());
  		extensionRunner.setUserWaitTracker(trackUserWait);
-@@ -6005,6 +6006,7 @@
+@@ -6071,6 +6072,7 @@
  				hostMcpServerInstructions = source;
  			},
  			disconnectOwnedMcpManager: ownedMcpManager ? () => ownedMcpManager.disconnectAll() : undefined,
@@ -1265,7 +1277,7 @@ diff --git a/packages/coding-agent/src/sdk.ts b/packages/coding-agent/src/sdk.ts
 diff --git a/packages/coding-agent/src/session/agent-session-types.ts b/packages/coding-agent/src/session/agent-session-types.ts
 --- a/packages/coding-agent/src/session/agent-session-types.ts
 +++ b/packages/coding-agent/src/session/agent-session-types.ts
-@@ -473,6 +473,8 @@
+@@ -478,6 +478,8 @@
  	advisorConfigDir?: string;
  	/** Disconnect the MCP manager owned by this session during disposal. */
  	disconnectOwnedMcpManager?: () => Promise<void>;
@@ -1277,7 +1289,7 @@ diff --git a/packages/coding-agent/src/session/agent-session-types.ts b/packages
 diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/coding-agent/src/session/agent-session.ts
 --- a/packages/coding-agent/src/session/agent-session.ts
 +++ b/packages/coding-agent/src/session/agent-session.ts
-@@ -1302,6 +1302,8 @@
+@@ -1346,6 +1346,8 @@
  	/** Settles when the open run ends or is abandoned; see {@link waitForRunEnd}. */
  	#runEnded: PromiseWithResolvers<void> | undefined;
  	#runCheckScheduled = false;
@@ -1286,7 +1298,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  	/** In-flight settle-callback flushes; the stranded-message drain after each may still start a loop. */
  	#settleCallbackFlushes = 0;
  	#commandMetadataChangedListeners: CommandMetadataChangedListener[] = [];
-@@ -1563,6 +1565,7 @@
+@@ -1622,6 +1624,7 @@
  	#onSseEvent: SimpleStreamOptions["onSseEvent"] | undefined;
  	#sideStreamFn: StreamFn;
  	#disconnectOwnedMcpManager: (() => Promise<void>) | undefined;
@@ -1294,7 +1306,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  	#reloadOwnedMcpServers: (() => Promise<MCPLoadResult | undefined>) | undefined;
  	#projectScopeRefresher: (() => Promise<void>) | undefined;
  	#projectScopeRefresh: Promise<void> = Promise.resolve();
-@@ -2271,7 +2274,9 @@
+@@ -2337,7 +2340,9 @@
  		// advertise one yield schema while the runtime enforces the other, so join
  		// the transition before building the turn from a consistent contract.
  		void this.whenWorkPoolYieldSettled()
@@ -1305,7 +1317,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  				// Synchronous ownership check, atomic with the dispatch below:
  				// agent.prompt() claims streaming with no await in between, and the
  				// yield contract above mutates synchronously, so no install can
-@@ -3023,6 +3028,8 @@
+@@ -3112,6 +3117,8 @@
  			// either settles, so an async result cannot inject a prompt ahead of it.
  			isStreaming: () => this.isStreaming || this.isSessionTransitioning || this.#pendingAgentContinueCount > 0,
  			injectIdle: async delivered => {
@@ -1314,7 +1326,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  				const first = delivered[0];
  				if (!first) return;
  				const messages = this.#withPreludeGuide(delivered);
-@@ -3197,6 +3204,7 @@
+@@ -3309,6 +3316,7 @@
  			skillsReloadable: config.skillsReloadable,
  		});
  		this.#disconnectOwnedMcpManager = config.disconnectOwnedMcpManager;
@@ -1322,15 +1334,15 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  		this.#reloadOwnedMcpServers = config.reloadOwnedMcpServers;
  		const ttsrHost: TtsrCoordinatorHost = {
  			agent: this.agent,
-@@ -4515,6 +4523,7 @@
- 	async #admitSubmission<T>(work: () => Promise<T>): Promise<T> {
+@@ -4680,6 +4688,7 @@
+ 		while (this.#projectMoveInput) await this.#projectMoveInput.promise;
  		this.#admittedSubmissionCount++;
  		try {
 +			if (this.#runFinalization) await this.#runFinalization;
  			if (this.hasPendingDeferredExtensions) await this.loadDeferredExtensions();
  			return await this.#inLogContext(work);
  		} finally {
-@@ -6375,6 +6384,7 @@
+@@ -6649,6 +6658,7 @@
  		onStart?: () => void,
  	): Promise<AgentContinueOutcome> {
  		try {
@@ -1338,8 +1350,8 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  			// During an automatic-retry saga the primary model's selector cooldown
  			// can expire while a chain-tail fallback is still mid-backoff. Restoring
  			// the primary then would reset the retry budget and re-enter a model
-@@ -6910,7 +6920,7 @@
- 	 * without writing) therefore ends it here.
+@@ -7193,7 +7203,7 @@
+ 	 * it here.
  	 */
  	#checkRun(): void {
 -		if (!this.#runActive || this.#isDisposed) return;
@@ -1347,7 +1359,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  		if (this.isStreaming || this.#postPromptTasks.size > 0 || this.#abortUnwinds.size > 0) return;
  		if (this.#admittedSubmissionCount > 0 || this.#settleCallbackFlushes > 0) return;
  		// Transitions and `/compact` detach the agent while they abort and rebuild; the
-@@ -6936,16 +6946,48 @@
+@@ -7219,16 +7229,48 @@
  			return;
  		}
  		const end = this.#loopEnd;
@@ -1403,7 +1415,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  	/** Whether the latest model turn ended on its own with an answer: no error, abort, or stop mid-tool-use. */
  	#lastTurnSettledCleanly(): boolean {
  		const last = this.getLastAssistantMessage();
-@@ -7692,7 +7734,7 @@
+@@ -7987,7 +8029,7 @@
  		this.#wakeInFlightDrainWaiters();
  		this.#wakeQueueDrainWaiters();
  		for (const dispose of this.#disposers.splice(0)) dispose();
@@ -1412,7 +1424,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  		this.#modelDiscoveryAbortController.abort();
  		this.#queuedMessageDrainBlocked = false;
  		this.#usagePreflightReadyForNextModelCall = false;
-@@ -7849,7 +7891,7 @@
+@@ -8145,7 +8187,7 @@
  		try {
  			await withTimeout(
  				this.#disconnectOwnedMcpManager(),
@@ -1421,7 +1433,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  				"Timed out disconnecting owned MCP manager during dispose",
  			);
  		} catch (error) {
-@@ -7895,6 +7937,7 @@
+@@ -8191,6 +8233,7 @@
  
  	async #doDispose(options: AgentSessionDisposeOptions = {}): Promise<void> {
  		this.beginDispose();
@@ -1429,7 +1441,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  		// Stop cache warming before the drain windows below: an armed tick firing
  		// mid-dispose would issue a paid warm request and persist usage into the
  		// closing session writer.
-@@ -10903,6 +10946,10 @@
+@@ -11276,6 +11319,10 @@
  		const setupAbort = new AbortController();
  		this.#promptSetupAbortController = setupAbort;
  		try {
@@ -1438,9 +1450,9 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
 +				if (this.#isDisposed || this.#promptGeneration !== generation) return false;
 +			}
  			options?.onPromptAdmitted?.();
- 			await this.#recovery.maybeRestoreRetryFallbackPrimary();
+ 			await this.#recovery.maybeRestoreRetryFallbackPrimary(setupAbort.signal);
  			// Auto-prewalk: return from the previous task's handoff before the usage preflight checks the model,
-@@ -12256,6 +12303,8 @@
+@@ -12658,6 +12705,8 @@
  		let turnError: unknown;
  		let observation: TurnObservation | undefined;
  		try {

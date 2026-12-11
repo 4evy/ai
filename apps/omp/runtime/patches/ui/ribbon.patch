@@ -116,7 +116,7 @@ diff --git a/packages/coding-agent/src/ui/styles/composer/shapes.ts b/packages/c
 diff --git a/packages/coding-agent/src/ui/styles/tools/frame.ts b/packages/coding-agent/src/ui/styles/tools/frame.ts
 --- a/packages/coding-agent/src/ui/styles/tools/frame.ts
 +++ b/packages/coding-agent/src/ui/styles/tools/frame.ts
-@@ -54,17 +54,21 @@
+@@ -55,17 +55,21 @@
  	right: string,
  	text: string | undefined,
  	border = "dim",
@@ -146,7 +146,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/frame.ts b/packages/codin
  }
  
  /** A content row: `│ ` + row padded to the inner width + ` │`. */
-@@ -115,7 +119,7 @@
+@@ -116,7 +120,7 @@
  		visibleWidth(` ${foot} `) <= width - visibleWidth(`${box.bottomLeft}${box.horizontal.repeat(LEAD)}`) - 1;
  	if (foot !== undefined && !footFits)
  		for (const wrapped of wrap(foot, Math.max(1, inner))) push(frameRow(theme, width, wrapped, border));

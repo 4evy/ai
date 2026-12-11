@@ -40,7 +40,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-goal.ts b/packages/coding-a
 diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 --- a/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 +++ b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
-@@ -2304,6 +2304,7 @@
+@@ -2305,6 +2305,7 @@
  						settings: session.settings,
  						cwd: session.sessionManager.getCwd(),
  						output: commandOutput => output({ type: "command_output", text: commandOutput }),
@@ -51,7 +51,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
 diff --git a/packages/coding-agent/src/slash-commands/builtin-modes.ts b/packages/coding-agent/src/slash-commands/builtin-modes.ts
 --- a/packages/coding-agent/src/slash-commands/builtin-modes.ts
 +++ b/packages/coding-agent/src/slash-commands/builtin-modes.ts
-@@ -338,6 +338,8 @@
+@@ -346,6 +346,8 @@
  		name: "goal",
  		icon: "goal",
  		description: "Toggle goal mode (persistent autonomous objective for this session)",
@@ -60,7 +60,7 @@ diff --git a/packages/coding-agent/src/slash-commands/builtin-modes.ts b/package
  		subcommands: subcommands({
  			set: ["Set or replace the goal", "<objective>"],
  			show: "Show current goal details",
-@@ -354,6 +356,10 @@
+@@ -362,6 +364,10 @@
  			const state = runtime.ctx.session.getGoalModeState();
  			return state ? `Goal: ${state.goal.status} (${shortDetail(state.goal.objective)})` : "Goal: off";
  		},
@@ -74,7 +74,7 @@ diff --git a/packages/coding-agent/src/slash-commands/builtin-modes.ts b/package
 diff --git a/packages/coding-agent/src/slash-commands/types.ts b/packages/coding-agent/src/slash-commands/types.ts
 --- a/packages/coding-agent/src/slash-commands/types.ts
 +++ b/packages/coding-agent/src/slash-commands/types.ts
-@@ -65,6 +65,8 @@
+@@ -68,6 +68,8 @@
  	signal?: AbortSignal;
  	/** Emit text to the operator. TUI maps to `ctx.showStatus`, ACP to `sessionUpdate`. */
  	output: (text: string) => Promise<void> | void;

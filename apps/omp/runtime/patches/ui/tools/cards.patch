@@ -61,15 +61,15 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/default.ts b/packages/cod
   *
   * Reads: `title`, `status`, `tone`, `collapsed`, `term.args`, `term.expanded`;
   * the body's `ansi` (output) or `text` (a note such as "(no output)"), and
-@@ -19,7 +18,7 @@
+@@ -20,7 +19,7 @@
  import { argsSummaryCells, visibleArgKeys } from "../../tools/args";
  import { ansiLines } from "@oh-my-pi/pi-tui/term/painters/ansi";
  import { resultPictures } from "./file-common";
--import { expandHint, isActive, moreLinesHint, statusGlyph } from "./frame";
-+import { expandHint, frameInner, frameRows, isActive, moreLinesHint, statusGlyph } from "./frame";
- import { jsonTreeRows } from "./json-tree";
+-import { EXPANDED_JSON, expandHint, isActive, moreLinesHint, statusGlyph } from "./frame";
++import { EXPANDED_JSON, expandHint, frameInner, frameRows, isActive, moreLinesHint, statusGlyph } from "./frame";
  import { defineToolLook, isExpanded, type ToolProps, toolProps } from "./look";
  
+ /** Output lines a collapsed card shows before its hint. */
 @@ -59,6 +58,7 @@
  	readonly titleColor?: string;
  	/** Background key of the tint (none: untinted). */
@@ -238,7 +238,7 @@ diff --git a/packages/coding-agent/src/ui/styles/transcript/read-group.ts b/pack
 diff --git a/packages/coding-agent/src/ui/transcript/read-group.tsx b/packages/coding-agent/src/ui/transcript/read-group.tsx
 --- a/packages/coding-agent/src/ui/transcript/read-group.tsx
 +++ b/packages/coding-agent/src/ui/transcript/read-group.tsx
-@@ -893,7 +893,7 @@
+@@ -1018,7 +1018,7 @@
  }
  
  /**
@@ -247,7 +247,7 @@ diff --git a/packages/coding-agent/src/ui/transcript/read-group.tsx b/packages/c
   * failure's message after it); several `Read a.ts, b.rs` over a row per file
   * and a section per previewed read.
   */
-@@ -1021,7 +1021,7 @@
+@@ -1146,7 +1146,7 @@
  			name="read"
  			title="Read"
  			status={status}
@@ -256,7 +256,7 @@ diff --git a/packages/coding-agent/src/ui/transcript/read-group.tsx b/packages/c
  			collapsible={collapsible}
  			collapsed={collapsible ? !entries.some(entry => entry.expanded) : undefined}
  			preview={collapsible ? TRIMMED_BODY_PREVIEW : undefined}
-@@ -1035,7 +1035,7 @@
+@@ -1160,7 +1160,7 @@
  			badges={head.badges}
  			tone={status === "error" ? "error" : undefined}
  			hidden={props.hidden}
@@ -268,7 +268,7 @@ diff --git a/packages/coding-agent/src/ui/transcript/read-group.tsx b/packages/c
 diff --git a/packages/coding-agent/src/ui/transcript/tool-block.tsx b/packages/coding-agent/src/ui/transcript/tool-block.tsx
 --- a/packages/coding-agent/src/ui/transcript/tool-block.tsx
 +++ b/packages/coding-agent/src/ui/transcript/tool-block.tsx
-@@ -890,13 +890,12 @@
+@@ -958,13 +958,12 @@
  		: undefined;
  	const settled = status !== "pending" && status !== "running";
  	const tone: TspTone | undefined = input.interruptSkip ? "info" : view?.tone;
@@ -286,7 +286,7 @@ diff --git a/packages/coding-agent/src/ui/transcript/tool-block.tsx b/packages/c
 diff --git a/packages/tui/src/term/backend.ts b/packages/tui/src/term/backend.ts
 --- a/packages/tui/src/term/backend.ts
 +++ b/packages/tui/src/term/backend.ts
-@@ -1027,8 +1027,8 @@
+@@ -1037,8 +1037,8 @@
  
  	/**
  	 * Share `capacity` rows among the live blocks `main[first + i]` (`live <= i < count`) whose rows
@@ -297,7 +297,7 @@ diff --git a/packages/tui/src/term/backend.ts b/packages/tui/src/term/backend.ts
  	 * `capacity - 1` keep one each under a summary row; returns how many blocks that row stands for.
  	 */
  	#allocate(
-@@ -1062,12 +1062,21 @@
+@@ -1072,12 +1072,21 @@
  			summary += u - lo + 1;
  		}
  		let left = capacity - (summary > 0 ? 1 : 0);

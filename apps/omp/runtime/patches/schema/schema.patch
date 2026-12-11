@@ -151,7 +151,7 @@ diff --git a/packages/coding-agent/src/exec/tool-cli.ts b/packages/coding-agent/
  
  /** One invocation of a tool command in the embedded shell. */
  export interface ToolCliRequest {
-@@ -498,7 +499,13 @@
+@@ -507,7 +508,13 @@
  	if (cli.ambiguousFields.length > 0) {
  		rendered += `\nAmbiguous schema fields:\n  ${cli.ambiguousFields.join(", ")}  Set through -j/--json; their derived flag names collide.\n`;
  	}

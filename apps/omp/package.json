@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@oh-my-pi/pi-utils": "19.4.9",
+    "@oh-my-pi/pi-utils": "19.5.1",
     "@optique/core": "1.4.0",
     "@tailnet/tailscaled": "0.1.2",
     "valibot": "1.6.0",
@@ -24,16 +24,16 @@
   },
   "devDependencies": {
     "@types/bun": "catalog:",
-    "puppeteer-core": "26.0.0",
+    "puppeteer-core": "26.1.0",
     "typescript": "catalog:",
     "vite": "catalog:"
   },
   "peerDependencies": {
-    "@oh-my-pi/pi-agent-core": "19.4.9",
-    "@oh-my-pi/pi-catalog": "19.4.9",
-    "@oh-my-pi/pi-coding-agent": "19.4.9",
-    "@oh-my-pi/pi-tui": "19.4.9",
-    "@oh-my-pi/pi-wire": "19.4.9"
+    "@oh-my-pi/pi-agent-core": "19.5.1",
+    "@oh-my-pi/pi-catalog": "19.5.1",
+    "@oh-my-pi/pi-coding-agent": "19.5.1",
+    "@oh-my-pi/pi-tui": "19.5.1",
+    "@oh-my-pi/pi-wire": "19.5.1"
   },
   "private": true,
   "type": "module",

@@ -1,3 +1,20 @@
+diff --git a/dist/types/term/painters/json.d.ts b/dist/types/term/painters/json.d.ts
+--- a/dist/types/term/painters/json.d.ts
++++ b/dist/types/term/painters/json.d.ts
+@@ -13,10 +13,10 @@
+     /** Root keys left out. */
+     readonly hidden?: readonly string[];
+ }
+-/** Theme colors of JSON text. */
+-type Style = "dim" | "muted" | "syntaxString" | "syntaxNumber" | "syntaxKeyword";
++/** Set the terminal color of root object keys; array indices and nested keys are unchanged */
++export declare function setJsonTreeRootKeyColor(color: string): void;
+ /** Text in a theme color, or plain. */
+-type Run = [text: string, style?: Style];
++type Run = [text: string, style?: string];
+ /** A part of a row's tree gutter the theme's symbols draw. */
+ type Glyph = "hook" | "hookPad" | "bullet" | "bulletPad" | "branch" | "last" | "rail" | "gap";
+ /** A row's gutter: glyphs, and runs of that many spaces. */
 diff --git a/dist/types/theme/contract.d.ts b/dist/types/theme/contract.d.ts
 --- a/dist/types/theme/contract.d.ts
 +++ b/dist/types/theme/contract.d.ts
@@ -53,6 +70,228 @@ diff --git a/dist/types/theme/theme.d.ts b/dist/types/theme/theme.d.ts
      /** Foreground SGR of a color key; throws for unknown keys. */
      fgSgr(color: string): string;
      /** Background SGR of a background key; throws for unknown keys. */
+diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
+--- a/src/term/painters/json.ts
++++ b/src/term/painters/json.ts
+@@ -49,6 +49,8 @@
+ const NARROW = 6;
+ /** Widest scalar that packs (five to a row); a wider one lists its array one item per row. */
+ const WIDE = 14;
++/** Most scalars a packed row can hold */
++const PACKED_MAX = 10;
+ 
+ /** How much of a JSON value {@link jsonLines} lays out. */
+ export interface JsonLimits {
+@@ -65,10 +67,17 @@
+ 	readonly hidden?: readonly string[];
+ }
+ 
++let rootKeyColor = "muted";
++
++/** Set the terminal color of root object keys; array indices and nested keys are unchanged */
++export function setJsonTreeRootKeyColor(color: string): void {
++	rootKeyColor = color;
++}
++
+ /** Theme colors of JSON text. */
+ type Style = "dim" | "muted" | "syntaxString" | "syntaxNumber" | "syntaxKeyword";
+ /** Text in a theme color, or plain. */
+-type Run = [text: string, style?: Style];
++type Run = [text: string, style?: string];
+ /** A part of a row's tree gutter the theme's symbols draw. */
+ type Glyph = "hook" | "hookPad" | "bullet" | "bulletPad" | "branch" | "last" | "rail" | "gap";
+ /** A row's gutter: glyphs, and runs of that many spaces. */
+@@ -92,7 +101,7 @@
+ 	/** A multi-line string's raw lines (the first already on the row), continued `indent` cells past the gutter. */
+ 	readonly text?: { readonly lines: readonly string[]; readonly indent: number };
+ 	/** The entries listed below an open container. */
+-	readonly kids?: Entry[];
++	readonly kids?: Iterable<Entry>;
+ }
+ 
+ /** The {@link JsonLimits} entries are built under. */
+@@ -154,6 +163,7 @@
+ 			this.push("{", "muted");
+ 			let first = true;
+ 			for (const key in value) {
++				if (!Object.hasOwn(value, key)) continue;
+ 				this.push(`${first ? "" : ", "}${inlineKey(key)}: `, "muted");
+ 				first = false;
+ 				if (!this.whole(value[key])) return false;
+@@ -192,6 +202,7 @@
+ 		this.push("{", "muted");
+ 		let i = 0;
+ 		for (const key in value) {
++			if (!Object.hasOwn(value, key)) continue;
+ 			if (!this.more(i++)) break;
+ 			this.push(`${inlineKey(key)}: `, "muted");
+ 			this.nested(value[key]);
+@@ -307,6 +318,7 @@
+ function layoutOf(items: readonly unknown[]): Layout {
+ 	if (items.length <= LIST) return { kind: "items" };
+ 	if (strips(items)) return { kind: "strip" };
++	if (items.length > SPLIT * PACKED_MAX) return { kind: "items" };
+ 	const cells: Cell[] = [];
+ 	let widest = 0;
+ 	for (const item of items) {
+@@ -317,7 +329,7 @@
+ 		widest = Math.max(widest, width);
+ 		cells.push({ text, style, width });
+ 	}
+-	return { kind: "packed", cells, width: widest, per: widest <= NARROW ? 10 : 5 };
++	return { kind: "packed", cells, width: widest, per: widest <= NARROW ? PACKED_MAX : 5 };
+ }
+ 
+ /** The smallest power of ten that splits `n` items into at most {@link FAN} ranges. */
+@@ -328,19 +340,21 @@
+ }
+ 
+ /** A container's entries at `level` (0: the root's), leaving out `hidden` keys. */
+-function entries(
++function* entries(
+ 	value: Record<string, unknown> | unknown[],
+ 	level: number,
+ 	bounds: Bounds,
+ 	hidden?: readonly string[],
+-): Entry[] {
++	keyColor = "muted",
++): Iterable<Entry> {
+ 	if (Array.isArray(value)) {
+ 		const digits = String(Math.max(0, value.length - 1)).length;
+-		return arrayEntries({ items: value, layout: layoutOf(value), digits, level, bounds });
++		yield* arrayEntries({ items: value, layout: layoutOf(value), digits, level, bounds });
++		return;
+ 	}
+-	const out: Entry[] = [];
+-	for (const key in value) if (!hidden?.includes(key)) out.push(entry([key, "muted"], value[key], level, bounds));
+-	return out;
++	for (const key in value) {
++		if (Object.hasOwn(value, key) && !hidden?.includes(key)) yield entry([key, keyColor], value[key], level, bounds);
++	}
+ }
+ 
+ /**
+@@ -354,7 +368,13 @@
+ 		if (whole.whole(item)) return { runs: [key, [": "], ...whole.runs] };
+ 		if (level < bounds.open) {
+ 			const kids = entries(item, level + 1, bounds);
+-			const size = Array.isArray(item) ? `[${item.length}]` : `{${kids.length}}`;
++			let size: string;
++			if (Array.isArray(item)) size = `[${item.length}]`;
++			else {
++				let count = 0;
++				for (const name in item) if (Object.hasOwn(item, name)) count++;
++				size = `{${count}}`;
++			}
+ 			return { runs: [key, [" "], [size, "dim"]], kids };
+ 		}
+ 		const preview = new Line(PREVIEW);
+@@ -371,15 +391,17 @@
+ }
+ 
+ /** An array's entries as its layout rows them, or index ranges once past {@link SPLIT} rows. */
+-function arrayEntries(a: ArrayRows): Entry[] {
++function* arrayEntries(a: ArrayRows): Iterable<Entry> {
+ 	const n = a.items.length;
+ 	const unit = a.layout.kind === "packed" ? a.layout.per : a.layout.kind === "strip" ? STRIP : 1;
+-	if (Math.ceil(n / unit) > SPLIT) return ranges(a);
+-	const out: Entry[] = [];
++	if (Math.ceil(n / unit) > SPLIT) {
++		yield* ranges(a);
++		return;
++	}
+ 	for (let start = 0; start < n; start += unit) {
+ 		const index = String(start).padStart(a.digits);
+ 		if (a.layout.kind === "items") {
+-			out.push(entry([index, "dim"], a.items[start], a.level, a.bounds));
++			yield entry([index, "dim"], a.items[start], a.level, a.bounds);
+ 			continue;
+ 		}
+ 		const end = Math.min(start + unit, n);
+@@ -387,9 +409,8 @@
+ 		line.push(`${index}  `, "dim");
+ 		if (a.layout.kind === "packed") line.cells(a.layout.cells, start, end, a.layout.width);
+ 		else line.strip(a.items, start, end);
+-		out.push({ runs: line.runs });
++		yield { runs: line.runs };
+ 	}
+-	return out;
+ }
+ 
+ /** At most {@link FAN} index ranges over an array, a power of ten of items each, previewed. */
+@@ -411,7 +432,11 @@
+ }
+ 
+ /** The rows of `value`'s tree, theme-free: what {@link jsonRows} draws and the native measure counts. */
+-export function jsonLines(value: unknown, limits: JsonLimits = {}): JsonLayout {
++export function jsonLines(value: unknown, limits?: JsonLimits): JsonLayout {
++	return layoutJson(value, limits);
++}
++
++function layoutJson(value: unknown, limits: JsonLimits = {}, keyColor?: string): JsonLayout {
+ 	const bounds: Bounds = { open: limits.open ?? 0, scalar: limits.scalar ?? Number.POSITIVE_INFINITY };
+ 	if (!isContainer(value)) {
+ 		const [text, style] = scalar(value);
+@@ -422,10 +447,6 @@
+ 	let cut = false;
+ 	/** `entry`'s rows after `lead`, what continues it after `below`. */
+ 	const draw = (entry: Entry, lead: Lead, below: Lead): void => {
+-		if (lines.length >= max) {
+-			cut = true;
+-			return;
+-		}
+ 		lines.push({ lead, runs: entry.runs });
+ 		if (entry.text) {
+ 			const rest = entry.text.lines.length - 1;
+@@ -435,25 +456,39 @@
+ 				lines.push({ lead: pad, runs: [[textLine(entry.text.lines[i]!, bounds.scalar), "syntaxString"]] });
+ 			if (shown < rest) {
+ 				cut = true;
+-				lines.push({ lead: pad, runs: [[`…(${rest - shown} more lines)"`, "dim"]] });
++				if (lines.length < max) lines.push({ lead: pad, runs: [[`…(${rest - shown} more lines)"`, "dim"]] });
+ 			} else lines.at(-1)!.runs.push(['"', "syntaxString"]);
+ 		}
+ 		if (!entry.kids) return;
+-		entry.kids.forEach((kid, i) => {
+-			const last = i === entry.kids!.length - 1;
+-			draw(kid, [...below, last ? "last" : "branch"], [...below, last ? "gap" : "rail"]);
+-		});
++		// One lookahead keeps the branch glyph accurate when the row cap cuts the remaining siblings
++		let previous: Entry | undefined;
++		for (const kid of entry.kids) {
++			if (previous) draw(previous, [...below, "branch"], [...below, "rail"]);
++			if (lines.length >= max) {
++				cut = true;
++				return;
++			}
++			previous = kid;
++		}
++		if (previous) draw(previous, [...below, "last"], [...below, "gap"]);
+ 	};
+-	const top = entries(value, 0, bounds, limits.hidden);
+-	if (top.length === 0 && !limits.hidden)
++	let first = true;
++	for (const entry of entries(value, 0, bounds, limits.hidden, keyColor)) {
++		if (lines.length >= max) {
++			cut = true;
++			break;
++		}
++		draw(entry, [first ? "hook" : "hookPad", "bullet"], ["hookPad", "bulletPad"]);
++		first = false;
++	}
++	if (first && !cut && !limits.hidden)
+ 		lines.push({ lead: ["hook"], runs: [[Array.isArray(value) ? "[]" : "{}", "muted"]] });
+-	top.forEach((entry, i) => draw(entry, [i === 0 ? "hook" : "hookPad", "bullet"], ["hookPad", "bulletPad"]));
+ 	return { lines, cut };
+ }
+ 
+ /** `value`'s tree as themed rows, uncut to any width, and whether {@link JsonLimits.rows} cut it. */
+ export function jsonRows(theme: Theme, value: unknown, limits?: JsonLimits): { rows: string[]; cut: boolean } {
+-	const { lines, cut } = jsonLines(value, limits);
++	const { lines, cut } = layoutJson(value, limits, rootKeyColor);
+ 	const symbols = theme.symbols;
+ 	const hook = symbols.symbol("tree.hook");
+ 	const bullet = symbols.symbol("format.bullet");
 diff --git a/src/term/painters/layout.ts b/src/term/painters/layout.ts
 --- a/src/term/painters/layout.ts
 +++ b/src/term/painters/layout.ts

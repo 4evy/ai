@@ -29,15 +29,15 @@ diff --git a/packages/coding-agent/src/modes/settings.ts b/packages/coding-agent
 diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/coding-agent/src/modes/interactive-mode.ts
 --- a/packages/coding-agent/src/modes/interactive-mode.ts
 +++ b/packages/coding-agent/src/modes/interactive-mode.ts
-@@ -456,6 +456,7 @@
- import { enabledMagicKeywords } from "../ui/composer/magic-keywords";
- import { deferredMaxRows, subagentEntries, Tape, TODO_COMPACT_ROWS, type WorkingSpec } from "../ui/dock";
+@@ -479,6 +479,7 @@
+ 	type WorkingSpec,
+ } from "../ui/dock";
  import { markdownFenceFor } from "@oh-my-pi/pi-utils/template";
 +import { getLiveHudRenderer } from "../ui/dock/live-hud";
  import { CodexResetFireworks, FIREWORKS_SHEET } from "../ui/overlays/panels/codex-reset-fireworks";
  import { ErrorBanner, type ErrorBannerAction } from "../ui/overlays/panels/error-banner";
  import { PlanReview, planReviewSheet } from "../ui/overlays/panels/plan-review";
-@@ -927,6 +928,7 @@
+@@ -954,6 +955,7 @@
  	}
  	/** Band composer hides `session_name` in the status band, so the title docks onto the working row. */
  	#workingTitleTrailer(): string | undefined {
@@ -45,7 +45,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  		if (cfgComposerShape.get(settings) !== "band") return undefined;
  		const name = this.sessionManager.getSessionName();
  		if (!name) return undefined;
-@@ -1855,10 +1857,11 @@
+@@ -1917,10 +1919,11 @@
  			this.shell.native();
  			// Tern lays figures out itself: its rasters keep their full size.
  			const figureRows = nativeRendering() ? undefined : computeFigureMaxRows(rows);
@@ -58,7 +58,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  				this.hud.deferred.maxRows.set(deferredMaxRows(rows));
  			});
  		});
-@@ -4194,15 +4197,21 @@
+@@ -4400,15 +4403,21 @@
  	#renderSubagentList(): void {
  		const hud = this.hud.subagents;
  		const mode = cfgDisplayPinnedAgents.get(settings);
@@ -89,7 +89,8 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
 diff --git a/packages/coding-agent/src/modes/interactive/frame.tsx b/packages/coding-agent/src/modes/interactive/frame.tsx
 --- a/packages/coding-agent/src/modes/interactive/frame.tsx
 +++ b/packages/coding-agent/src/modes/interactive/frame.tsx
-@@ -595,7 +595,13 @@
+@@ -602,8 +602,14 @@
+ 		const hud = this.hud;
  		dock.slot("pendingShell").set(() => <PendingShellRuns runs={this.pendingShellRuns} />);
  		dock.slot("pendingMessages").set(() => <QueuedMessages model={hud.queue} />);
 -		dock.slot("todo").set(() => <TodoHud model={hud.todo} />);
@@ -124,12 +125,12 @@ diff --git a/packages/coding-agent/src/ui/dock/todo.tsx b/packages/coding-agent/
  
  /** Stages shown after the active one while collapsed. */
  const FOLLOWING_STAGES = 4;
-@@ -48,7 +50,21 @@
+@@ -48,6 +50,20 @@
  	readonly compact = signal(false);
  	/** Descriptions of the running subagents: a pending task they match lights up. */
  	readonly descriptions = signal<readonly string[]>([]);
 +	readonly liveAgents = signal<LiveHudAgents | undefined>(undefined);
- 
++
 +	readonly presentation = computed(() => {
 +		const renderer = getLiveHudRenderer();
 +		const agents = this.liveAgents();
@@ -142,10 +143,9 @@ diff --git a/packages/coding-agent/src/ui/dock/todo.tsx b/packages/coding-agent/
 +			todoExpanded: this.expanded(),
 +		});
 +	});
-+
+ 
  	/** The window to show, or undefined while hidden or empty (reactive). */
  	readonly window: Accessor<TodoWindow | undefined> = computed(() =>
- 		this.hidden() ? undefined : todoWindow(this.phases(), this.expanded(), this.descriptions()),
 @@ -207,11 +223,11 @@
  export function todoChecklistPhases(view: TodoWindow): TspChecklistPhase[] {
  	return view.phases.map((phase, phaseIndex) => ({
@@ -172,7 +172,7 @@ diff --git a/packages/coding-agent/src/ui/dock/todo.tsx b/packages/coding-agent/
 diff --git a/packages/coding-agent/src/ui/dock/subagents.tsx b/packages/coding-agent/src/ui/dock/subagents.tsx
 --- a/packages/coding-agent/src/ui/dock/subagents.tsx
 +++ b/packages/coding-agent/src/ui/dock/subagents.tsx
-@@ -87,7 +87,7 @@
+@@ -85,7 +85,7 @@
  	readonly items: number;
  	readonly toggle: "expand" | "collapse" | undefined;
  } {
