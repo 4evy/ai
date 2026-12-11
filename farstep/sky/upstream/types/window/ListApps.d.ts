@@ -10,7 +10,10 @@ export type App = {
     /** Whether the app currently appears to be running. */
     isRunning?: boolean;
 };
-export type Input = never;
+export type Input = {
+    /** Limit the wait for native apps when also discovering browsers. */
+    bestEffort?: boolean;
+};
 export type Return = Promise<Array<App>>;
 /** List apps that can be targeted by the window API. */
-export type Function = () => Return;
+export type Function = (input?: Input) => Return;
