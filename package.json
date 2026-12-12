@@ -44,7 +44,7 @@
     ],
     "catalog": {
       "@types/bun": "1.4.5",
-      "typescript": "7.2.0-dev.20261211.1",
+      "typescript": "7.2.0-dev.20261212.1",
       "vite": "8.4.2"
     }
   },
