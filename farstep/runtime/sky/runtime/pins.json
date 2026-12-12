@@ -1,20 +1,20 @@
 {
-  "version": "26.1209.22210",
+  "version": "26.1209.32027",
   "skyVersion": "0.8.5",
   "artifacts": [
     {
       "platform": "darwin",
       "arch": "arm64",
-      "url": "https://persistent.oaistatic.com/codex-app-prod/ChatGPT-darwin-arm64-26.1209.22210.zip",
-      "sha256": "bc479db55e3e890cc68579df3e63f84dd826ae922fece197171f0b28339f6971",
+      "url": "https://persistent.oaistatic.com/codex-app-prod/ChatGPT-darwin-arm64-26.1209.32027.zip",
+      "sha256": "8953b2422557bb9b72d8174b7c8475bbb3d36266b88bd142178b6cdfe3b5c29c",
       "resources": "ChatGPT.app/Contents/Resources",
       "skyVersion": "0.8.5"
     },
     {
       "platform": "linux",
       "arch": "x64",
-      "url": "https://persistent.oaistatic.com/codex-app-prod/linux/rpm/x86_64/chatgpt-26.1209.22210-1.x86_64.rpm",
-      "sha256": "96c227c54177b3d9d273f0e9e9be44b461262cbcd9ac1505e29151bd1f2b61d3",
+      "url": "https://persistent.oaistatic.com/codex-app-prod/linux/rpm/x86_64/chatgpt-26.1209.32027-1.x86_64.rpm",
+      "sha256": "ea43aba5e39231c0c936147e79cdace56bad0f0c1bbc96562b7062196c4cc15b",
       "resources": "usr/lib/chatgpt/resources",
       "skyVersion": "0.8.5"
     },
@@ -22,7 +22,7 @@
       "platform": "win32",
       "arch": "x64",
       "url": "https://persistent.oaistatic.com/codex-app-prod/ChatGPT-x64.msix",
-      "sha256": "536a273b11764d27e3cc1bdfa961405e8649d3fada3b0b8d1f2a59cf330da899",
+      "sha256": "603e38dad5e1e50c7e206045291f786048849a28ceafc03bef57382ff04f9ef2",
       "resources": "app/resources",
       "skyVersion": "0.8.5"
     },
@@ -30,7 +30,7 @@
       "platform": "win32",
       "arch": "arm64",
       "url": "https://persistent.oaistatic.com/codex-app-prod/ChatGPT-arm64.msix",
-      "sha256": "79b41c860f61e423cde59a0bf55f3d2a2ef14024ce3c2f925057f4f152256c0c",
+      "sha256": "54f1e7056da66144a7b63d639bc82e36cb7cfd00cfec6e42c833ad9ca097eede",
       "resources": "app/resources",
       "skyVersion": "0.8.5"
     }
