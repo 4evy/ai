@@ -16,8 +16,6 @@
   tui = {
     notification_condition = "always";
     show_tooltips = false;
-    question_esc_back = true;
-    terminal_resize_reflow_max_rows = 0;
     status_line = [
       "model-with-reasoning"
       "project-name"
