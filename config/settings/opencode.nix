@@ -13,7 +13,7 @@ in
     update = "auto";
     snapshots = true;
     plugins = [
-      "@slkiser/opencode-quota@6.3.0"
+      "@slkiser/opencode-quota@6.3.1"
     ];
     references = {
       opencode = {
@@ -165,7 +165,7 @@ in
     "$schema" = "https://opencode.ai/v2/cli.json";
     theme.name = "catppuccin-custom";
     plugins = [
-      "@slkiser/opencode-quota@6.3.0"
+      "@slkiser/opencode-quota@6.3.1"
     ];
     keybinds = {
       leader = "ctrl+space";
