@@ -14,7 +14,7 @@ import { runSudo } from "../sudo/sudo";
 import { controlJob } from "./control";
 import { runBatchJob, runJob } from "./launch/launch";
 import { JobSession } from "./session";
-import type { BatchInput, JobInput, RemoteJobDetails, Result, RunInput } from "./types";
+import type { BatchInput, JobInput, JobUpdate, Result, RunInput } from "./types";
 
 export class RemoteJobs {
   readonly #session: JobSession;
@@ -40,7 +40,7 @@ export class RemoteJobs {
     input: RunInput,
     ctx: ExtensionContext,
     signal?: AbortSignal,
-    onUpdate?: AgentToolUpdateCallback<RemoteJobDetails>,
+    onUpdate?: JobUpdate,
   ): Promise<Result> {
     return runJob(this.#session, connection, input, ctx, signal, onUpdate);
   }
@@ -49,7 +49,7 @@ export class RemoteJobs {
     input: BatchInput,
     ctx: ExtensionContext,
     signal?: AbortSignal,
-    onUpdate?: AgentToolUpdateCallback<RemoteJobDetails>,
+    onUpdate?: JobUpdate,
   ): Promise<Result> {
     return runBatchJob(this.#session, connection, input, ctx, signal, onUpdate);
   }

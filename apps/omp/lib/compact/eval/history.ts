@@ -6,10 +6,9 @@ import { expandKeyLabel } from "@oh-my-pi/pi-coding-agent/ui/keys/hints";
 import {
   agentEventStatus,
   agentRows,
-  statusEventLine,
   statusEventLines,
 } from "@oh-my-pi/pi-coding-agent/ui/styles/tools/eval";
-import type { EvalStatusRenderer } from "@oh-my-pi/pi-coding-agent/ui/tools/eval";
+import type { EvalStatusRenderer } from "@oh-my-pi/pi-coding-agent/ui/tools/eval.tsx";
 import type { JSXNode } from "@oh-my-pi/pi-tui";
 import { jsx } from "@oh-my-pi/pi-tui/jsx-runtime";
 import { flattenLine } from "@oh-my-pi/pi-tui/text/sanitize";
@@ -134,8 +133,8 @@ export const compactEvalHistory: EvalStatusRenderer = {
         lines.push(...agentRows(cx, [event], width));
         continue;
       }
+      const eventLines = statusEventLines(theme, event, expanded);
       if (expanded) {
-        const eventLines = statusEventLines(theme, event);
         lines.push(`${theme.fg("dim", branch)} ${eventLines[0]}`);
         const continuation = isLast
           ? "   "
@@ -143,7 +142,7 @@ export const compactEvalHistory: EvalStatusRenderer = {
         for (let j = 1; j < eventLines.length; j++)
           lines.push(`${theme.fg("dim", continuation)}${eventLines[j]}`);
       } else {
-        const line = `${theme.fg("dim", branch)} ${statusEventLine(theme, event)}`;
+        const line = `${theme.fg("dim", branch)} ${eventLines[0]}`;
         lines.push(width && !needsAttention(event) ? truncate(line, width) : line);
       }
     }

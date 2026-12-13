@@ -1,7 +1,7 @@
 diff --git a/packages/coding-agent/src/modes/controllers/todo-command-controller.ts b/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
 --- a/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
-@@ -24,7 +24,7 @@
+@@ -25,7 +25,7 @@
  	"  /todo edit                         Open todos in $EDITOR",
  	"  /todo copy                         Copy todos as Markdown to clipboard",
  	"  /todo expand                       Show every phase and task in the HUD",
@@ -13,7 +13,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/todo-command-controller
 diff --git a/packages/coding-agent/src/modes/settings.ts b/packages/coding-agent/src/modes/settings.ts
 --- a/packages/coding-agent/src/modes/settings.ts
 +++ b/packages/coding-agent/src/modes/settings.ts
-@@ -906,10 +906,10 @@
+@@ -907,10 +907,10 @@
  		group: "Display",
  		label: "Pinned Agents",
  		description:
@@ -29,7 +29,7 @@ diff --git a/packages/coding-agent/src/modes/settings.ts b/packages/coding-agent
 diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/coding-agent/src/modes/interactive-mode.ts
 --- a/packages/coding-agent/src/modes/interactive-mode.ts
 +++ b/packages/coding-agent/src/modes/interactive-mode.ts
-@@ -479,6 +479,7 @@
+@@ -490,6 +490,7 @@
  	type WorkingSpec,
  } from "../ui/dock";
  import { markdownFenceFor } from "@oh-my-pi/pi-utils/template";
@@ -37,7 +37,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  import { CodexResetFireworks, FIREWORKS_SHEET } from "../ui/overlays/panels/codex-reset-fireworks";
  import { ErrorBanner, type ErrorBannerAction } from "../ui/overlays/panels/error-banner";
  import { PlanReview, planReviewSheet } from "../ui/overlays/panels/plan-review";
-@@ -954,6 +955,7 @@
+@@ -973,6 +974,7 @@
  	}
  	/** Band composer hides `session_name` in the status band, so the title docks onto the working row. */
  	#workingTitleTrailer(): string | undefined {
@@ -45,7 +45,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  		if (cfgComposerShape.get(settings) !== "band") return undefined;
  		const name = this.sessionManager.getSessionName();
  		if (!name) return undefined;
-@@ -1917,10 +1919,11 @@
+@@ -1980,10 +1982,11 @@
  			this.shell.native();
  			// Tern lays figures out itself: its rasters keep their full size.
  			const figureRows = nativeRendering() ? undefined : computeFigureMaxRows(rows);
@@ -58,7 +58,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  				this.hud.deferred.maxRows.set(deferredMaxRows(rows));
  			});
  		});
-@@ -4400,15 +4403,21 @@
+@@ -4516,15 +4519,21 @@
  	#renderSubagentList(): void {
  		const hud = this.hud.subagents;
  		const mode = cfgDisplayPinnedAgents.get(settings);
@@ -89,7 +89,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
 diff --git a/packages/coding-agent/src/modes/interactive/frame.tsx b/packages/coding-agent/src/modes/interactive/frame.tsx
 --- a/packages/coding-agent/src/modes/interactive/frame.tsx
 +++ b/packages/coding-agent/src/modes/interactive/frame.tsx
-@@ -602,8 +602,14 @@
+@@ -605,8 +605,14 @@
  		const hud = this.hud;
  		dock.slot("pendingShell").set(() => <PendingShellRuns runs={this.pendingShellRuns} />);
  		dock.slot("pendingMessages").set(() => <QueuedMessages model={hud.queue} />);

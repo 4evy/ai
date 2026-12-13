@@ -7,9 +7,9 @@ import {
   toolProps,
 } from "@oh-my-pi/pi-coding-agent/ui/styles/tools/look";
 import "@oh-my-pi/pi-coding-agent/ui/styles/tools/todo";
-import { createEvalRenderer } from "@oh-my-pi/pi-coding-agent/ui/tools/eval";
+import { createEvalRenderer } from "@oh-my-pi/pi-coding-agent/ui/tools/eval.tsx";
 import { registerToolPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/registry";
-import { todoPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/todo";
+import { todoPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/todo.tsx";
 import { isUiNode } from "@oh-my-pi/pi-tui";
 import { plainText } from "@oh-my-pi/pi-tui/term/painters/picker";
 import { flattenLine } from "@oh-my-pi/pi-tui/text/sanitize";
@@ -23,7 +23,7 @@ import {
   installCompactRendererPolicies,
 } from "../../lib/compact/renderers";
 import { installCompactRibbon } from "../../lib/compact/ribbon";
-import { queuedScriptRenderer } from "../../lib/compact/script/queued";
+import { installQueuedScriptLook } from "../../lib/compact/script/queued";
 
 function installCompactTodoLook(): void {
   const stock = toolLook("todo");
@@ -94,5 +94,5 @@ export default function compact(_api: ExtensionAPI) {
   installCompactTodoLook();
   registerToolPresenter("todo", compactTodoPresenter);
   registerToolPresenter("eval", compactEvalRenderer);
-  registerToolPresenter("tool-command:queued", queuedScriptRenderer);
+  installQueuedScriptLook();
 }

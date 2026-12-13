@@ -36,15 +36,15 @@ diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding
 diff --git a/packages/coding-agent/src/tools/browser/registry.ts b/packages/coding-agent/src/tools/browser/registry.ts
 --- a/packages/coding-agent/src/tools/browser/registry.ts
 +++ b/packages/coding-agent/src/tools/browser/registry.ts
-@@ -24,6 +24,7 @@
- 	removeUserDataDir,
+@@ -26,6 +26,7 @@
+ 	seedOwnedProfilePreferences,
  	type StealthState,
  } from "./launch";
 +import { adaptBrowserLaunch, assertBrowserAppReuseAllowed } from "./launch-adapter";
  import { reapOrphanSharedTargets, type SharedTargetScope } from "./orphan-registry";
  import type { RelayKind } from "./relay/kind";
  import { canRunRelayNativeHostLauncher, relayNativeHostLauncher } from "./relay/native-host-manifest";
-@@ -407,6 +408,7 @@
+@@ -409,6 +410,7 @@
  	if (adopted) return adopted;
  	const appArgs = kind.args ?? [];
  	const reused = await findReusableCdp(exe, { signal: opts.signal, appArgs });
@@ -52,12 +52,14 @@ diff --git a/packages/coding-agent/src/tools/browser/registry.ts b/packages/codi
  	let cdpUrl: string;
  	let pid: number;
  	let subprocess: Subprocess | undefined;
-@@ -416,7 +418,8 @@
+@@ -418,9 +420,10 @@
  	} else {
  		const port = await findFreeCdpPort();
  		const launchArgs = [...buildSpawnArgs(exe, appArgs), `--remote-debugging-port=${port}`];
--		const child = Bun.spawn([exe, ...launchArgs], {
 +		const launch = await adaptBrowserLaunch(exe, launchArgs, false, true);
+ 		const owned = ownedChromiumProfile(exe, appArgs);
+ 		if (owned !== null) await seedOwnedProfilePreferences(owned);
+-		const child = Bun.spawn([exe, ...launchArgs], {
 +		const child = Bun.spawn([launch.executablePath, ...launch.args], {
  			cwd: opts.cwd,
  			stdout: "ignore",

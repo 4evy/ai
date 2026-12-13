@@ -1,7 +1,7 @@
 diff --git a/packages/coding-agent/src/session/model-controls.ts b/packages/coding-agent/src/session/model-controls.ts
 --- a/packages/coding-agent/src/session/model-controls.ts
 +++ b/packages/coding-agent/src/session/model-controls.ts
-@@ -339,7 +339,7 @@
+@@ -323,7 +323,7 @@
  	async setModelTemporary(
  		model: Model,
  		thinkingLevel?: ConfiguredThinkingLevel,
@@ -10,7 +10,7 @@ diff --git a/packages/coding-agent/src/session/model-controls.ts b/packages/codi
  		selection: "explicit" | "automatic" = "explicit",
  		isCurrent?: () => boolean,
  	): Promise<boolean> {
-@@ -369,7 +369,10 @@
+@@ -353,7 +353,10 @@
  						? EPHEMERAL_MODEL_CHANGE_ROLE
  						: TEMPORARY_MODEL_CHANGE_ROLE,
  			);
@@ -25,7 +25,7 @@ diff --git a/packages/coding-agent/src/session/model-controls.ts b/packages/codi
 diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/coding-agent/src/session/agent-session.ts
 --- a/packages/coding-agent/src/session/agent-session.ts
 +++ b/packages/coding-agent/src/session/agent-session.ts
-@@ -14937,7 +14937,7 @@
+@@ -15153,7 +15153,7 @@
  	async setModelTemporary(
  		model: Model,
  		thinkingLevel?: ConfiguredThinkingLevel,
@@ -49,7 +49,7 @@ diff --git a/packages/coding-agent/src/modes/runtime-init.ts b/packages/coding-a
 diff --git a/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts b/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts
 --- a/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts
-@@ -42,6 +42,7 @@
+@@ -43,6 +43,7 @@
  	SendUserMessageHandler,
  	TerminalInputHandler,
  } from "../../extensibility/extensions";
@@ -57,7 +57,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/extension-ui-controller
  import { getSessionSlashCommands } from "../../extensibility/extensions/get-commands-handler";
  import { extensionLinkClicksAvailable } from "../../extensibility/extensions/link-clicks";
  import type { ExtensionHostUIContext } from "../../extensibility/extensions/runner";
-@@ -391,12 +392,7 @@
+@@ -392,12 +393,7 @@
  			getActiveTools: () => session.getEnabledToolNames(),
  			getAllTools: () => session.getAllToolInfos(),
  			setActiveTools: toolNames => session.setActiveToolsByName(toolNames),
@@ -119,7 +119,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/loader.ts b/pack
 diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packages/coding-agent/src/extensibility/extensions/types.ts
 --- a/packages/coding-agent/src/extensibility/extensions/types.ts
 +++ b/packages/coding-agent/src/extensibility/extensions/types.ts
-@@ -2517,8 +2517,11 @@
+@@ -2518,8 +2518,11 @@
  	/** Get available slash commands in the current session. */
  	getCommands(): SlashCommandInfo[];
  
@@ -133,7 +133,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
  
  	/**
  	 * Get current thinking level.
-@@ -2778,7 +2781,7 @@
+@@ -2779,7 +2782,7 @@
  
  export type SetActiveToolsHandler = (toolNames: string[]) => Promise<void>;
  

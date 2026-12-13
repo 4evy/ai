@@ -124,4 +124,9 @@ export interface JobView {
   snapshot: JobSnapshot;
   logs: Logs;
 }
-export type Result = AgentToolResult<RemoteJobDetails>;
+// Job output also serves as a custom completion message
+export interface Result extends AgentToolResult<RemoteJobDetails> {
+  content: { type: "text"; text: string }[];
+}
+
+export type JobUpdate = (result: Result) => void;

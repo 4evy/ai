@@ -1,5 +1,4 @@
 import { attempt, run } from "@ai/runtime/effect/effect";
-import type { AgentToolUpdateCallback } from "@oh-my-pi/pi-coding-agent";
 import { Effect, Option, Schedule } from "effect";
 import type { Gateway } from "farstep/client/jobs/gateway";
 import { assertIdentity } from "farstep/client/jobs/recovery";
@@ -7,7 +6,7 @@ import type { JobSnapshot } from "farstep/protocol/jobs/protocol";
 import { isJobTerminal as terminal } from "farstep/protocol/jobs/states";
 import type { WorkflowResult } from "farstep/protocol/workflow/workflow";
 import type { JobSession } from "../session";
-import type { JobRecord, JobView, RemoteJobDetails, RunInput, Scope } from "../types";
+import type { JobRecord, JobUpdate, JobView, RunInput, Scope } from "../types";
 
 const FRAME_OBSERVATION = { waitForFrame: true, maxWaitMs: 1000 } as const;
 const READINESS_POLL_MS = 100;
@@ -21,7 +20,7 @@ export async function observeLaunch(
   input: Pick<RunInput, "ready" | "raw" | "compact">,
   waitMs: number,
   signal?: AbortSignal,
-  onUpdate?: AgentToolUpdateCallback<RemoteJobDetails>,
+  onUpdate?: JobUpdate,
 ) {
   let readyTimedOut = false;
   if (
@@ -87,7 +86,7 @@ async function waitReadiness(
   snapshot: JobSnapshot,
   waitMs: number,
   input: Pick<RunInput, "ready" | "raw" | "compact">,
-  onUpdate: AgentToolUpdateCallback<RemoteJobDetails> | undefined,
+  onUpdate: JobUpdate | undefined,
   signal?: AbortSignal,
 ): Promise<{ snapshot: JobSnapshot; readyTimedOut: boolean }> {
   let first = true;
@@ -139,7 +138,7 @@ async function progressUpdate(
   job: JobRecord,
   snapshot: JobSnapshot,
   input: Pick<RunInput, "ready" | "raw" | "compact">,
-  onUpdate: AgentToolUpdateCallback<RemoteJobDetails>,
+  onUpdate: JobUpdate,
   signal?: AbortSignal,
 ): Promise<JobView> {
   const initialScreen = job.pty && !input.raw;

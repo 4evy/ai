@@ -1,7 +1,4 @@
-import type {
-  AgentToolUpdateCallback,
-  ExtensionContext,
-} from "@oh-my-pi/pi-coding-agent";
+import type { ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { toError } from "@oh-my-pi/pi-utils/type-guards";
 import { terminalSize } from "farstep/client/terminal/terminal";
 import type { JobSnapshot } from "farstep/protocol/jobs/protocol";
@@ -9,13 +6,7 @@ import { WorkflowStartError } from "farstep/protocol/workflow/workflow";
 import { REMOTE_TOOLS } from "farstep/remote/tools/names";
 import type { ExecutionTarget } from "../../connections/types";
 import type { JobSession } from "../session";
-import type {
-  BatchInput,
-  JobRecord,
-  RemoteJobDetails,
-  Result,
-  RunInput,
-} from "../types";
+import type { BatchInput, JobRecord, JobUpdate, Result, RunInput } from "../types";
 import { observeLaunch } from "./observation";
 import {
   type PreparedLaunch,
@@ -32,7 +23,7 @@ export async function runJob(
   input: RunInput,
   ctx: ExtensionContext,
   signal?: AbortSignal,
-  onUpdate?: AgentToolUpdateCallback<RemoteJobDetails>,
+  onUpdate?: JobUpdate,
 ): Promise<Result> {
   const prepared = await prepareWorkflowLaunch(session, connection, input, ctx, signal);
   return executeLaunch(session, prepared, input, signal, onUpdate);
@@ -44,7 +35,7 @@ export async function runBatchJob(
   input: BatchInput,
   ctx: ExtensionContext,
   signal?: AbortSignal,
-  onUpdate?: AgentToolUpdateCallback<RemoteJobDetails>,
+  onUpdate?: JobUpdate,
 ): Promise<Result> {
   return executeLaunch(
     session,
@@ -68,7 +59,7 @@ async function executeLaunch(
   prepared: PreparedLaunch,
   input: Pick<RunInput, "ready" | "raw" | "compact">,
   signal?: AbortSignal,
-  onUpdate?: AgentToolUpdateCallback<RemoteJobDetails>,
+  onUpdate?: JobUpdate,
 ): Promise<Result> {
   const { scope, intent, size, waitMs, client: preparedClient } = prepared;
   let client = preparedClient;

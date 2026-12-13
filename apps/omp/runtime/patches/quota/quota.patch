@@ -43,7 +43,7 @@ diff --git a/packages/coding-agent/src/ui/status/format.ts b/packages/coding-age
 diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-agent/src/ui/status/segments.ts
 --- a/packages/coding-agent/src/ui/status/segments.ts
 +++ b/packages/coding-agent/src/ui/status/segments.ts
-@@ -27,6 +27,7 @@
+@@ -28,6 +28,7 @@
  	formatContextUsage,
  } from "./format";
  import type { IconPiece, LookPiece, SegLook, TextPiece } from "./look";
@@ -51,7 +51,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  
  /** Settings after the preset is applied. */
  export interface EffectiveStatusSettings extends StatusLineSettings {
-@@ -225,9 +226,14 @@
+@@ -226,9 +227,14 @@
  		pieces.push({ icon, s: look, space: "before" });
  		spans.push(span(` ${input.symbols.icon(icon)}`, native));
  	}
@@ -68,7 +68,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  	if (facts.slowModeLabel) {
  		pieces.push({ icon: "sep.dot", s: "warning", space: "none" }, { t: facts.slowModeLabel, s: "warning" });
  		spans.push(span(`${glyph(input, "sep.dot")}${facts.slowModeLabel}`, "warning"));
-@@ -482,7 +488,7 @@
+@@ -494,7 +500,7 @@
  function costSeg(input: SegInput): SegView | null {
  	const { facts, symbols } = input;
  	const { own, subagents, aiu } = spend(facts);
@@ -77,7 +77,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  		{
  			cost: own,
  			subagentCost: subagents,
-@@ -495,9 +501,27 @@
+@@ -507,9 +513,27 @@
  			forkBaseline: facts.forkBaseline,
  		},
  		symbols,
@@ -106,7 +106,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  }
  
  function contextSeg(input: SegInput): SegView {
-@@ -553,6 +577,8 @@
+@@ -565,6 +589,8 @@
  	if (!quota || (!quota.fiveHour && !quota.daily && !quota.sevenDay && !quota.monthly && !limited && !resets)) {
  		return null;
  	}
@@ -115,7 +115,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  	const groups: TspSpan[][] = [];
  	if (quota.tier) {
  		const tier = sanitizeStatusText(quota.tier);
-@@ -705,8 +731,11 @@
+@@ -723,8 +749,11 @@
  			return gitSeg(input);
  		case "pr":
  			return prSeg(input);
@@ -129,7 +129,7 @@ diff --git a/packages/coding-agent/src/ui/status/segments.ts b/packages/coding-a
  		case "token_in":
  			return statSeg(input, usage.input, "input", "statusLineSpend");
  		case "token_out":
-@@ -735,7 +764,7 @@
+@@ -753,7 +782,7 @@
  		case "cost":
  			return costSeg(input);
  		case "context_pct":

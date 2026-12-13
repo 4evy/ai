@@ -12,13 +12,7 @@ export interface ResolvedEnvironment {
 }
 
 type OperationName =
-  | "inherit"
-  | "only"
-  | "set"
-  | "unset"
-  | "path"
-  | "dotenv"
-  | "resolve";
+  "inherit" | "only" | "set" | "unset" | "path" | "dotenv" | "resolve";
 
 export class EnvironmentError extends Data.TaggedError("EnvironmentError")<{
   readonly message: string;

@@ -9,7 +9,12 @@ export interface ToolContext {
   cwd: string;
 }
 
-export interface ToolResult<D = unknown> {
+// Adapters own the content block types their host accepts
+interface HostResult {
+  content: { type: string }[];
+}
+
+export interface ToolResult<D = unknown> extends HostResult {
   content: CallToolResult["content"];
   details?: D | undefined;
   isError?: boolean | undefined;
@@ -29,7 +34,7 @@ export interface ToolMetadata<S extends v.GenericSchema> {
   mcpToolName?: string;
   beforeParse?: (input: unknown) => void;
 }
-export interface Invocation<C extends ToolContext, R extends ToolResult = ToolResult> {
+export interface Invocation<C extends ToolContext, R extends HostResult = ToolResult> {
   id: string;
   context: C;
   signal?: AbortSignal | undefined;
@@ -38,16 +43,16 @@ export interface Invocation<C extends ToolContext, R extends ToolResult = ToolRe
 export type ToolExecution<
   T,
   C extends ToolContext,
-  R extends ToolResult = ToolResult,
+  R extends HostResult = ToolResult,
 > = (input: T, invocation: Invocation<C, NoInfer<R>>) => Promise<R>;
 export type EffectToolExecution<
   T,
   C extends ToolContext,
-  R extends ToolResult = ToolResult,
+  R extends HostResult = ToolResult,
 > = (input: T, invocation: Invocation<C, NoInfer<R>>) => Effect.Effect<R, unknown>;
 export interface CompiledTool<
   C extends ToolContext = ToolContext,
-  R extends ToolResult = ToolResult,
+  R extends HostResult = ToolResult,
 > extends Omit<ToolMetadata<v.GenericSchema>, "parameters" | "beforeParse"> {
   parameters: JsonSchema;
   execute: ToolExecution<unknown, C, R>;
@@ -56,10 +61,10 @@ export interface CompiledTool<
 
 // Bind a host context without erasing schema output or result inference
 // Annotate handler results when progress callbacks would make inference circular
-export type SchemaToolCompiler<C extends ToolContext> = <
-  S extends v.GenericSchema,
-  R extends ToolResult,
->(
+export type SchemaToolCompiler<
+  C extends ToolContext,
+  Output extends HostResult = ToolResult,
+> = <S extends v.GenericSchema, R extends Output>(
   definition: ToolMetadata<S> & { execute: ToolExecution<v.InferOutput<S>, C, R> },
 ) => CompiledTool<C, R>;
 
@@ -67,7 +72,7 @@ export type SchemaToolCompiler<C extends ToolContext> = <
 export function compileSchemaTool<
   S extends v.GenericSchema,
   C extends ToolContext,
-  R extends ToolResult,
+  R extends HostResult,
 >(
   definition: ToolMetadata<S> & { execute: ToolExecution<v.InferOutput<S>, C, R> },
 ): CompiledTool<C, R> {
@@ -85,7 +90,7 @@ export function compileSchemaTool<
 export function compileEffectTool<
   S extends v.GenericSchema,
   C extends ToolContext,
-  R extends ToolResult,
+  R extends HostResult,
 >(
   definition: ToolMetadata<S> & {
     execute: EffectToolExecution<v.InferOutput<S>, C, R>;

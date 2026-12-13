@@ -392,7 +392,7 @@ diff --git a/src/theme/runtime.ts b/src/theme/runtime.ts
 diff --git a/src/theme/schema.ts b/src/theme/schema.ts
 --- a/src/theme/schema.ts
 +++ b/src/theme/schema.ts
-@@ -131,6 +131,8 @@
+@@ -133,6 +133,8 @@
  	$schema?: string;
  	name: string;
  	vars?: Record<string, ColorValue>;
@@ -401,7 +401,7 @@ diff --git a/src/theme/schema.ts b/src/theme/schema.ts
  	colors: Partial<Record<ForegroundKey | BackgroundKey, ColorValue>>;
  	export?: { pageBg?: ColorValue; cardBg?: ColorValue; infoBg?: ColorValue };
  	/** The terminal the theme was made for; `ansi` (16 entries) is the palette colorful markdown paints from. */
-@@ -218,6 +220,10 @@
+@@ -220,6 +222,10 @@
  	if (typeof value.name !== "string") errors.push("name must be a string");
  	if (value.$schema !== undefined && typeof value.$schema !== "string") errors.push("$schema must be a string");
  	checkColorRecord(value.vars, "vars", errors);
@@ -445,7 +445,7 @@ diff --git a/src/theme/theme.ts b/src/theme/theme.ts
  		const ansi = json.terminal?.ansi?.map(value => resolveColorValue(value, vars));
  		if (options.colorBlindMode) {
  			const added = colors.toolDiffAdded;
-@@ -236,6 +243,10 @@
+@@ -237,6 +244,10 @@
  		});
  	}
  

@@ -12,16 +12,6 @@ diff --git a/dist/types/capability/mcp.d.ts b/dist/types/capability/mcp.d.ts
      /** Connection timeout in milliseconds */
      timeout?: number;
      /** Encoding for outgoing JSON-RPC request ids (default: `"number"`) */
-diff --git a/dist/types/exec/tool-command-host.d.ts b/dist/types/exec/tool-command-host.d.ts
---- a/dist/types/exec/tool-command-host.d.ts
-+++ b/dist/types/exec/tool-command-host.d.ts
-@@ -22,4 +22,6 @@
-     onDispatch?: (dispatch: ToolCommandDispatch, index: number) => void;
-     /** A running dispatch reported partial details. */
-     onProgress?: (dispatch: ToolCommandDispatch, index: number) => void;
-+    /** Also report validated invocations before execution for the live shell card */
-+    includeQueued?: boolean;
- }): (request: ShellCommandRequest) => Promise<ShellCommandResult>;
 diff --git a/dist/types/extensibility/extensions/compact-handler.d.ts b/dist/types/extensibility/extensions/compact-handler.d.ts
 --- a/dist/types/extensibility/extensions/compact-handler.d.ts
 +++ b/dist/types/extensibility/extensions/compact-handler.d.ts
@@ -93,7 +83,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
      /**
       * Custom rendering for tool call display: pi-tui nodes (drawn in the terminal and in Tern) or a
       * rows object (drawn in the terminal; Tern shows the generic tool card). `undefined` draws
-@@ -1946,9 +1953,14 @@
+@@ -1949,9 +1956,14 @@
      setActiveTools(toolNames: string[]): Promise<void>;
      /** Get available slash commands in the current session. */
      getCommands(): SlashCommandInfo[];
@@ -110,7 +100,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
       * Get current thinking level.
       * Returns `undefined` when the active model has no concrete effort to report
       * (e.g. a model limited to off/auto with `auto` selected), or before a session model is initialized.
-@@ -2167,7 +2179,7 @@
+@@ -2170,7 +2182,7 @@
  export type GetAllToolsHandler = () => ToolInfo[];
  export type GetCommandsHandler = () => SlashCommandInfo[];
  export type SetActiveToolsHandler = (toolNames: string[]) => Promise<void>;
@@ -269,7 +259,7 @@ diff --git a/dist/types/modes/components/extensions/mcp-runtime.d.ts b/dist/type
 diff --git a/dist/types/session/agent-session-types.d.ts b/dist/types/session/agent-session-types.d.ts
 --- a/dist/types/session/agent-session-types.d.ts
 +++ b/dist/types/session/agent-session-types.d.ts
-@@ -447,6 +447,8 @@
+@@ -457,6 +457,8 @@
      advisorConfigDir?: string;
      /** Disconnect the MCP manager owned by this session during disposal. */
      disconnectOwnedMcpManager?: () => Promise<void>;
@@ -281,7 +271,7 @@ diff --git a/dist/types/session/agent-session-types.d.ts b/dist/types/session/ag
 diff --git a/dist/types/session/agent-session.d.ts b/dist/types/session/agent-session.d.ts
 --- a/dist/types/session/agent-session.d.ts
 +++ b/dist/types/session/agent-session.d.ts
-@@ -1505,6 +1505,7 @@
+@@ -1522,6 +1522,7 @@
      /** Selects a model for this session without updating persisted model settings. */
      setModelTemporary(model: Model, thinkingLevel?: ConfiguredThinkingLevel, options?: {
          ephemeral?: boolean;
@@ -292,7 +282,7 @@ diff --git a/dist/types/session/agent-session.d.ts b/dist/types/session/agent-se
 diff --git a/dist/types/session/model-controls.d.ts b/dist/types/session/model-controls.d.ts
 --- a/dist/types/session/model-controls.d.ts
 +++ b/dist/types/session/model-controls.d.ts
-@@ -112,6 +112,7 @@
+@@ -111,6 +111,7 @@
          ephemeral?: boolean;
          prewalk?: boolean;
          metadataResolved?: boolean;
@@ -347,27 +337,6 @@ diff --git a/dist/types/thread/services/mcp-remote.d.ts b/dist/types/thread/serv
      readonly getServerResources: readonly ["callSync", "serverResources"];
      readonly ensureServerResources: "call";
      readonly waitForPendingConnections: "call";
-diff --git a/dist/types/tools/details/tool-commands.d.ts b/dist/types/tools/details/tool-commands.d.ts
---- a/dist/types/tools/details/tool-commands.d.ts
-+++ b/dist/types/tools/details/tool-commands.d.ts
-@@ -1,4 +1,9 @@
- import type { ToolTier } from "@oh-my-pi/pi-agent-core";
-+/** Validated args handed to the optional queued tool command presenter */
-+export interface QueuedToolCommandArgs {
-+    label: string;
-+    args: Record<string, unknown>;
-+}
- /** One tool command invocation inside a bash run, as recorded on the bash result. */
- export interface ToolCommandRenderDispatch {
-     tool: string;
-@@ -6,6 +11,7 @@
-     /** Exit status of this invocation, independent of the outer shell status. */
-     exitCode: number;
-     args?: Record<string, unknown>;
-+    queued?: true;
-     tier?: ToolTier;
-     readOnlyHint?: true;
-     /** Details object returned by the wrapped tool. */
 diff --git a/dist/types/tools/tool-commands.d.ts b/dist/types/tools/tool-commands.d.ts
 --- a/dist/types/tools/tool-commands.d.ts
 +++ b/dist/types/tools/tool-commands.d.ts
@@ -380,15 +349,6 @@ diff --git a/dist/types/tools/tool-commands.d.ts b/dist/types/tools/tool-command
      /**
       * Approval tier of the wrapped tool for {@link args} (`read` = no workspace
       * mutation). Absent for `help` dispatches and calls whose tier could not be
-@@ -158,7 +160,7 @@
- /** Help sections for selected mounted tools under the configured prompt-doc policy. */
- export declare function toolCommandDocsFor(state: ToolCommandState, names: Iterable<string>, mode: ToolCommandDocsMode, inlinePatterns?: readonly string[]): string;
- /** Validate and execute one enabled tool with already-parsed arguments. */
--export declare function dispatchToolCommand(state: ToolCommandState, name: string, args: Record<string, unknown>, toolCallId: string, signal?: AbortSignal, onUpdate?: AgentToolUpdateCallback<ToolCommandDispatch>, context?: AgentToolContext): Promise<{
-+export declare function dispatchToolCommand(state: ToolCommandState, name: string, args: Record<string, unknown>, toolCallId: string, signal?: AbortSignal, onUpdate?: AgentToolUpdateCallback<ToolCommandDispatch>, context?: AgentToolContext, includeQueued?: boolean): Promise<{
-     result: AgentToolResult<unknown>;
-     dispatch: ToolCommandDispatch;
- }>;
 diff --git a/dist/types/ui/dock/live-hud.d.ts b/dist/types/ui/dock/live-hud.d.ts
 new file mode 100644
 --- /dev/null
@@ -475,19 +435,17 @@ diff --git a/dist/types/ui/styles/tools/code-cell.d.ts b/dist/types/ui/styles/to
 diff --git a/dist/types/ui/styles/tools/eval.d.ts b/dist/types/ui/styles/tools/eval.d.ts
 --- a/dist/types/ui/styles/tools/eval.d.ts
 +++ b/dist/types/ui/styles/tools/eval.d.ts
-@@ -1,1 +1,14 @@
+@@ -1,1 +1,12 @@
 -export {};
 +import type { PaintContext } from "@oh-my-pi/pi-tui/term/paint";
 +import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
 +import type { EvalStatusEvent } from "../../../tools/details/eval.js";
-+/** A status event's summary, without the expanded detail rows */
-+export declare function statusEventLine(theme: Theme, event: EvalStatusEvent): string;
 +/**
 + * A status event as its line (icon, verb, target, failure, ` · `-joined
 + * facts), plus, expanded, the names it listed and the start of the text it
 + * returned.
 + */
-+export declare function statusEventLines(theme: Theme, event: EvalStatusEvent, expanded?: boolean): string[];
++export declare function statusEventLines(theme: Theme, event: EvalStatusEvent, expanded: boolean): string[];
 +export declare function agentEventStatus(value: unknown): "pending" | "running" | "completed" | "failed" | "aborted";
 +/** `agent()` progress rows under a cell. */
 +export declare function agentRows(cx: PaintContext, events: readonly EvalStatusEvent[], width: number): string[];
@@ -503,12 +461,6 @@ diff --git a/dist/types/ui/styles/tools/frame.d.ts b/dist/types/ui/styles/tools/
  /** A content row: `│ ` + row padded to the inner width + ` │`. */
  export declare function frameRow(theme: Theme, width: number, row: string, border?: string): string;
  /** The rows of a rounded frame: lines wrap at the inner width. */
-diff --git a/dist/types/ui/styles/tools/json-tree.d.ts b/dist/types/ui/styles/tools/json-tree.d.ts
-new file mode 100644
---- /dev/null
-+++ b/dist/types/ui/styles/tools/json-tree.d.ts
-@@ -0,0 +1,1 @@
-+export { setJsonTreeRootKeyColor } from "@oh-my-pi/pi-tui/term/painters/json";
 diff --git a/dist/types/ui/styles/tools/tool-preview.d.ts b/dist/types/ui/styles/tools/tool-preview.d.ts
 new file mode 100644
 --- /dev/null
@@ -526,15 +478,28 @@ new file mode 100644
 diff --git a/dist/types/ui/tools/bash.d.ts b/dist/types/ui/tools/bash.d.ts
 --- a/dist/types/ui/tools/bash.d.ts
 +++ b/dist/types/ui/tools/bash.d.ts
-@@ -2,6 +2,7 @@
+@@ -1,7 +1,8 @@
+ import type { OutputMeta } from "../../tools/output-meta-format.js";
  import { type BashAccess } from "../../tools/details/bash.js";
- import type { ToolPresenter } from "./contract.js";
+-import type { ToolPresenter } from "./contract.js";
++import type { ToolPresenter, ToolView } from "./contract.js";
  import { type ToolCommandDispatch, type ToolCommandResolver } from "./tool-command.js";
 +import { type RunState } from "./run.js";
  /** Shell result details the presenter reads. */
  export interface BashDetails {
      readonly meta?: OutputMeta;
-@@ -77,6 +78,8 @@
+@@ -14,7 +15,9 @@
+     readonly timedOut?: boolean;
+     readonly cwd?: string;
+     readonly cdSeparator?: ";";
+-    readonly toolCommands?: readonly ToolCommandDispatch[];
++    readonly toolCommands?: readonly (ToolCommandDispatch & {
++        queued?: true;
++    })[];
+     /** What the run did through the shell's filesystem. */
+     readonly access?: BashAccess;
+     /** Files the run changed, as `edit` (existed before) and `write` (created) dispatches. */
+@@ -77,6 +80,8 @@
      readonly previewLines?: number;
      /** The whole call was one tool command, whose card stands for the output. */
      readonly sole?: boolean;
@@ -543,12 +508,13 @@ diff --git a/dist/types/ui/tools/bash.d.ts b/dist/types/ui/tools/bash.d.ts
  }
  /** How a shell-like tool's args map to a command line. */
  export interface ShellConfig<TArgs> {
-@@ -87,6 +90,17 @@
+@@ -87,6 +92,18 @@
      /** Draw the status line in the frame's top edge. */
      readonly header: boolean;
  }
 +/** Display choices shared by shell-like tools on both surfaces */
 +export interface ShellRendererPolicy {
++    queued?: (label: string, args: Record<string, unknown>) => ToolView | undefined;
 +    previewLines?: number;
 +    codeMaxLines?: number;
 +    shellPreviewLines?: number | false;
@@ -622,95 +588,18 @@ diff --git a/dist/types/ui/tools/run.d.ts b/dist/types/ui/tools/run.d.ts
  }): JSXNode;
  /** A run's terminal output: follows its tail, clamped to the last `previewLines` lines while folded. */
  export declare function RunOutput(props: {
-diff --git a/dist/types/ui/tools/tool-command.d.ts b/dist/types/ui/tools/tool-command.d.ts
---- a/dist/types/ui/tools/tool-command.d.ts
-+++ b/dist/types/ui/tools/tool-command.d.ts
-@@ -1,16 +1,9 @@
- import type { JSXNode } from "@oh-my-pi/pi-tui";
-+import type { ToolCommandRenderDispatch } from "../../tools/details/tool-commands.js";
- import type { ToolPresenter, ToolView, ToolViewState } from "./contract.js";
- import { type LegacyToolRenderer, type ToolRenderPart } from "./legacy.js";
- /** One tool command invocation inside a bash run, as the bash result records it. */
--export interface ToolCommandDispatch {
--    readonly tool: string;
--    readonly mode: "help" | "execute";
--    /** Exit status of this invocation. */
--    readonly exitCode: number;
--    readonly args?: Record<string, unknown>;
--    /** Details the wrapped tool returned. */
--    readonly inner?: unknown;
--}
-+export type ToolCommandDispatch = Readonly<ToolCommandRenderDispatch>;
- /** What the host knows about a mounted tool. */
- export interface ToolCommandMounted {
-     readonly label?: string;
-@@ -31,18 +24,21 @@
- /** Terminal-only facts of a tool command card (`term`). */
- export interface ToolCommandTerm {
-     readonly look: "tool-command";
--    readonly mode: "help" | "legacy" | "view";
-+    readonly mode: "help" | "legacy" | "view" | "queued";
-     readonly exitCode: number;
-     /** The look of the wrapped view (`view` mode). */
-     readonly inner?: string;
-     /** The command's label (`server/tool`, the mounted tool's label). */
-     readonly commandLabel: string;
-+    readonly queuedLabel?: string;
-     readonly args?: unknown;
-     /** What a mounted tool's render hooks drew (`legacy` mode). */
-     readonly parts?: readonly ToolRenderPart[];
- }
- /** The command's label: the mounted tool's, else `server/tool` for MCP names, else the name. */
- export declare function toolCommandLabel(name: string, mounted: ToolCommandMounted | undefined): string;
-+/** Optional view for a validated command that has not entered execution */
-+export declare function queuedToolCommand(input: ToolCommandInput, state: ToolViewState): ToolView | undefined;
- /** The view of one invocation. */
- export declare function toolCommandView(input: ToolCommandInput, state: ToolViewState): ToolView;
- /** The nested card of one invocation inside a shell run. */
 diff --git a/package.json b/package.json
 --- a/package.json
 +++ b/package.json
-@@ -558,7 +558,43 @@
+@@ -558,7 +558,11 @@
  			"import": "./src/web/search/providers/*.ts"
  		},
  		"./prompts/*": "./src/prompts/*.md",
 -		"./*.js": "./src/*.ts"
 +		"./*.js": "./src/*.ts",
-+		"./ui/overlays/panels/bordered-loader": {
-+			"types": "./dist/types/ui/overlays/panels/bordered-loader.d.ts",
-+			"import": "./src/ui/overlays/panels/bordered-loader.tsx"
-+		},
-+		"./ui/tools/bash": {
-+			"types": "./dist/types/ui/tools/bash.d.ts",
-+			"import": "./src/ui/tools/bash.tsx"
-+		},
-+		"./ui/tools/default": {
-+			"types": "./dist/types/ui/tools/default.d.ts",
-+			"import": "./src/ui/tools/default.tsx"
-+		},
-+		"./ui/tools/edit": {
-+			"types": "./dist/types/ui/tools/edit.d.ts",
-+			"import": "./src/ui/tools/edit.tsx"
-+		},
-+		"./ui/tools/eval": {
-+			"types": "./dist/types/ui/tools/eval.d.ts",
-+			"import": "./src/ui/tools/eval.tsx"
-+		},
-+		"./ui/tools/mcp": {
-+			"types": "./dist/types/ui/tools/mcp.d.ts",
-+			"import": "./src/ui/tools/mcp.tsx"
-+		},
-+		"./ui/tools/read": {
-+			"types": "./dist/types/ui/tools/read.d.ts",
-+			"import": "./src/ui/tools/read.tsx"
-+		},
-+		"./ui/tools/todo": {
-+			"types": "./dist/types/ui/tools/todo.d.ts",
-+			"import": "./src/ui/tools/todo.tsx"
-+		},
-+		"./ui/tools/write": {
-+			"types": "./dist/types/ui/tools/write.d.ts",
-+			"import": "./src/ui/tools/write.tsx"
++		"./ui/*.tsx": {
++			"types": "./dist/types/ui/*.d.ts",
++			"import": "./src/ui/*.tsx"
 +		}
  	},
  	"scripts": {
@@ -841,26 +730,6 @@ diff --git a/src/discovery/omp-plugins.ts b/src/discovery/omp-plugins.ts
  				...(cfg.timeout !== undefined && { timeout: cfg.timeout }),
  				...(requestIdFormat !== undefined && { requestIdFormat }),
  				...(instructions !== undefined && { instructions }),
-diff --git a/src/exec/tool-command-host.ts b/src/exec/tool-command-host.ts
---- a/src/exec/tool-command-host.ts
-+++ b/src/exec/tool-command-host.ts
-@@ -145,6 +145,8 @@
- 	onDispatch?: (dispatch: ToolCommandDispatch, index: number) => void;
- 	/** A running dispatch reported partial details. */
- 	onProgress?: (dispatch: ToolCommandDispatch, index: number) => void;
-+	/** Also report validated invocations before execution for the live shell card */
-+	includeQueued?: boolean;
- }): (request: ShellCommandRequest) => Promise<ShellCommandResult> {
- 	const { session, toolCallId, signal, onDispatch, onProgress } = options;
- 	const base = options.context ?? session.getToolContext?.();
-@@ -199,6 +201,7 @@
- 							}
- 						: undefined,
- 					context,
-+					options.includeQueued,
- 				);
- 				dispatch = outcome.dispatch;
- 				throwIfAborted(signal);
 diff --git a/src/extensibility/extensions/compact-handler.ts b/src/extensibility/extensions/compact-handler.ts
 --- a/src/extensibility/extensions/compact-handler.ts
 +++ b/src/extensibility/extensions/compact-handler.ts
@@ -965,7 +834,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  	/**
  	 * Custom rendering for tool call display: pi-tui nodes (drawn in the terminal and in Tern) or a
  	 * rows object (drawn in the terminal; Tern shows the generic tool card). `undefined` draws
-@@ -2517,8 +2526,11 @@
+@@ -2518,8 +2527,11 @@
  	/** Get available slash commands in the current session. */
  	getCommands(): SlashCommandInfo[];
  
@@ -979,7 +848,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  
  	/**
  	 * Get current thinking level.
-@@ -2778,7 +2790,7 @@
+@@ -2779,7 +2791,7 @@
  
  export type SetActiveToolsHandler = (toolNames: string[]) => Promise<void>;
  
@@ -1317,7 +1186,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  import type { EffectiveExtensionRoots, SourceMeta } from "../capability/types";
  import { invalidateCommandConfig, isCommandConfigValue, resolveConfigValue } from "../config/resolve-config-value";
  import type { CustomTool } from "../extensibility/custom-tools/types";
-@@ -107,10 +107,17 @@
+@@ -110,10 +110,17 @@
  	for (const value of commandValues(config)) invalidateCommandConfig(value);
  }
  
@@ -1335,7 +1204,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  }
  
  type TrackedPromise<T> = {
-@@ -320,6 +327,8 @@
+@@ -323,6 +330,8 @@
  	addNotificationListener(listener: (serverName: string, method: string, params: unknown) => void): () => void;
  	/** Names of currently connected servers. */
  	getConnectedServers(): string[];
@@ -1344,7 +1213,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	/** Cached resources/templates of one server. */
  	getServerResources(name: string): { resources: MCPResource[]; templates: MCPResourceTemplate[] } | undefined;
  	/** Wait until one server's resource catalog is loaded. */
-@@ -352,7 +361,7 @@
+@@ -355,7 +364,7 @@
  export type MCPServerOrigin = "config" | "mounted";
  
  /** One server a manager knows: `o2ctl mcp list`, `/mcp list`. Plain data (crosses worker threads). */
@@ -1353,7 +1222,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	name: string;
  	origin: MCPServerOrigin;
  	transport: "stdio" | "http" | "sse";
-@@ -525,6 +534,8 @@
+@@ -530,6 +539,8 @@
  	#pendingReconnections = new Map<string, Promise<MCPServerConnection | null>>();
  	/** Preserved configs for reconnection after connection loss. */
  	#serverConfigs = new Map<string, MCPServerConfig>();
@@ -1362,7 +1231,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	/** Servers mounted at runtime ({@link mountServer}), by name; kept across {@link disconnectAll}, never written to config. */
  	#mounts = new Map<string, MountedServer>();
  	#discoverOptions: MCPDiscoverOptions | undefined;
-@@ -929,13 +940,13 @@
+@@ -942,13 +953,13 @@
  
  	/**
  	 * `configs` plus every mount not connected now, so mounts outlive `/mcp reload`. A mount whose
@@ -1378,7 +1247,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				logger.warn("MCP config now defines a mounted server; the config entry replaces the mount", {
  					path: `mcp:${name}`,
  				});
-@@ -1066,6 +1077,7 @@
+@@ -1079,6 +1090,7 @@
  	 * Interactive enable (`/mcp enable`, `/extensions`) can pass a single
  	 * `{ [name]: config }` without wiping the rest of the registry.
  	 * `startup` claims each connect it starts for the session's startup (see {@link MCPDiscoverOptions.startup}).
@@ -1386,15 +1255,15 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	 */
  	async connectServers(
  		configs: Record<string, MCPServerConfig>,
-@@ -1073,6 +1085,7 @@
+@@ -1086,6 +1098,7 @@
  		onStatus?: (event: McpConnectionStatusEvent) => void,
  		startupTimeoutMs?: number,
  		startup?: boolean,
 +		explicitStart = false,
  	): Promise<MCPLoadResult> {
  		const notify = (event: McpConnectionStatusEvent) => {
- 			onStatus?.(event);
-@@ -1097,7 +1110,6 @@
+ 			event = this.#withLoginWarning(event);
+@@ -1111,7 +1124,6 @@
  		const connectionTasks: ConnectionTask[] = [];
  
  		for (const [name, config] of Object.entries(configs)) {
@@ -1402,7 +1271,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			// Connecting a server by name (`/mcp enable`) ends its built-in drop.
  			this.#builtinDrops.delete(name);
  			if (sources[name]) {
-@@ -1108,6 +1120,17 @@
+@@ -1122,6 +1134,17 @@
  				}
  			}
  
@@ -1420,7 +1289,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			// Skip if already connected
  			if (this.#connections.has(name)) {
  				connectedServers.add(name);
-@@ -1123,6 +1146,7 @@
+@@ -1137,6 +1160,7 @@
  			}
  
  			statusServerNames.push(name);
@@ -1428,7 +1297,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  
  			// Validate config
  			const validationErrors = validateServerConfig(name, config);
-@@ -1134,16 +1158,13 @@
+@@ -1148,16 +1172,13 @@
  				continue;
  			}
  
@@ -1440,13 +1309,13 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  
  			// Resolve auth config before connecting, but do so per-server in parallel.
  			const connectionPromise = (async () => {
- 				const resolvedConfig = await this.#resolveAuthConfig(config, { signal: connectSignal });
+ 				const resolvedConfig = await this.#resolveConnectConfig(name, config, connectSignal);
 -				return this.#connect(name, config, resolvedConfig, scope);
 +				return this.#connect(name, config, resolvedConfig, scope, explicitStart);
  			})().then(
  				async connection => {
  					// Store original config (without resolved tokens) to keep
-@@ -1153,9 +1174,9 @@
+@@ -1167,9 +1188,9 @@
  						connection._source = sources[name];
  					}
  
@@ -1459,7 +1328,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  						throw new Error(`Server "${name}" was disconnected during initial connection`);
  					}
  
-@@ -1178,16 +1199,15 @@
+@@ -1192,16 +1213,15 @@
  
  			const toolsPromise = connectionPromise.then(async connection => {
  				try {
@@ -1483,7 +1352,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  					throw error;
  				}
  			});
-@@ -1206,7 +1226,7 @@
+@@ -1220,7 +1240,7 @@
  			let published = false;
  			const startupUpdate = toolsPromise
  				.then(async ({ connection, serverTools }) => {
@@ -1492,7 +1361,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  					this.#pendingToolLoads.delete(name);
  					this.#publishServerTools(name, connection, serverTools);
  					published = true;
-@@ -1216,6 +1236,7 @@
+@@ -1230,6 +1250,7 @@
  					} catch (error) {
  						logger.warn("MCP owner tools-changed notification failed", { path: `mcp:${name}`, error });
  					}
@@ -1500,7 +1369,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  					try {
  						notify({ type: "connected", serverName: name });
  					} catch (error) {
-@@ -1296,6 +1317,7 @@
+@@ -1310,6 +1331,7 @@
  			for (const task of connectionTasks) {
  				const { name } = task;
  				if (task.tracked.status === "fulfilled") {
@@ -1508,7 +1377,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  					const value = task.tracked.value;
  					if (!value) continue;
  					const { connection, serverTools } = value;
-@@ -1303,7 +1325,7 @@
+@@ -1317,7 +1339,7 @@
  					// The startup update publishes them too; a disconnect in between already dropped the server.
  					if (this.#connections.get(name) === connection) this.#publishServerTools(name, connection, serverTools);
  				} else if (task.tracked.status === "rejected") {
@@ -1517,7 +1386,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  					if (isAbortedHandshake(task.connectSignal, task.tracked.reason)) continue;
  					const message =
  						task.tracked.reason instanceof Error ? task.tracked.reason.message : String(task.tracked.reason);
-@@ -1660,7 +1682,7 @@
+@@ -1674,7 +1696,7 @@
  	 * can recover a discovered server's config without re-reading config files.
  	 */
  	getServerConfig(name: string): MCPServerConfig | undefined {
@@ -1526,7 +1395,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	}
  
  	/**
-@@ -1685,6 +1707,87 @@
+@@ -1699,6 +1721,77 @@
  		return this.#pendingReconnections.get(name);
  	}
  
@@ -1541,59 +1410,49 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
 +			const config = this.getServerConfig(name);
 +			if (!config) throw new Error(`Unknown MCP server: ${name}`);
 +			if (config.enabled === false) throw new Error(`MCP server is disabled: ${name}`);
-+			if (action === "restart" && !isSessionOwned(config)) {
-+				await this.#pendingReconnections.get(name);
-+				signal.throwIfAborted();
-+				const connection = this.#connections.get(name);
-+				if (connection) {
-+					// Use the host's own restart for an upstream with shared semantics
-+					const live = connection.live;
-+					connection.live = true;
-+					try {
-+						await this.reconnectServer(name, { manual: true });
-+						await this.#ownerToolsRun;
-+					} finally {
-+						connection.live = live;
-+					}
-+					signal.throwIfAborted();
-+					if (this.getConnectionStatus(name) === "connected") return;
-+					const error = this.#describeNotConnected(name);
++			const stop = async () => {
++				this.#stoppedServers.add(name);
++				await this.#teardownServer(name, true);
++				await this.#ownerToolsRun;
++			};
++			if (action === "stop") return stop();
++
++			const shared = action === "restart" && !isSessionOwned(config);
++			if (shared) await this.#pendingReconnections.get(name);
++			signal.throwIfAborted();
++			const connection = shared && this.#connections.get(name);
++			let failure: string | undefined;
++			if (connection) {
++				// Restart a shared upstream in place, requesting a live tool list
++				const live = connection.live;
++				connection.live = true;
++				try {
++					await this.reconnectServer(name, { manual: true });
++					await this.#ownerToolsRun;
++				} finally {
++					connection.live = live;
++				}
++			} else {
++				if (action === "restart") {
 +					this.#stoppedServers.add(name);
 +					await this.#teardownServer(name, true);
-+					await this.#ownerToolsRun;
-+					throw new Error(error);
++					signal.throwIfAborted();
 +				}
-+			}
-+			if (action !== "start") {
-+				this.#stoppedServers.add(name);
-+				await this.#teardownServer(name, true);
-+			}
-+			if (action === "stop") {
++				const source = this.#sources.get(name);
++				const result = await this.connectServers(
++					{ [name]: config }, source ? { [name]: source } : {}, undefined, 0, undefined, true,
++				);
++				await this.#startupUpdates.get(name);
++				await this.#pendingReconnections.get(name);
++				await this.#pendingReloads.get(name);
 +				await this.#ownerToolsRun;
-+				return;
++				failure = result.errors.get(name);
 +			}
 +			signal.throwIfAborted();
-+			const source = this.#sources.get(name);
-+			const result = await this.connectServers(
-+				{ [name]: config },
-+				source ? { [name]: source } : {},
-+				undefined,
-+				0,
-+				undefined,
-+				true,
-+			);
-+			await this.#startupUpdates.get(name);
-+			await this.#pendingReconnections.get(name);
-+			await this.#pendingReloads.get(name);
-+			await this.#ownerToolsRun;
-+			signal.throwIfAborted();
-+			if (this.getConnectionStatus(name) !== "connected") {
-+				const error = result.errors.get(name) ?? this.#describeNotConnected(name);
-+				this.#stoppedServers.add(name);
-+				await this.#teardownServer(name, true);
-+				await this.#ownerToolsRun;
-+				throw new Error(error);
-+			}
++			if (this.getConnectionStatus(name) === "connected") return;
++			const error = failure ?? this.#describeNotConnected(name);
++			await stop();
++			throw new Error(error);
 +		});
 +	}
 +
@@ -1614,7 +1473,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	/**
  	 * Wait for a connection to complete (or fail).
  	 */
-@@ -1753,12 +1856,11 @@
+@@ -1767,12 +1860,11 @@
  		return Array.from(this.#connections.keys());
  	}
  
@@ -1629,7 +1488,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				...this.#sources.keys(),
  				...this.#connections.keys(),
  				...this.#pendingConnections.keys(),
-@@ -1779,8 +1881,7 @@
+@@ -1793,8 +1885,7 @@
  	}
  
  	listServers(): MCPServerSummary[] {
@@ -1639,7 +1498,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
  			.map(name => this.#summarize(name));
  	}
-@@ -1803,13 +1904,16 @@
+@@ -1817,13 +1908,16 @@
  	}
  
  	#summarize(name: string): MCPServerSummary {
@@ -1657,7 +1516,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			// `#tools` is kept sorted by name.
  			tools: this.#tools.filter(tool => tool.mcpServerName === name).map(tool => tool.name),
  		};
-@@ -1836,7 +1940,7 @@
+@@ -1850,7 +1944,7 @@
  		// The lookup awaited: a discovery or another mount may have claimed the name since.
  		this.#assertMountable(name, activate, replace);
  
@@ -1666,7 +1525,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		const replacing = this.#mounts.has(name);
  		this.#mounts.set(name, mount);
  		let dropping: Promise<void> | undefined;
-@@ -1849,6 +1953,7 @@
+@@ -1863,6 +1957,7 @@
  		try {
  			if (replacing) await this.#teardownServer(name);
  			if (this.#mounts.get(name) !== mount) throw new Error(`MCP mount "${name}" was replaced while connecting`);
@@ -1674,7 +1533,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			signal?.throwIfAborted();
  			if (activate) this.#builtinDrops.delete(name);
  			await this.#connectMount(name, mount);
-@@ -1895,8 +2000,9 @@
+@@ -1909,8 +2004,9 @@
  			return;
  		}
  		if (!this.#isKnown(name)) return;
@@ -1686,7 +1545,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		}
  		throw new Error(`"${name}" is a configured MCP server`);
  	}
-@@ -1927,21 +2033,24 @@
+@@ -1941,21 +2037,24 @@
  	 */
  	async #connectMount(name: string, mount: MountedServer): Promise<void> {
  		this.#serverConfigs.set(name, mount.config);
@@ -1715,7 +1574,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			if (this.#pendingReconnections.get(name) === pending) this.#pendingReconnections.delete(name);
  		}
  		this.#emitConnectionStatus({ type: "connected", serverName: name });
-@@ -1952,6 +2061,7 @@
+@@ -1966,6 +2065,7 @@
  	/** Forget mount `name` and tear its server down. */
  	#forgetMount(name: string): Promise<void> {
  		this.#mounts.delete(name);
@@ -1723,7 +1582,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		this.#lastConnectErrors.delete(name);
  		return this.#teardownServer(name);
  	}
-@@ -1993,8 +2103,13 @@
+@@ -2007,8 +2107,13 @@
  		return this.#teardownServer(name);
  	}
  
@@ -1739,7 +1598,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		this.#startupServers.delete(name);
  		this.#startupFailures.delete(name);
  		this.#startupUpdates.delete(name);
-@@ -2002,10 +2117,13 @@
+@@ -2016,10 +2121,13 @@
  		this.#pendingConnections.delete(name);
  		this.#pendingToolLoads.delete(name);
  		this.#pendingReconnections.delete(name);
@@ -1755,7 +1614,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		this.#ready.delete(name);
  		// A connect still in flight holds a unit lease; nothing else would ever give it back.
  		this.#serverScopes.get(name)?.controller.abort();
-@@ -2022,9 +2140,7 @@
+@@ -2037,9 +2145,7 @@
  		}
  		this.#subscribedResources.delete(name);
  
@@ -1766,7 +1625,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  
  		// Remove tools from this server and notify consumers
  		const hadTools = this.#tools.some(t => t.mcpServerName === name);
-@@ -2036,6 +2152,8 @@
+@@ -2051,6 +2157,8 @@
  
  		// Notify prompt consumers so stale commands are cleared
  		if (connection?.prompts?.length) this.#onPromptsChanged?.(name);
@@ -1775,7 +1634,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	}
  
  	/**
-@@ -2049,9 +2167,22 @@
+@@ -2064,9 +2172,22 @@
  		this.#epoch++;
  		this.#connectAbort.abort();
  		this.#connectAbort = new AbortController();
@@ -1799,7 +1658,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		await Promise.allSettled(promises);
  		for (const [name, promise] of pendingConnections) {
  			if (this.#pendingConnections.get(name) === promise) this.#pendingConnections.delete(name);
-@@ -2110,6 +2241,8 @@
+@@ -2125,6 +2246,8 @@
  		name: string,
  		options?: MCPReconnectOptions & { manual?: boolean },
  	): Promise<MCPServerConnection | null> {
@@ -1808,7 +1667,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		const pending = this.#pendingReconnections.get(name);
  		if (pending) return pending;
  		const attempt = this.#doReconnect(name, options ?? {});
-@@ -2132,6 +2265,12 @@
+@@ -2147,6 +2270,12 @@
  			this.#emitConnectionStatus({ type: "disconnected", serverName: name });
  			return null;
  		}
@@ -1821,7 +1680,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  
  		const reconnectEpoch = this.#epoch;
  		const initialConfig = config;
-@@ -2154,7 +2293,7 @@
+@@ -2169,7 +2298,7 @@
  				authError = error;
  			}
  			// A disconnect or config change during the auth flow owns this server now.
@@ -1830,7 +1689,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				this.#emitDisconnectedIfIdle(name);
  				return null;
  			}
-@@ -2191,16 +2330,22 @@
+@@ -2206,16 +2335,22 @@
  		try {
  			let live: MCPServerConnection;
  			if (connection) {
@@ -1856,7 +1715,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				logger.debug("MCP reconnect aborted after configuration changed", {
  					path: `mcp:${name}`,
  					storedEpoch: reconnectEpoch,
-@@ -2215,6 +2360,8 @@
+@@ -2230,6 +2365,8 @@
  			logger.error("MCP reconnect failed", { path: `mcp:${name}`, error: msg });
  			this.#emitConnectionStatus({ type: "failed", serverName: name, error: msg });
  			return null;
@@ -1865,7 +1724,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		}
  	}
  
-@@ -2258,6 +2405,7 @@
+@@ -2274,6 +2411,7 @@
  		this.#ready.delete(name);
  		await discoverServer(connection, { signal });
  		const serverTools = await listTools(connection, { signal });
@@ -1873,7 +1732,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		if (this.#connections.get(name) !== connection) return { catalog: Promise.resolve() };
  		this.#publishServerTools(name, connection, serverTools);
  		this.#notifyOwnerToolsChanged().catch(error => logger.debug("MCP tools-changed handler failed", { error }));
-@@ -2294,22 +2442,28 @@
+@@ -2329,22 +2467,28 @@
  		config: MCPServerConfig,
  		resolvedConfig: MCPServerConfig,
  		scope: ServerScope,
@@ -1904,9 +1763,9 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
 +				if (this.#serverScopes.get(name) === scope) return this.#linkReattached(name, change);
 +			},
  			// From the first attach on: the era probe is where a stale token is refused first.
- 			onAuthError: this.#authRefreshHook(config),
+ 			onAuthError: this.#authRefreshHook(name, config),
  		});
-@@ -2342,7 +2496,9 @@
+@@ -2377,7 +2521,9 @@
  			.then(
  				loaded => {
  					catalog = loaded.catalog;
@@ -1917,7 +1776,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				},
  				error => {
  					if (signal.aborted || this.#connections.get(name) !== connection) return;
-@@ -2361,6 +2517,7 @@
+@@ -2396,6 +2542,7 @@
  	/** Wire a stored connection's link: one reconnect when the link cannot re-attach by itself. */
  	#wireLink(name: string, connection: HostedMCPConnection): void {
  		connection.transport.onClose = () => {
@@ -1925,7 +1784,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			this.#ready.delete(name);
  			if (this.#pendingReconnections.has(name)) return;
  			logger.debug("MCP host link lost, triggering reconnect", { path: `mcp:${name}` });
-@@ -2374,10 +2531,8 @@
+@@ -2409,10 +2556,8 @@
  		name: string,
  		config: MCPServerConfig,
  		source: SourceMeta | undefined,
@@ -1934,10 +1793,10 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	): Promise<MCPServerConnection> {
 -		// Opened before resolving credentials: a disconnect during that wait must abort this connect too.
 -		const scope = this.#beginConnect(name);
- 		const resolvedConfig = await this.#resolveAuthConfig(config, { signal: scope.signal });
+ 		const resolvedConfig = await this.#resolveConnectConfig(name, config, scope.signal);
  		const connection = await this.#connect(name, config, resolvedConfig, scope);
  
-@@ -2386,9 +2541,9 @@
+@@ -2421,9 +2566,9 @@
  
  		// Bail out if the server was disconnected or the manager was reset
  		// while we were connecting (e.g. /mcp reload called disconnectAll).
@@ -1950,7 +1809,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			throw new Error(`Server "${name}" was disconnected during reconnection`);
  		}
  
-@@ -2396,15 +2551,15 @@
+@@ -2431,15 +2576,15 @@
  		this.#wireLink(name, connection);
  		try {
  			const serverTools = await listTools(connection, { signal: scope.signal });
@@ -1970,7 +1829,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			throw error;
  		}
  	}
-@@ -2487,9 +2642,10 @@
+@@ -2522,9 +2667,10 @@
  		try {
  			serverTools = await listTools(connection);
  		} catch (error) {
@@ -2083,7 +1942,7 @@ diff --git a/src/modes/components/extensions/mcp-runtime.ts b/src/modes/componen
 diff --git a/src/modes/controllers/extension-ui-controller.ts b/src/modes/controllers/extension-ui-controller.ts
 --- a/src/modes/controllers/extension-ui-controller.ts
 +++ b/src/modes/controllers/extension-ui-controller.ts
-@@ -42,6 +42,7 @@
+@@ -43,6 +43,7 @@
  	SendUserMessageHandler,
  	TerminalInputHandler,
  } from "../../extensibility/extensions";
@@ -2091,7 +1950,7 @@ diff --git a/src/modes/controllers/extension-ui-controller.ts b/src/modes/contro
  import { getSessionSlashCommands } from "../../extensibility/extensions/get-commands-handler";
  import { extensionLinkClicksAvailable } from "../../extensibility/extensions/link-clicks";
  import type { ExtensionHostUIContext } from "../../extensibility/extensions/runner";
-@@ -285,6 +286,7 @@
+@@ -286,6 +287,7 @@
  				this.ctx.composer.insertText(text);
  			},
  			getEditorText: () => this.ctx.composer.text(),
@@ -2099,7 +1958,7 @@ diff --git a/src/modes/controllers/extension-ui-controller.ts b/src/modes/contro
  			editor: (title, prefill, dialogOptions, editorOptions) =>
  				this.#raceCollabDialog({ kind: "editor", title, prefill }, dialogOptions?.signal, signal =>
  					this.showHookEditor(title, prefill, { ...dialogOptions, signal }, editorOptions),
-@@ -391,12 +393,7 @@
+@@ -392,12 +394,7 @@
  			getActiveTools: () => session.getEnabledToolNames(),
  			getAllTools: () => session.getAllToolInfos(),
  			setActiveTools: toolNames => session.setActiveToolsByName(toolNames),
@@ -2144,7 +2003,7 @@ diff --git a/src/modes/controllers/mcp-command-controller.ts b/src/modes/control
 diff --git a/src/modes/interactive/transcript.tsx b/src/modes/interactive/transcript.tsx
 --- a/src/modes/interactive/transcript.tsx
 +++ b/src/modes/interactive/transcript.tsx
-@@ -842,11 +842,13 @@
+@@ -846,11 +846,13 @@
  		// A same-named tool that is not the built-in (an extension's) without hooks draws the
  		// generic card, never the built-in's presenter.
  		const registered = toolPresenter(spec.name);
@@ -2163,7 +2022,7 @@ diff --git a/src/modes/interactive/transcript.tsx b/src/modes/interactive/transc
  		const call = new ToolCall({
  			id: spec.id,
  			name: spec.name,
-@@ -1423,6 +1425,11 @@
+@@ -1427,6 +1429,11 @@
  	);
  }
  
@@ -2175,7 +2034,7 @@ diff --git a/src/modes/interactive/transcript.tsx b/src/modes/interactive/transc
  /** An extension tool's render hooks, when it has any. */
  function legacyRenderer(tool: AgentTool | undefined): LegacyToolRenderer | undefined {
  	const hooks = tool as (AgentTool & Partial<LegacyToolRenderer>) | undefined;
-@@ -1446,7 +1453,7 @@
+@@ -1450,7 +1457,7 @@
  		const mounted = resolve(name) as (Partial<LegacyToolRenderer> & { label?: string }) | undefined;
  		if (!mounted) return undefined;
  		const legacy = mounted.renderCall || mounted.renderResult ? legacyRenderer(mounted as AgentTool) : undefined;
@@ -2199,7 +2058,7 @@ diff --git a/src/modes/runtime-init.ts b/src/modes/runtime-init.ts
 diff --git a/src/sdk.ts b/src/sdk.ts
 --- a/src/sdk.ts
 +++ b/src/sdk.ts
-@@ -4247,6 +4247,7 @@
+@@ -4255,6 +4255,7 @@
  			}),
  			createAnnotationsAPI,
  		);
@@ -2207,7 +2066,7 @@ diff --git a/src/sdk.ts b/src/sdk.ts
  		// A dialog waits for the user, not the agent: the session lets the display sleep while one is open.
  		const trackUserWait: UserWaitTracker = dialog => (hasSession ? session.waitForUser(dialog) : dialog());
  		extensionRunner.setUserWaitTracker(trackUserWait);
-@@ -6071,6 +6072,7 @@
+@@ -6088,6 +6089,7 @@
  				hostMcpServerInstructions = source;
  			},
  			disconnectOwnedMcpManager: ownedMcpManager ? () => ownedMcpManager.disconnectAll() : undefined,
@@ -2218,7 +2077,7 @@ diff --git a/src/sdk.ts b/src/sdk.ts
 diff --git a/src/session/agent-session-types.ts b/src/session/agent-session-types.ts
 --- a/src/session/agent-session-types.ts
 +++ b/src/session/agent-session-types.ts
-@@ -478,6 +478,8 @@
+@@ -489,6 +489,8 @@
  	advisorConfigDir?: string;
  	/** Disconnect the MCP manager owned by this session during disposal. */
  	disconnectOwnedMcpManager?: () => Promise<void>;
@@ -2230,7 +2089,7 @@ diff --git a/src/session/agent-session-types.ts b/src/session/agent-session-type
 diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
 --- a/src/session/agent-session.ts
 +++ b/src/session/agent-session.ts
-@@ -1346,6 +1346,8 @@
+@@ -1358,6 +1358,8 @@
  	/** Settles when the open run ends or is abandoned; see {@link waitForRunEnd}. */
  	#runEnded: PromiseWithResolvers<void> | undefined;
  	#runCheckScheduled = false;
@@ -2239,7 +2098,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  	/** In-flight settle-callback flushes; the stranded-message drain after each may still start a loop. */
  	#settleCallbackFlushes = 0;
  	#commandMetadataChangedListeners: CommandMetadataChangedListener[] = [];
-@@ -1622,6 +1624,7 @@
+@@ -1635,6 +1637,7 @@
  	#onSseEvent: SimpleStreamOptions["onSseEvent"] | undefined;
  	#sideStreamFn: StreamFn;
  	#disconnectOwnedMcpManager: (() => Promise<void>) | undefined;
@@ -2247,7 +2106,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  	#reloadOwnedMcpServers: (() => Promise<MCPLoadResult | undefined>) | undefined;
  	#projectScopeRefresher: (() => Promise<void>) | undefined;
  	#projectScopeRefresh: Promise<void> = Promise.resolve();
-@@ -2337,7 +2340,9 @@
+@@ -2350,7 +2353,9 @@
  		// advertise one yield schema while the runtime enforces the other, so join
  		// the transition before building the turn from a consistent contract.
  		void this.whenWorkPoolYieldSettled()
@@ -2258,7 +2117,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  				// Synchronous ownership check, atomic with the dispatch below:
  				// agent.prompt() claims streaming with no await in between, and the
  				// yield contract above mutates synchronously, so no install can
-@@ -3112,6 +3117,8 @@
+@@ -3130,6 +3135,8 @@
  			// either settles, so an async result cannot inject a prompt ahead of it.
  			isStreaming: () => this.isStreaming || this.isSessionTransitioning || this.#pendingAgentContinueCount > 0,
  			injectIdle: async delivered => {
@@ -2267,7 +2126,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  				const first = delivered[0];
  				if (!first) return;
  				const messages = this.#withPreludeGuide(delivered);
-@@ -3309,6 +3316,7 @@
+@@ -3329,6 +3336,7 @@
  			skillsReloadable: config.skillsReloadable,
  		});
  		this.#disconnectOwnedMcpManager = config.disconnectOwnedMcpManager;
@@ -2275,7 +2134,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		this.#reloadOwnedMcpServers = config.reloadOwnedMcpServers;
  		const ttsrHost: TtsrCoordinatorHost = {
  			agent: this.agent,
-@@ -4680,6 +4688,7 @@
+@@ -4703,6 +4711,7 @@
  		while (this.#projectMoveInput) await this.#projectMoveInput.promise;
  		this.#admittedSubmissionCount++;
  		try {
@@ -2283,7 +2142,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			if (this.hasPendingDeferredExtensions) await this.loadDeferredExtensions();
  			return await this.#inLogContext(work);
  		} finally {
-@@ -6649,6 +6658,7 @@
+@@ -6682,6 +6691,7 @@
  		onStart?: () => void,
  	): Promise<AgentContinueOutcome> {
  		try {
@@ -2291,7 +2150,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			// During an automatic-retry saga the primary model's selector cooldown
  			// can expire while a chain-tail fallback is still mid-backoff. Restoring
  			// the primary then would reset the retry budget and re-enter a model
-@@ -7193,7 +7203,7 @@
+@@ -7226,7 +7236,7 @@
  	 * it here.
  	 */
  	#checkRun(): void {
@@ -2300,7 +2159,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		if (this.isStreaming || this.#postPromptTasks.size > 0 || this.#abortUnwinds.size > 0) return;
  		if (this.#admittedSubmissionCount > 0 || this.#settleCallbackFlushes > 0) return;
  		// Transitions and `/compact` detach the agent while they abort and rebuild; the
-@@ -7219,16 +7229,48 @@
+@@ -7252,16 +7262,48 @@
  			return;
  		}
  		const end = this.#loopEnd;
@@ -2356,7 +2215,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  	/** Whether the latest model turn ended on its own with an answer: no error, abort, or stop mid-tool-use. */
  	#lastTurnSettledCleanly(): boolean {
  		const last = this.getLastAssistantMessage();
-@@ -7987,7 +8029,7 @@
+@@ -8020,7 +8062,7 @@
  		this.#wakeInFlightDrainWaiters();
  		this.#wakeQueueDrainWaiters();
  		for (const dispose of this.#disposers.splice(0)) dispose();
@@ -2365,7 +2224,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		this.#modelDiscoveryAbortController.abort();
  		this.#queuedMessageDrainBlocked = false;
  		this.#usagePreflightReadyForNextModelCall = false;
-@@ -8145,7 +8187,7 @@
+@@ -8178,7 +8220,7 @@
  		try {
  			await withTimeout(
  				this.#disconnectOwnedMcpManager(),
@@ -2374,7 +2233,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  				"Timed out disconnecting owned MCP manager during dispose",
  			);
  		} catch (error) {
-@@ -8191,6 +8233,7 @@
+@@ -8224,6 +8266,7 @@
  
  	async #doDispose(options: AgentSessionDisposeOptions = {}): Promise<void> {
  		this.beginDispose();
@@ -2382,7 +2241,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		// Stop cache warming before the drain windows below: an armed tick firing
  		// mid-dispose would issue a paid warm request and persist usage into the
  		// closing session writer.
-@@ -11276,6 +11319,10 @@
+@@ -11466,6 +11509,10 @@
  		const setupAbort = new AbortController();
  		this.#promptSetupAbortController = setupAbort;
  		try {
@@ -2393,7 +2252,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			options?.onPromptAdmitted?.();
  			await this.#recovery.maybeRestoreRetryFallbackPrimary(setupAbort.signal);
  			// Auto-prewalk: return from the previous task's handoff before the usage preflight checks the model,
-@@ -12658,6 +12705,8 @@
+@@ -12869,6 +12916,8 @@
  		let turnError: unknown;
  		let observation: TurnObservation | undefined;
  		try {
@@ -2402,7 +2261,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			if (!(await this.#runUsageAwarePreflightForNextModelCall())) return false;
  			const acceptTerminalEmptyStop = options?.acceptTerminalEmptyStop === true;
  			if (acceptTerminalEmptyStop) {
-@@ -14937,7 +14986,7 @@
+@@ -15153,7 +15202,7 @@
  	async setModelTemporary(
  		model: Model,
  		thinkingLevel?: ConfiguredThinkingLevel,
@@ -2414,7 +2273,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
 diff --git a/src/session/model-controls.ts b/src/session/model-controls.ts
 --- a/src/session/model-controls.ts
 +++ b/src/session/model-controls.ts
-@@ -339,7 +339,7 @@
+@@ -323,7 +323,7 @@
  	async setModelTemporary(
  		model: Model,
  		thinkingLevel?: ConfiguredThinkingLevel,
@@ -2423,7 +2282,7 @@ diff --git a/src/session/model-controls.ts b/src/session/model-controls.ts
  		selection: "explicit" | "automatic" = "explicit",
  		isCurrent?: () => boolean,
  	): Promise<boolean> {
-@@ -369,7 +369,10 @@
+@@ -353,7 +353,10 @@
  						? EPHEMERAL_MODEL_CHANGE_ROLE
  						: TEMPORARY_MODEL_CHANGE_ROLE,
  			);
@@ -2757,37 +2616,14 @@ diff --git a/src/tools/bash.ts b/src/tools/bash.ts
  	}
  
  	/** Records so far, in invocation order. */
-@@ -1244,6 +1244,7 @@
- 			toolCallId: options.toolCallId,
- 			signal: options.signal,
- 			context: options.context && { ...options.context, parentToolCallId: options.toolCallId },
-+			includeQueued: !!onChange,
- 			onDispatch: (dispatch, index) => {
- 				recorder.finish(dispatch, index);
+@@ -1249,6 +1249,7 @@
  				onChange?.();
-diff --git a/src/tools/details/tool-commands.ts b/src/tools/details/tool-commands.ts
---- a/src/tools/details/tool-commands.ts
-+++ b/src/tools/details/tool-commands.ts
-@@ -1,5 +1,11 @@
- import type { ToolTier } from "@oh-my-pi/pi-agent-core";
- 
-+/** Validated args handed to the optional queued tool command presenter */
-+export interface QueuedToolCommandArgs {
-+	label: string;
-+	args: Record<string, unknown>;
-+}
-+
- /** One tool command invocation inside a bash run, as recorded on the bash result. */
- export interface ToolCommandRenderDispatch {
- 	tool: string;
-@@ -7,6 +13,7 @@
- 	/** Exit status of this invocation, independent of the outer shell status. */
- 	exitCode: number;
- 	args?: Record<string, unknown>;
-+	queued?: true;
- 	tier?: ToolTier;
- 	readOnlyHint?: true;
- 	/** Details object returned by the wrapped tool. */
+ 			},
+ 			onProgress: (dispatch, index) => {
++				if (dispatch.queued && !onChange) return;
+ 				recorder.progress(dispatch, index);
+ 				onChange?.();
+ 			},
 diff --git a/src/tools/tool-commands.ts b/src/tools/tool-commands.ts
 --- a/src/tools/tool-commands.ts
 +++ b/src/tools/tool-commands.ts
@@ -2800,19 +2636,11 @@ diff --git a/src/tools/tool-commands.ts b/src/tools/tool-commands.ts
  	/**
  	 * Approval tier of the wrapped tool for {@link args} (`read` = no workspace
  	 * mutation). Absent for `help` dispatches and calls whose tier could not be
-@@ -427,6 +429,7 @@
- 	signal?: AbortSignal,
- 	onUpdate?: AgentToolUpdateCallback<ToolCommandDispatch>,
- 	context?: AgentToolContext,
-+	includeQueued = false,
- ): Promise<{ result: AgentToolResult<unknown>; dispatch: ToolCommandDispatch }> {
- 	let dispatch: ToolCommandDispatch = { tool: name, mode: "execute", exitCode: 1 };
- 	try {
-@@ -471,6 +474,7 @@
+@@ -471,6 +473,7 @@
  					},
  				}
  			: undefined;
-+		if (includeQueued) onUpdate?.({ content: [], details: { ...dispatch, queued: true } });
++		onUpdate?.({ content: [], details: { ...dispatch, queued: true } });
  		const result = await executable.execute(toolCallId, validated, signal, innerOnUpdate, executionContext);
  		return { result, dispatch: { ...dispatch, exitCode: result.isError ? 1 : 0, inner: result.details } };
  	} catch (error) {
@@ -3092,9 +2920,8 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  import { expandKeyLabel } from "../../keys/hints";
  import { feedModel } from "../../tools/agent-common";
 -import { type EvalTerm, type EvalTermCell, highlightLanguage } from "../../tools/eval";
--import { type StatusInk, statusFace } from "../../tools/eval-status";
 +import { type EvalRendererOptions, type EvalTerm, type EvalTermCell, highlightLanguage } from "../../tools/eval";
-+import { type StatusFace, type StatusInk, statusFace } from "../../tools/eval-status";
+ import { type StatusInk, statusFace } from "../../tools/eval-status";
  import { styledModelBadge } from "./agent-common";
  import { resultPictures, withoutDrawnPlaceholders } from "./file-common";
  import { codeCellRows } from "./code-cell";
@@ -3104,46 +2931,16 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  
  /** Status lines a collapsed cell shows. */
  const COLLAPSED_STATUS = 3;
-@@ -52,13 +53,12 @@
- 	punct: "syntaxPunctuation",
- };
- 
--/**
-- * A status event as its line (icon, verb, target, failure, ` · `-joined
-- * facts), plus, expanded, the names it listed and the start of the text it
-- * returned.
-- */
+@@ -57,7 +58,7 @@
+  * facts), plus, expanded, the names it listed and the start of the text it
+  * returned.
+  */
 -function statusEventLines(theme: Theme, event: EvalStatusEvent, expanded: boolean): string[] {
--	const face = statusFace(event);
-+/** A status event's summary, without the expanded detail rows */
-+export function statusEventLine(theme: Theme, event: EvalStatusEvent): string {
-+	return paintStatusEventLine(theme, statusFace(event));
-+}
-+
-+function paintStatusEventLine(theme: Theme, face: StatusFace): string {
++export function statusEventLines(theme: Theme, event: EvalStatusEvent, expanded: boolean): string[] {
+ 	const face = statusFace(event);
  	const glyph = theme.symbols.icon(face.icon) || theme.symbols.icon("icon.extensionTool");
  	let line = `${theme.fg(face.failed ? "error" : "muted", glyph)} ${theme.fg(face.heading ? "accent" : face.failed ? "warning" : "muted", face.verb)}`;
- 	const target = face.target.map(run => theme.fg(INK_COLOR[run.ink], run.t)).join("");
-@@ -66,7 +66,17 @@
- 	if (face.error) line += `${theme.fg("dim", ":")} ${theme.fg("error", face.error)}`;
- 	const dot = theme.fg("dim", " · ");
- 	if (face.facts.length > 0) line += `${dot}${face.facts.map(fact => theme.fg(fact.tone ?? "dim", fact.t)).join(dot)}`;
--	const lines = [line];
-+	return line;
-+}
-+
-+/**
-+ * A status event as its line (icon, verb, target, failure, ` · `-joined
-+ * facts), plus, expanded, the names it listed and the start of the text it
-+ * returned.
-+ */
-+export function statusEventLines(theme: Theme, event: EvalStatusEvent, expanded = true): string[] {
-+	const face = statusFace(event);
-+	const lines = [paintStatusEventLine(theme, face)];
- 	if (!expanded) return lines;
- 	const items = face.items?.names ?? [];
- 	for (const name of items.slice(0, STATUS_ITEMS)) lines.push(`   ${theme.fg("dim", replaceTabs(name))}`);
-@@ -110,20 +120,6 @@
+@@ -110,20 +111,6 @@
  	return rows;
  }
  
@@ -3164,7 +2961,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  /** A cell's output rows (text in the output or error color, views as trees / Markdown), tail-capped while collapsed. */
  function cellOutputRows(
  	theme: Theme,
-@@ -131,10 +127,12 @@
+@@ -131,10 +118,12 @@
  	expanded: boolean,
  	previewLines: number,
  	width: number,
@@ -3177,7 +2974,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  	const style = (line: string): string =>
  		theme.fg(cell.status === "error" ? "error" : "toolOutput", replaceTabs(line));
  	const parts = splitAroundViews(
-@@ -150,15 +148,19 @@
+@@ -150,15 +139,19 @@
  			}
  			const view = part.view;
  			if (view.kind === "json") {
@@ -3201,7 +2998,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  }
  
  /** The spinner (or the still running glyph) in the accent color. */
-@@ -166,11 +168,23 @@
+@@ -166,11 +159,23 @@
  	const theme = cx.theme;
  	if (cx.spinnerInterval === 0) return theme.fg("accent", theme.symbols.symbol("status.running"));
  	const frames = theme.symbols.spinnerFrames;
@@ -3227,7 +3024,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  	const theme = cx.theme;
  	const symbol = (key: string): string => theme.symbols.symbol(key);
  	const rows: string[] = [];
-@@ -178,8 +192,7 @@
+@@ -178,8 +183,7 @@
  		const last = i === events.length - 1;
  		const prefix = theme.fg("dim", last ? symbol("tree.last") : symbol("tree.branch"));
  		const cont = last ? "   " : `${theme.fg("dim", symbol("tree.vertical"))}  `;
@@ -3237,7 +3034,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  		const text = (key: string): string | undefined => {
  			const value = event[key];
  			return typeof value === "string" && value.length > 0 ? value : undefined;
-@@ -292,6 +305,8 @@
+@@ -292,6 +296,8 @@
  	const width = cx.width;
  	const expanded = term.cellsExpanded ?? isExpanded(props);
  	const cells = term.cells;
@@ -3246,7 +3043,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  	if (term.phase === "call") {
  		if (cells.length === 0)
  			return {
-@@ -311,8 +326,9 @@
+@@ -311,8 +317,9 @@
  						total: cells.length,
  						...(cell.title !== undefined ? { title: cell.title } : {}),
  						status: props.status === "cancelled" || cx.spinnerInterval === 0 ? "pending" : "running",
@@ -3258,7 +3055,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  						expanded,
  					},
  					width,
-@@ -326,13 +342,19 @@
+@@ -326,13 +333,19 @@
  	if (term.phase === "cells") {
  		const rows: string[] = [];
  		cells.forEach((cell, i) => {
@@ -3284,7 +3081,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  				lines.push(...status);
  			}
  			rows.push(
-@@ -347,15 +369,16 @@
+@@ -347,9 +360,10 @@
  						...(cell.title !== undefined ? { title: cell.title } : {}),
  						...(cell.status ? { status: cell.status } : {}),
  						...(cell.durationMs !== undefined ? { duration: cell.durationMs } : {}),
@@ -3298,14 +3095,7 @@ diff --git a/src/ui/styles/tools/eval.ts b/src/ui/styles/tools/eval.ts
  						expanded,
  					},
  					width,
- 				),
- 			);
--			if (cell.agents && cell.agents.length > 0) rows.push(...agentRows(cx, cell.agents, width));
-+			if (!renderer && cell.agents?.length) rows.push(...agentRows(cx, cell.agents, width));
- 			if (i < cells.length - 1) rows.push("");
- 		});
- 		return { rows: [...rows, ...imagePlaceholderRows(node, cx), ...notes] };
-@@ -365,17 +388,20 @@
+@@ -365,17 +379,20 @@
  		props.term?.imageLinks,
  		resultPictures(node, cx).length,
  	).trimEnd();
@@ -3372,50 +3162,6 @@ diff --git a/src/ui/styles/tools/frame.ts b/src/ui/styles/tools/frame.ts
  	if (rowTags) rowTags.push(...tags);
  	return rows.map((row, index) =>
  		fillRow(
-diff --git a/src/ui/styles/tools/json-tree.ts b/src/ui/styles/tools/json-tree.ts
-new file mode 100644
---- /dev/null
-+++ b/src/ui/styles/tools/json-tree.ts
-@@ -0,0 +1,1 @@
-+export { setJsonTreeRootKeyColor } from "@oh-my-pi/pi-tui/term/painters/json";
-diff --git a/src/ui/styles/tools/tool-command.ts b/src/ui/styles/tools/tool-command.ts
---- a/src/ui/styles/tools/tool-command.ts
-+++ b/src/ui/styles/tools/tool-command.ts
-@@ -6,7 +6,7 @@
- import type { ToolCommandTerm } from "../../tools/tool-command";
- import { defaultCard, tint } from "./default";
- import { legacyPartRows } from "./legacy";
--import { statusGlyph, statusIcon, statusLine } from "./frame";
-+import { frameInner, frameRows, statusGlyph, statusIcon, statusLine } from "./frame";
- import { defineToolLook, isExpanded, toolLook, toolProps } from "./look";
- 
- /** The `--help` row. */
-@@ -20,6 +20,17 @@
- 	return truncate(line, width);
- }
- 
-+function queuedRows(cx: PaintContext, term: ToolCommandTerm, children: readonly UiNode[], width: number): string[] {
-+	const lines: string[] = [];
-+	const inner = Math.max(1, frameInner(width));
-+	for (const child of children) lines.push(...cx.paint(child, inner).rows);
-+	return frameRows(cx.theme, width, {
-+		head: statusLine(cx.theme, { glyph: statusIcon(cx, "pending"), title: term.queuedLabel ?? term.commandLabel }),
-+		sections: [{ lines }],
-+		bg: "toolPendingBg",
-+	});
-+}
-+
- /** A nested tool command card inside a shell run, at `width`. */
- export function toolCommandRows(node: UiNode, cx: PaintContext, width: number, expanded: boolean): string[] {
- 	const term = (node.props() as { term?: ToolCommandTerm & { tone?: string } }).term;
-@@ -52,6 +63,7 @@
- 	const term = props.term as ToolCommandTerm | undefined;
- 	if (!term) return { rows: [] };
- 	if (term.mode === "help") return { rows: [helpRow(cx, term, cx.width)] };
-+	if (term.mode === "queued") return { rows: queuedRows(cx, term, node.children(), cx.width) };
- 	if (term.mode === "legacy") return { rows: legacyPartRows(cx, term.parts ?? [], cx.width) };
- 	const inner = term.inner && term.inner !== "default" ? toolLook(term.inner) : undefined;
- 	if (inner) return inner.paint(node, cx);
 diff --git a/src/ui/styles/tools/tool-preview.ts b/src/ui/styles/tools/tool-preview.ts
 new file mode 100644
 --- /dev/null
@@ -3516,10 +3262,19 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  import type { ToolHead, ToolPresenter, ToolResult, ToolView, ToolViewState } from "./contract";
  import { registerToolPresenter } from "./registry";
 -import { type ToolCommandDispatch, ToolCommandNode, type ToolCommandResolver } from "./tool-command";
-+import { queuedToolCommand, type ToolCommandDispatch, ToolCommandNode, type ToolCommandResolver } from "./tool-command";
++import { toolCommandLabel, type ToolCommandDispatch, ToolCommandNode, type ToolCommandResolver } from "./tool-command";
  import {
  	displayWorkdir,
  	formatMinimized,
+@@ -50,7 +50,7 @@
+ 	readonly timedOut?: boolean;
+ 	readonly cwd?: string;
+ 	readonly cdSeparator?: ";";
+-	readonly toolCommands?: readonly ToolCommandDispatch[];
++	readonly toolCommands?: readonly (ToolCommandDispatch & { queued?: true })[];
+ 	/** What the run did through the shell's filesystem. */
+ 	readonly access?: BashAccess;
+ 	/** Files the run changed, as `edit` (existed before) and `write` (created) dispatches. */
 @@ -142,6 +142,8 @@
  	readonly previewLines?: number;
  	/** The whole call was one tool command, whose card stands for the output. */
@@ -3529,12 +3284,13 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  }
  
  /** How a shell-like tool's args map to a command line. */
-@@ -154,6 +156,23 @@
+@@ -154,6 +156,24 @@
  	readonly header: boolean;
  }
  
 +/** Display choices shared by shell-like tools on both surfaces */
 +export interface ShellRendererPolicy {
++	queued?: (label: string, args: Record<string, unknown>) => ToolView | undefined;
 +	previewLines?: number;
 +	codeMaxLines?: number;
 +	shellPreviewLines?: number | false;
@@ -3553,7 +3309,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  /** Collapsed output rows of a shell result. */
  const DEFAULT_PREVIEW_LINES = 10;
  
-@@ -273,10 +292,11 @@
+@@ -273,10 +293,11 @@
  	cancelled: boolean,
  	frozen: boolean,
  ): RunState {
@@ -3566,7 +3322,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  	if (isPartial) return "running";
  	if (details?.timedOut === true) return "timed-out";
  	if (isError || (details?.exitCode !== undefined && details.exitCode !== 0)) return "failed";
-@@ -317,6 +337,8 @@
+@@ -317,6 +338,8 @@
  	contextTimeout: number | undefined,
  	artifactId: string | undefined,
  	isError: boolean,
@@ -3575,7 +3331,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  ): BashStat[] {
  	const stats: BashStat[] = [];
  	if (details?.access) stats.push({ text: details.access });
-@@ -324,7 +346,9 @@
+@@ -324,7 +347,9 @@
  	if (omitted) stats.push({ text: omitted });
  	if (details?.async?.state === "running") stats.push({ icon: "icon.job", text: details.async.jobId });
  	const service = details?.service;
@@ -3586,7 +3342,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  		stats.push({ icon: "icon.server", text: service.name });
  		stats.push({ icon: serviceStateIcon(service.state), text: service.state });
  		stats.push(
-@@ -336,8 +360,9 @@
+@@ -336,8 +361,9 @@
  		);
  		if (service.pid !== undefined) stats.push({ icon: "icon.pid", iconSeparator: "", text: String(service.pid) });
  	}
@@ -3598,7 +3354,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  	let timeoutLabel: string | undefined;
  	if (timeoutDisabled) timeoutLabel = "disabled";
  	else if (typeof timeoutSeconds === "number") {
-@@ -366,11 +391,18 @@
+@@ -366,11 +392,18 @@
  }
  
  /** The run box's quiet foot facts. */
@@ -3619,7 +3375,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  		facts.push(`Service ${service.name}`, service.state);
  		facts.push(service.ready ? "ready" : service.timedOut ? "ready timed out" : "not ready");
  		if (service.pid !== undefined) facts.push(`PID ${service.pid}`);
-@@ -432,6 +464,7 @@
+@@ -432,6 +465,7 @@
  	readonly liveOrigin: boolean;
  	readonly stream?: boolean;
  	readonly cwd?: string;
@@ -3627,7 +3383,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  }): JSXNode {
  	const step = props.context.shellStep;
  	const onEvent = props.context.shellEvent;
-@@ -445,7 +478,7 @@
+@@ -445,7 +479,7 @@
  			liveOrigin={props.liveOrigin}
  			stream={props.stream}
  			cwd={props.cwd}
@@ -3636,7 +3392,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			steps={step ? true : undefined}
  			focus={step?.focus}
  			{...(onEvent
-@@ -476,6 +509,7 @@
+@@ -476,6 +510,7 @@
  		merge: true,
  		inline: true,
  		call(args, state): ToolView {
@@ -3644,7 +3400,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			const cmd = line(args);
  			const started = state.executionStarted;
  			const shell = state.renderContext as ShellContext | undefined;
-@@ -488,11 +522,12 @@
+@@ -488,11 +523,12 @@
  							<ShellInput
  								context={shell!}
  								presentation={presentation}
@@ -3658,7 +3414,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  						)}
  						{started && <RunFoot state={state.cancelled ? "cancelled" : "running"} elapsedMs={state.elapsedMs} />}
  					</RunBox>
-@@ -503,14 +538,17 @@
+@@ -503,14 +539,17 @@
  					look: "bash",
  					prefix: cmd.prefix,
  					header: config.header,
@@ -3677,7 +3433,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			const live = state.isPartial && !state.cancelled;
  			const raw = context?.output ?? resultText(result);
  			const stripped = stripNotices(raw, details);
-@@ -518,7 +556,7 @@
+@@ -518,7 +557,7 @@
  			const expanded = context?.expanded ?? state.expanded;
  			const showingFull = expanded && context?.isFullOutput === true;
  			const cmd = line(args);
@@ -3686,12 +3442,13 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			const shell = state.renderContext as ShellContext | undefined;
  			const presentation = shell?.shellPresentation;
  			// The traced script is the command after the executor hoisted any leading `cd`,
-@@ -538,7 +576,13 @@
+@@ -538,7 +577,14 @@
  			const dispatches = details?.toolCommands ?? [];
  			const only = dispatches.length === 1 ? dispatches[0] : undefined;
  			const sole = only?.mode === "execute" && isSoleInvocation(config.command(args), only.tool);
-+			if (sole && only.queued && live) {
-+				const queued = queuedToolCommand({ dispatch: only, resolveMounted: context?.resolveToolCommandMounted }, state);
++			if (sole && only.queued && only.args && live && policy?.queued) {
++				const label = toolCommandLabel(only.tool, context?.resolveToolCommandMounted?.(only.tool));
++				const queued = policy.queued(label, only.args);
 +				if (queued) return queued;
 +			}
 +			const showInnerOutput = sole && !only.queued;
@@ -3700,7 +3457,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  				const running = live && index === dispatches.length - 1;
  				const nested: ToolViewState = {
  					expanded,
-@@ -550,37 +594,38 @@
+@@ -550,37 +596,38 @@
  				return (
  					<ToolCommandNode
  						nodeKey={`tool-command-${index}`}
@@ -3745,7 +3502,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			const warning = outputNotices(
  				meta ? { ...meta, truncation: showingFull ? undefined : meta.truncation } : undefined,
  			).join(". ");
-@@ -588,7 +633,7 @@
+@@ -588,7 +635,7 @@
  				head: shellHead(config.title(args), cmd.text, callIntent(args), details, !live),
  				body,
  				...(details?.access ? { access: details.access } : {}),
@@ -3754,7 +3511,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  				preview: "children",
  				inline: true,
  				term: {
-@@ -597,20 +642,20 @@
+@@ -597,20 +644,20 @@
  					header: config.header,
  					...(callIntent(args) ? { intent: callIntent(args) } : {}),
  					result: true,
@@ -3952,41 +3709,21 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
  		cellsExpanded: expanded,
  		previewLines,
  		...(typeof context?.timeout === "number" ? { timeout: context.timeout } : {}),
-@@ -515,8 +586,33 @@
+@@ -515,8 +586,13 @@
  		const states = cellResults.map(cell => cellState(cell.status, frozen, cancelled));
  		const factsIndex = states.findLastIndex(value => value !== undefined);
  		let earlierMs = 0;
-+		const cells: EvalTermCell[] = [];
++		const display = cellResults.map((cell, i) => ({
++			code: formatEvalCodeForDisplay(cell.code, languages[i]!),
++			log: history(cell),
++		}));
  		const boxes = cellResults.map((cell, i) => {
  			const language = languages[i]!;
-+			const code = formatEvalCodeForDisplay(cell.code, language);
-+			const log = history(cell);
-+			const events = log.statusEvents ?? [];
-+			const agents = statusRenderer
-+				? undefined
-+				: events
-+						.filter(event => event.op === "agent")
-+						.map(event =>
-+							frozen && event.status === "running"
-+								? { ...event, status: cancelled ? "aborted" : "completed" }
-+								: event,
-+						);
-+			cells.push({
-+				language,
-+				code,
-+				...(cell.title !== undefined ? { title: cell.title } : {}),
-+				status: cell.status === "running" && frozen ? (cancelled ? "pending" : "complete") : cell.status,
-+				...(cell.durationMs !== undefined ? { durationMs: cell.durationMs } : {}),
-+				output: cell.output,
-+				...(cell.views ? { views: cell.views } : {}),
-+				events: agents?.length ? events.filter(event => event.op !== "agent") : events,
-+				...(log.statusEventsElided ? { elided: log.statusEventsElided } : {}),
-+				agents,
-+			});
++			const { code, log } = display[i]!;
  			const cellStateValue = states[i];
  			const elapsedMs =
  				cellStateValue === "running" || cellStateValue === "cancelled"
-@@ -529,11 +625,11 @@
+@@ -529,11 +605,11 @@
  				<CellBox
  					cell={{
  						language,
@@ -4002,7 +3739,7 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
  						...(cellStateValue
  							? {
  									foot: {
-@@ -547,30 +643,10 @@
+@@ -547,12 +623,14 @@
  					}}
  					index={i}
  					total={cellResults.length}
@@ -4010,31 +3747,25 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
  				/>
  			);
  		});
--		const cells: EvalTermCell[] = cellResults.map((cell, i) => {
+ 		const cells: EvalTermCell[] = cellResults.map((cell, i) => {
 -			const events = cell.statusEvents ?? [];
 -			const agents = events
--				.filter(event => event.op === "agent")
--				.map(event =>
--					frozen && event.status === "running" ? { ...event, status: cancelled ? "aborted" : "completed" } : event,
--				);
--			const status = cell.status === "running" && frozen ? (cancelled ? "pending" : "complete") : cell.status;
--			return {
--				language: languages[i]!,
++			const { code, log } = display[i]!;
++			const events = log.statusEvents ?? [];
++			const agents = statusRenderer ? [] : events
+ 				.filter(event => event.op === "agent")
+ 				.map(event =>
+ 					frozen && event.status === "running" ? { ...event, status: cancelled ? "aborted" : "completed" } : event,
+@@ -560,7 +638,7 @@
+ 			const status = cell.status === "running" && frozen ? (cancelled ? "pending" : "complete") : cell.status;
+ 			return {
+ 				language: languages[i]!,
 -				code: formatEvalCodeForDisplay(cell.code, languages[i]!),
--				...(cell.title !== undefined ? { title: cell.title } : {}),
--				status,
--				...(cell.durationMs !== undefined ? { durationMs: cell.durationMs } : {}),
--				output: cell.output,
--				...(cell.views ? { views: cell.views } : {}),
--				events: agents.length > 0 ? events.filter(event => event.op !== "agent") : events,
--				...(cell.statusEventsElided ? { elided: cell.statusEventsElided } : {}),
--				agents,
--			};
--		});
- 		return {
- 			head: evalHead(cellResults[0]!.title, languages, cellResults.length, details, frozen),
- 			body: boxes,
-@@ -591,13 +667,14 @@
++				code,
+ 				...(cell.title !== undefined ? { title: cell.title } : {}),
+ 				status,
+ 				...(cell.durationMs !== undefined ? { durationMs: cell.durationMs } : {}),
+@@ -591,13 +669,14 @@
  		? "cancelled"
  		: state.isPartial
  			? "running"
@@ -4053,7 +3784,7 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
  		foot: { state: runState, elapsedMs: state.elapsedMs, ...callFacts },
  	};
  	const runs: CellRun[] =
-@@ -612,24 +689,32 @@
+@@ -612,24 +691,32 @@
  			details,
  			frozen,
  		),
@@ -4114,73 +3845,3 @@ diff --git a/src/ui/tools/run.tsx b/src/ui/tools/run.tsx
  			text={props.source.trimEnd()}
  		/>
  	);
-diff --git a/src/ui/tools/tool-command.tsx b/src/ui/tools/tool-command.tsx
---- a/src/ui/tools/tool-command.tsx
-+++ b/src/ui/tools/tool-command.tsx
-@@ -13,21 +13,14 @@
- import type { JSXNode } from "@oh-my-pi/pi-tui";
- import { replaceTabs } from "@oh-my-pi/pi-tui/text/width";
- import type { TspSpan, TspText } from "@oh-my-pi/pi-wire";
-+import type { QueuedToolCommandArgs, ToolCommandRenderDispatch } from "../../tools/details/tool-commands";
- import type { ToolPresenter, ToolResult, ToolView, ToolViewState } from "./contract";
- import { defaultPresenter } from "./default";
- import { type LegacyToolRenderer, legacyParts, legacyView, type ToolRenderPart } from "./legacy";
- import { toolPresenter } from "./registry";
- 
- /** One tool command invocation inside a bash run, as the bash result records it. */
--export interface ToolCommandDispatch {
--	readonly tool: string;
--	readonly mode: "help" | "execute";
--	/** Exit status of this invocation. */
--	readonly exitCode: number;
--	readonly args?: Record<string, unknown>;
--	/** Details the wrapped tool returned. */
--	readonly inner?: unknown;
--}
-+export type ToolCommandDispatch = Readonly<ToolCommandRenderDispatch>;
- 
- /** What the host knows about a mounted tool. */
- export interface ToolCommandMounted {
-@@ -52,12 +45,13 @@
- /** Terminal-only facts of a tool command card (`term`). */
- export interface ToolCommandTerm {
- 	readonly look: "tool-command";
--	readonly mode: "help" | "legacy" | "view";
-+	readonly mode: "help" | "legacy" | "view" | "queued";
- 	readonly exitCode: number;
- 	/** The look of the wrapped view (`view` mode). */
- 	readonly inner?: string;
- 	/** The command's label (`server/tool`, the mounted tool's label). */
- 	readonly commandLabel: string;
-+	readonly queuedLabel?: string;
- 	readonly args?: unknown;
- 	/** What a mounted tool's render hooks drew (`legacy` mode). */
- 	readonly parts?: readonly ToolRenderPart[];
-@@ -86,6 +80,27 @@
- 	};
- }
- 
-+/** Optional view for a validated command that has not entered execution */
-+export function queuedToolCommand(input: ToolCommandInput, state: ToolViewState): ToolView | undefined {
-+	const { dispatch } = input;
-+	if (!dispatch.queued || !dispatch.args) return undefined;
-+	const presenter = toolPresenter("tool-command:queued") as ToolPresenter<QueuedToolCommandArgs> | undefined;
-+	const label = toolCommandLabel(dispatch.tool, input.resolveMounted?.(dispatch.tool));
-+	const view = presenter?.call?.({ label, args: dispatch.args }, { ...state, executionStarted: false });
-+	if (!view) return undefined;
-+	return {
-+		...view,
-+		tone: "pending",
-+		term: {
-+			look: "tool-command",
-+			mode: "queued",
-+			exitCode: 0,
-+			commandLabel: label,
-+			queuedLabel: plain(view.head?.title) ?? plain(view.label),
-+		} satisfies ToolCommandTerm,
-+	};
-+}
-+
- /** The view of one invocation. */
- export function toolCommandView(input: ToolCommandInput, state: ToolViewState): ToolView {
- 	const { dispatch } = input;

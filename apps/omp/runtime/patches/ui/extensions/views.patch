@@ -1,45 +1,13 @@
 diff --git a/packages/coding-agent/package.json b/packages/coding-agent/package.json
 --- a/packages/coding-agent/package.json
 +++ b/packages/coding-agent/package.json
-@@ -531,6 +531,42 @@
+@@ -531,6 +531,10 @@
  			"types": "./src/tools/*.ts",
  			"import": "./src/tools/*.ts"
  		},
-+		"./ui/overlays/panels/bordered-loader": {
-+			"types": "./src/ui/overlays/panels/bordered-loader.tsx",
-+			"import": "./src/ui/overlays/panels/bordered-loader.tsx"
-+		},
-+		"./ui/tools/bash": {
-+			"types": "./src/ui/tools/bash.tsx",
-+			"import": "./src/ui/tools/bash.tsx"
-+		},
-+		"./ui/tools/default": {
-+			"types": "./src/ui/tools/default.tsx",
-+			"import": "./src/ui/tools/default.tsx"
-+		},
-+		"./ui/tools/edit": {
-+			"types": "./src/ui/tools/edit.tsx",
-+			"import": "./src/ui/tools/edit.tsx"
-+		},
-+		"./ui/tools/eval": {
-+			"types": "./src/ui/tools/eval.tsx",
-+			"import": "./src/ui/tools/eval.tsx"
-+		},
-+		"./ui/tools/mcp": {
-+			"types": "./src/ui/tools/mcp.tsx",
-+			"import": "./src/ui/tools/mcp.tsx"
-+		},
-+		"./ui/tools/read": {
-+			"types": "./src/ui/tools/read.tsx",
-+			"import": "./src/ui/tools/read.tsx"
-+		},
-+		"./ui/tools/todo": {
-+			"types": "./src/ui/tools/todo.tsx",
-+			"import": "./src/ui/tools/todo.tsx"
-+		},
-+		"./ui/tools/write": {
-+			"types": "./src/ui/tools/write.tsx",
-+			"import": "./src/ui/tools/write.tsx"
++		"./ui/*.tsx": {
++			"types": "./src/ui/*.tsx",
++			"import": "./src/ui/*.tsx"
 +		},
  		"./utils/*": {
  			"types": "./src/utils/*.ts",
@@ -70,7 +38,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
 diff --git a/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts b/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts
 --- a/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts
-@@ -285,6 +285,7 @@
+@@ -286,6 +286,7 @@
  				this.ctx.composer.insertText(text);
  			},
  			getEditorText: () => this.ctx.composer.text(),
@@ -81,7 +49,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/extension-ui-controller
 diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packages/coding-agent/src/modes/interactive/transcript.tsx
 --- a/packages/coding-agent/src/modes/interactive/transcript.tsx
 +++ b/packages/coding-agent/src/modes/interactive/transcript.tsx
-@@ -842,11 +842,13 @@
+@@ -846,11 +846,13 @@
  		// A same-named tool that is not the built-in (an extension's) without hooks draws the
  		// generic card, never the built-in's presenter.
  		const registered = toolPresenter(spec.name);
@@ -100,7 +68,7 @@ diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packag
  		const call = new ToolCall({
  			id: spec.id,
  			name: spec.name,
-@@ -1423,6 +1425,11 @@
+@@ -1427,6 +1429,11 @@
  	);
  }
  
@@ -112,7 +80,7 @@ diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packag
  /** An extension tool's render hooks, when it has any. */
  function legacyRenderer(tool: AgentTool | undefined): LegacyToolRenderer | undefined {
  	const hooks = tool as (AgentTool & Partial<LegacyToolRenderer>) | undefined;
-@@ -1446,7 +1453,7 @@
+@@ -1450,7 +1457,7 @@
  		const mounted = resolve(name) as (Partial<LegacyToolRenderer> & { label?: string }) | undefined;
  		if (!mounted) return undefined;
  		const legacy = mounted.renderCall || mounted.renderResult ? legacyRenderer(mounted as AgentTool) : undefined;

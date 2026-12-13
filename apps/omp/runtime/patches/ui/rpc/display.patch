@@ -104,7 +104,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts b/package
 diff --git a/packages/ai/src/providers/openai-shared.ts b/packages/ai/src/providers/openai-shared.ts
 --- a/packages/ai/src/providers/openai-shared.ts
 +++ b/packages/ai/src/providers/openai-shared.ts
-@@ -3404,6 +3404,7 @@
+@@ -3850,6 +3850,7 @@
  	if (!block.thinking) delta = delta.replace(/^\n+/, "");
  	if (!delta) return;
  	block.thinking += delta;

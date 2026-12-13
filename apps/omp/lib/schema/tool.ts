@@ -11,7 +11,10 @@ import type {
   ToolDefinition,
 } from "@oh-my-pi/pi-coding-agent";
 
-export const compileTool: SchemaToolCompiler<ExtensionContext> = compileSchemaTool;
+export const compileTool: SchemaToolCompiler<
+  ExtensionContext,
+  AgentToolResult<unknown>
+> = compileSchemaTool;
 
 type ToolPresentation<D> = Omit<
   ToolDefinition<Record<string, unknown>, D>,
@@ -68,7 +71,7 @@ export function registerCompiledTool<R extends ToolResult, D>(
 }
 
 // The core executor owns parsing and cancellation
-function registerInvocation<R extends ToolResult, D>(
+function registerInvocation<R extends ToolResult | AgentToolResult<unknown>, D>(
   api: ExtensionAPI,
   tool: CompiledTool<ExtensionContext, R>,
   presentation: ToolPresentation<D>,

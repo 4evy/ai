@@ -7,12 +7,7 @@ export const MAX_WORKFLOW_STEPS = 128;
 const MAX_CAPTURE_BYTES = 16 * 1024 * 1024;
 
 export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | { [key: string]: JsonValue };
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 export const jsonValueSchema: v.GenericSchema<JsonValue> = v.lazy(() =>
   v.union([
     v.string(),

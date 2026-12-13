@@ -1,5 +1,5 @@
 import type { ToolPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/contract";
-import { mcpPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/mcp";
+import { mcpPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/mcp.tsx";
 import { isRecord } from "@oh-my-pi/pi-utils";
 
 // Use OMP's bounded JSON trees and expandable arguments without changing results

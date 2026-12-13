@@ -51,7 +51,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
 diff --git a/packages/coding-agent/src/slash-commands/builtin-modes.ts b/packages/coding-agent/src/slash-commands/builtin-modes.ts
 --- a/packages/coding-agent/src/slash-commands/builtin-modes.ts
 +++ b/packages/coding-agent/src/slash-commands/builtin-modes.ts
-@@ -346,6 +346,8 @@
+@@ -390,6 +390,8 @@
  		name: "goal",
  		icon: "goal",
  		description: "Toggle goal mode (persistent autonomous objective for this session)",
@@ -60,7 +60,7 @@ diff --git a/packages/coding-agent/src/slash-commands/builtin-modes.ts b/package
  		subcommands: subcommands({
  			set: ["Set or replace the goal", "<objective>"],
  			show: "Show current goal details",
-@@ -362,6 +364,10 @@
+@@ -408,6 +410,10 @@
  			const state = runtime.ctx.session.getGoalModeState();
  			return state ? `Goal: ${state.goal.status} (${shortDetail(state.goal.objective)})` : "Goal: off";
  		},
@@ -74,10 +74,10 @@ diff --git a/packages/coding-agent/src/slash-commands/builtin-modes.ts b/package
 diff --git a/packages/coding-agent/src/slash-commands/types.ts b/packages/coding-agent/src/slash-commands/types.ts
 --- a/packages/coding-agent/src/slash-commands/types.ts
 +++ b/packages/coding-agent/src/slash-commands/types.ts
-@@ -68,6 +68,8 @@
- 	signal?: AbortSignal;
- 	/** Emit text to the operator. TUI maps to `ctx.showStatus`, ACP to `sessionUpdate`. */
- 	output: (text: string) => Promise<void> | void;
+@@ -71,6 +71,8 @@
+ 	output: (text: string, options?: ShowStatusOptions) => Promise<void> | void;
+ 	/** Display a rejected command without a success indicator. Text-only hosts use `output`. */
+ 	warn?: (text: string) => void;
 +	/** Execute text-mode `/goal` through the host's existing goal controller */
 +	runGoalCommand?: (args: string) => Promise<string>;
  	/** Show a titled read-only listing; absent where the host has no report surface (callers then use `output`). */

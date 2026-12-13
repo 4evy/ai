@@ -1,10 +1,11 @@
 import { expandHint } from "@oh-my-pi/pi-coding-agent/ui/styles/tools/frame";
-import { setJsonTreeRootKeyColor } from "@oh-my-pi/pi-coding-agent/ui/styles/tools/json-tree";
 import {
   type ShellRendererPolicy,
   setShellRendererPolicy,
-} from "@oh-my-pi/pi-coding-agent/ui/tools/bash";
-import type { EvalRendererOptions } from "@oh-my-pi/pi-coding-agent/ui/tools/eval";
+} from "@oh-my-pi/pi-coding-agent/ui/tools/bash.tsx";
+import type { EvalRendererOptions } from "@oh-my-pi/pi-coding-agent/ui/tools/eval.tsx";
+import { setJsonTreeRootKeyColor } from "@oh-my-pi/pi-tui/term/painters/json";
+import { queuedScript } from "./script/queued";
 
 export const compactEvalPresentation: EvalRendererOptions = {
   previewLines: 6,
@@ -27,6 +28,7 @@ const shellStateLabels = {
 } as const;
 
 const compactShellPresentation: ShellRendererPolicy = {
+  queued: queuedScript,
   previewLines: 6,
   codeMaxLines: 2,
   shellPreviewLines: false,

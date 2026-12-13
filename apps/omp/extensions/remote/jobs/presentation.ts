@@ -1,5 +1,5 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
-import type { ShellConfig } from "@oh-my-pi/pi-coding-agent/ui/tools/bash";
+import type { ShellConfig } from "@oh-my-pi/pi-coding-agent/ui/tools/bash.tsx";
 import type { ToolPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/contract";
 import { jsx } from "@oh-my-pi/pi-tui";
 import { isRecord } from "@oh-my-pi/pi-utils";

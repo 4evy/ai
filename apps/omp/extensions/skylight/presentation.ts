@@ -3,7 +3,7 @@ import type {
   ToolPresenter,
   ToolResult,
 } from "@oh-my-pi/pi-coding-agent/ui/tools/contract";
-import { mcpPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/mcp";
+import { mcpPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/mcp.tsx";
 import { formatCount, isRecord } from "@oh-my-pi/pi-utils";
 
 function outputMeta(result: ToolResult<MCPToolDetails>): string[] {

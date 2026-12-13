@@ -7,7 +7,7 @@ import {
   MODEL_MENTION_RE,
   MODEL_MENTION_TAG_RE,
 } from "@oh-my-pi/pi-coding-agent/session/model-mention-syntax";
-import { BorderedLoader } from "@oh-my-pi/pi-coding-agent/ui/overlays/panels/bordered-loader";
+import { BorderedLoader } from "@oh-my-pi/pi-coding-agent/ui/overlays/panels/bordered-loader.tsx";
 import { requestRewrite } from "./request";
 
 const DEFAULT_REWRITE_MODEL = "openai-codex/gpt-6-luna";

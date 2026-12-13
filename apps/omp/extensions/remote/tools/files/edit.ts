@@ -1,7 +1,7 @@
 import type { AgentToolResult, ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 import { EditTool } from "@oh-my-pi/pi-coding-agent/edit";
 import type { EditToolDetails } from "@oh-my-pi/pi-coding-agent/tools/details/edit";
-import { editToolPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/edit";
+import { editToolPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/edit.tsx";
 import { remoteDefinitions } from "farstep/remote/remote";
 import { compileTool, registerCompiledTool } from "#apps/omp/lib/schema/tool";
 import type { Connections } from "../../connections/state";

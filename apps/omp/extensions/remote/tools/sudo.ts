@@ -1,12 +1,11 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
-import { shellPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/bash";
+import { shellPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/bash.tsx";
 import { isRecord } from "@oh-my-pi/pi-utils/type-guards";
 import { remoteDefinitions } from "farstep/remote/remote";
 import { shellArguments } from "farstep/remote/tools/shell";
 import { compileTool, registerCompiledTool } from "#apps/omp/lib/schema/tool";
 import type { Connections } from "../connections/state";
 import type { RemoteJobs } from "../jobs/jobs";
-import type { Result } from "../jobs/types";
 
 export function registerSudoTool(
   api: ExtensionAPI,
@@ -17,7 +16,10 @@ export function registerSudoTool(
     api,
     compileTool({
       ...remoteDefinitions.sudo,
-      async execute(args, { signal, update: onUpdate, context: ctx }): Promise<Result> {
+      execute(
+        args,
+        { signal, update: onUpdate, context: ctx },
+      ): ReturnType<RemoteJobs["sudo"]> {
         return jobs.sudo(selected(args.connection), args, ctx, signal, onUpdate);
       },
     }),

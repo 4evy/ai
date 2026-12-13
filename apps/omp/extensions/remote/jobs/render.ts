@@ -16,14 +16,14 @@ import { sourcePreview } from "@oh-my-pi/pi-coding-agent/ui/styles/tools/tool-pr
 import {
   type ShellConfig,
   shellPresenter,
-} from "@oh-my-pi/pi-coding-agent/ui/tools/bash";
+} from "@oh-my-pi/pi-coding-agent/ui/tools/bash.tsx";
 import type {
   ToolPresenter,
   ToolResult,
   ToolView,
   ToolViewState,
 } from "@oh-my-pi/pi-coding-agent/ui/tools/contract";
-import { resultText } from "@oh-my-pi/pi-coding-agent/ui/tools/default";
+import { resultText } from "@oh-my-pi/pi-coding-agent/ui/tools/default.tsx";
 import { type JSXNode, jsx, type UiNode } from "@oh-my-pi/pi-tui";
 import type { Block, PaintContext } from "@oh-my-pi/pi-tui/term/paint";
 import { ansiLines } from "@oh-my-pi/pi-tui/term/painters/ansi";

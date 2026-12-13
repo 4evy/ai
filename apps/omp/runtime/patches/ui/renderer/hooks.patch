@@ -1,23 +1,3 @@
-diff --git a/packages/coding-agent/src/exec/tool-command-host.ts b/packages/coding-agent/src/exec/tool-command-host.ts
---- a/packages/coding-agent/src/exec/tool-command-host.ts
-+++ b/packages/coding-agent/src/exec/tool-command-host.ts
-@@ -145,6 +145,8 @@
- 	onDispatch?: (dispatch: ToolCommandDispatch, index: number) => void;
- 	/** A running dispatch reported partial details. */
- 	onProgress?: (dispatch: ToolCommandDispatch, index: number) => void;
-+	/** Also report validated invocations before execution for the live shell card */
-+	includeQueued?: boolean;
- }): (request: ShellCommandRequest) => Promise<ShellCommandResult> {
- 	const { session, toolCallId, signal, onDispatch, onProgress } = options;
- 	const base = options.context ?? session.getToolContext?.();
-@@ -199,6 +201,7 @@
- 							}
- 						: undefined,
- 					context,
-+					options.includeQueued,
- 				);
- 				dispatch = outcome.dispatch;
- 				throwIfAborted(signal);
 diff --git a/packages/coding-agent/src/tools/bash.ts b/packages/coding-agent/src/tools/bash.ts
 --- a/packages/coding-agent/src/tools/bash.ts
 +++ b/packages/coding-agent/src/tools/bash.ts
@@ -30,37 +10,14 @@ diff --git a/packages/coding-agent/src/tools/bash.ts b/packages/coding-agent/src
  	}
  
  	/** Records so far, in invocation order. */
-@@ -1244,6 +1244,7 @@
- 			toolCallId: options.toolCallId,
- 			signal: options.signal,
- 			context: options.context && { ...options.context, parentToolCallId: options.toolCallId },
-+			includeQueued: !!onChange,
- 			onDispatch: (dispatch, index) => {
- 				recorder.finish(dispatch, index);
+@@ -1249,6 +1249,7 @@
  				onChange?.();
-diff --git a/packages/coding-agent/src/tools/details/tool-commands.ts b/packages/coding-agent/src/tools/details/tool-commands.ts
---- a/packages/coding-agent/src/tools/details/tool-commands.ts
-+++ b/packages/coding-agent/src/tools/details/tool-commands.ts
-@@ -1,5 +1,11 @@
- import type { ToolTier } from "@oh-my-pi/pi-agent-core";
- 
-+/** Validated args handed to the optional queued tool command presenter */
-+export interface QueuedToolCommandArgs {
-+	label: string;
-+	args: Record<string, unknown>;
-+}
-+
- /** One tool command invocation inside a bash run, as recorded on the bash result. */
- export interface ToolCommandRenderDispatch {
- 	tool: string;
-@@ -7,6 +13,7 @@
- 	/** Exit status of this invocation, independent of the outer shell status. */
- 	exitCode: number;
- 	args?: Record<string, unknown>;
-+	queued?: true;
- 	tier?: ToolTier;
- 	readOnlyHint?: true;
- 	/** Details object returned by the wrapped tool. */
+ 			},
+ 			onProgress: (dispatch, index) => {
++				if (dispatch.queued && !onChange) return;
+ 				recorder.progress(dispatch, index);
+ 				onChange?.();
+ 			},
 diff --git a/packages/coding-agent/src/tools/tool-commands.ts b/packages/coding-agent/src/tools/tool-commands.ts
 --- a/packages/coding-agent/src/tools/tool-commands.ts
 +++ b/packages/coding-agent/src/tools/tool-commands.ts
@@ -73,19 +30,11 @@ diff --git a/packages/coding-agent/src/tools/tool-commands.ts b/packages/coding-
  	/**
  	 * Approval tier of the wrapped tool for {@link args} (`read` = no workspace
  	 * mutation). Absent for `help` dispatches and calls whose tier could not be
-@@ -427,6 +429,7 @@
- 	signal?: AbortSignal,
- 	onUpdate?: AgentToolUpdateCallback<ToolCommandDispatch>,
- 	context?: AgentToolContext,
-+	includeQueued = false,
- ): Promise<{ result: AgentToolResult<unknown>; dispatch: ToolCommandDispatch }> {
- 	let dispatch: ToolCommandDispatch = { tool: name, mode: "execute", exitCode: 1 };
- 	try {
-@@ -471,6 +474,7 @@
+@@ -471,6 +473,7 @@
  					},
  				}
  			: undefined;
-+		if (includeQueued) onUpdate?.({ content: [], details: { ...dispatch, queued: true } });
++		onUpdate?.({ content: [], details: { ...dispatch, queued: true } });
  		const result = await executable.execute(toolCallId, validated, signal, innerOnUpdate, executionContext);
  		return { result, dispatch: { ...dispatch, exitCode: result.isError ? 1 : 0, inner: result.details } };
  	} catch (error) {
@@ -257,9 +206,8 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  import { expandKeyLabel } from "../../keys/hints";
  import { feedModel } from "../../tools/agent-common";
 -import { type EvalTerm, type EvalTermCell, highlightLanguage } from "../../tools/eval";
--import { type StatusInk, statusFace } from "../../tools/eval-status";
 +import { type EvalRendererOptions, type EvalTerm, type EvalTermCell, highlightLanguage } from "../../tools/eval";
-+import { type StatusFace, type StatusInk, statusFace } from "../../tools/eval-status";
+ import { type StatusInk, statusFace } from "../../tools/eval-status";
  import { styledModelBadge } from "./agent-common";
  import { resultPictures, withoutDrawnPlaceholders } from "./file-common";
  import { codeCellRows } from "./code-cell";
@@ -269,46 +217,16 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  
  /** Status lines a collapsed cell shows. */
  const COLLAPSED_STATUS = 3;
-@@ -52,13 +53,12 @@
- 	punct: "syntaxPunctuation",
- };
- 
--/**
-- * A status event as its line (icon, verb, target, failure, ` · `-joined
-- * facts), plus, expanded, the names it listed and the start of the text it
-- * returned.
-- */
+@@ -57,7 +58,7 @@
+  * facts), plus, expanded, the names it listed and the start of the text it
+  * returned.
+  */
 -function statusEventLines(theme: Theme, event: EvalStatusEvent, expanded: boolean): string[] {
--	const face = statusFace(event);
-+/** A status event's summary, without the expanded detail rows */
-+export function statusEventLine(theme: Theme, event: EvalStatusEvent): string {
-+	return paintStatusEventLine(theme, statusFace(event));
-+}
-+
-+function paintStatusEventLine(theme: Theme, face: StatusFace): string {
++export function statusEventLines(theme: Theme, event: EvalStatusEvent, expanded: boolean): string[] {
+ 	const face = statusFace(event);
  	const glyph = theme.symbols.icon(face.icon) || theme.symbols.icon("icon.extensionTool");
  	let line = `${theme.fg(face.failed ? "error" : "muted", glyph)} ${theme.fg(face.heading ? "accent" : face.failed ? "warning" : "muted", face.verb)}`;
- 	const target = face.target.map(run => theme.fg(INK_COLOR[run.ink], run.t)).join("");
-@@ -66,7 +66,17 @@
- 	if (face.error) line += `${theme.fg("dim", ":")} ${theme.fg("error", face.error)}`;
- 	const dot = theme.fg("dim", " · ");
- 	if (face.facts.length > 0) line += `${dot}${face.facts.map(fact => theme.fg(fact.tone ?? "dim", fact.t)).join(dot)}`;
--	const lines = [line];
-+	return line;
-+}
-+
-+/**
-+ * A status event as its line (icon, verb, target, failure, ` · `-joined
-+ * facts), plus, expanded, the names it listed and the start of the text it
-+ * returned.
-+ */
-+export function statusEventLines(theme: Theme, event: EvalStatusEvent, expanded = true): string[] {
-+	const face = statusFace(event);
-+	const lines = [paintStatusEventLine(theme, face)];
- 	if (!expanded) return lines;
- 	const items = face.items?.names ?? [];
- 	for (const name of items.slice(0, STATUS_ITEMS)) lines.push(`   ${theme.fg("dim", replaceTabs(name))}`);
-@@ -110,20 +120,6 @@
+@@ -110,20 +111,6 @@
  	return rows;
  }
  
@@ -329,7 +247,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  /** A cell's output rows (text in the output or error color, views as trees / Markdown), tail-capped while collapsed. */
  function cellOutputRows(
  	theme: Theme,
-@@ -131,10 +127,12 @@
+@@ -131,10 +118,12 @@
  	expanded: boolean,
  	previewLines: number,
  	width: number,
@@ -342,7 +260,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  	const style = (line: string): string =>
  		theme.fg(cell.status === "error" ? "error" : "toolOutput", replaceTabs(line));
  	const parts = splitAroundViews(
-@@ -150,15 +148,19 @@
+@@ -150,15 +139,19 @@
  			}
  			const view = part.view;
  			if (view.kind === "json") {
@@ -366,7 +284,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  }
  
  /** The spinner (or the still running glyph) in the accent color. */
-@@ -166,11 +168,23 @@
+@@ -166,11 +159,23 @@
  	const theme = cx.theme;
  	if (cx.spinnerInterval === 0) return theme.fg("accent", theme.symbols.symbol("status.running"));
  	const frames = theme.symbols.spinnerFrames;
@@ -392,7 +310,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  	const theme = cx.theme;
  	const symbol = (key: string): string => theme.symbols.symbol(key);
  	const rows: string[] = [];
-@@ -178,8 +192,7 @@
+@@ -178,8 +183,7 @@
  		const last = i === events.length - 1;
  		const prefix = theme.fg("dim", last ? symbol("tree.last") : symbol("tree.branch"));
  		const cont = last ? "   " : `${theme.fg("dim", symbol("tree.vertical"))}  `;
@@ -402,7 +320,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  		const text = (key: string): string | undefined => {
  			const value = event[key];
  			return typeof value === "string" && value.length > 0 ? value : undefined;
-@@ -292,6 +305,8 @@
+@@ -292,6 +296,8 @@
  	const width = cx.width;
  	const expanded = term.cellsExpanded ?? isExpanded(props);
  	const cells = term.cells;
@@ -411,7 +329,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  	if (term.phase === "call") {
  		if (cells.length === 0)
  			return {
-@@ -311,8 +326,9 @@
+@@ -311,8 +317,9 @@
  						total: cells.length,
  						...(cell.title !== undefined ? { title: cell.title } : {}),
  						status: props.status === "cancelled" || cx.spinnerInterval === 0 ? "pending" : "running",
@@ -423,7 +341,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  						expanded,
  					},
  					width,
-@@ -326,13 +342,19 @@
+@@ -326,13 +333,19 @@
  	if (term.phase === "cells") {
  		const rows: string[] = [];
  		cells.forEach((cell, i) => {
@@ -449,7 +367,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  				lines.push(...status);
  			}
  			rows.push(
-@@ -347,15 +369,16 @@
+@@ -347,9 +360,10 @@
  						...(cell.title !== undefined ? { title: cell.title } : {}),
  						...(cell.status ? { status: cell.status } : {}),
  						...(cell.durationMs !== undefined ? { duration: cell.durationMs } : {}),
@@ -463,14 +381,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  						expanded,
  					},
  					width,
- 				),
- 			);
--			if (cell.agents && cell.agents.length > 0) rows.push(...agentRows(cx, cell.agents, width));
-+			if (!renderer && cell.agents?.length) rows.push(...agentRows(cx, cell.agents, width));
- 			if (i < cells.length - 1) rows.push("");
- 		});
- 		return { rows: [...rows, ...imagePlaceholderRows(node, cx), ...notes] };
-@@ -365,17 +388,20 @@
+@@ -365,17 +379,20 @@
  		props.term?.imageLinks,
  		resultPictures(node, cx).length,
  	).trimEnd();
@@ -495,50 +406,6 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  	const rows: string[] = [];
  	if (tail.skipped > 0) {
  		rows.push(
-diff --git a/packages/coding-agent/src/ui/styles/tools/json-tree.ts b/packages/coding-agent/src/ui/styles/tools/json-tree.ts
-new file mode 100644
---- /dev/null
-+++ b/packages/coding-agent/src/ui/styles/tools/json-tree.ts
-@@ -0,0 +1,1 @@
-+export { setJsonTreeRootKeyColor } from "@oh-my-pi/pi-tui/term/painters/json";
-diff --git a/packages/coding-agent/src/ui/styles/tools/tool-command.ts b/packages/coding-agent/src/ui/styles/tools/tool-command.ts
---- a/packages/coding-agent/src/ui/styles/tools/tool-command.ts
-+++ b/packages/coding-agent/src/ui/styles/tools/tool-command.ts
-@@ -6,7 +6,7 @@
- import type { ToolCommandTerm } from "../../tools/tool-command";
- import { defaultCard, tint } from "./default";
- import { legacyPartRows } from "./legacy";
--import { statusGlyph, statusIcon, statusLine } from "./frame";
-+import { frameInner, frameRows, statusGlyph, statusIcon, statusLine } from "./frame";
- import { defineToolLook, isExpanded, toolLook, toolProps } from "./look";
- 
- /** The `--help` row. */
-@@ -20,6 +20,17 @@
- 	return truncate(line, width);
- }
- 
-+function queuedRows(cx: PaintContext, term: ToolCommandTerm, children: readonly UiNode[], width: number): string[] {
-+	const lines: string[] = [];
-+	const inner = Math.max(1, frameInner(width));
-+	for (const child of children) lines.push(...cx.paint(child, inner).rows);
-+	return frameRows(cx.theme, width, {
-+		head: statusLine(cx.theme, { glyph: statusIcon(cx, "pending"), title: term.queuedLabel ?? term.commandLabel }),
-+		sections: [{ lines }],
-+		bg: "toolPendingBg",
-+	});
-+}
-+
- /** A nested tool command card inside a shell run, at `width`. */
- export function toolCommandRows(node: UiNode, cx: PaintContext, width: number, expanded: boolean): string[] {
- 	const term = (node.props() as { term?: ToolCommandTerm & { tone?: string } }).term;
-@@ -52,6 +63,7 @@
- 	const term = props.term as ToolCommandTerm | undefined;
- 	if (!term) return { rows: [] };
- 	if (term.mode === "help") return { rows: [helpRow(cx, term, cx.width)] };
-+	if (term.mode === "queued") return { rows: queuedRows(cx, term, node.children(), cx.width) };
- 	if (term.mode === "legacy") return { rows: legacyPartRows(cx, term.parts ?? [], cx.width) };
- 	const inner = term.inner && term.inner !== "default" ? toolLook(term.inner) : undefined;
- 	if (inner) return inner.paint(node, cx);
 diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent/src/ui/tools/bash.tsx
 --- a/packages/coding-agent/src/ui/tools/bash.tsx
 +++ b/packages/coding-agent/src/ui/tools/bash.tsx
@@ -547,10 +414,19 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  import type { ToolHead, ToolPresenter, ToolResult, ToolView, ToolViewState } from "./contract";
  import { registerToolPresenter } from "./registry";
 -import { type ToolCommandDispatch, ToolCommandNode, type ToolCommandResolver } from "./tool-command";
-+import { queuedToolCommand, type ToolCommandDispatch, ToolCommandNode, type ToolCommandResolver } from "./tool-command";
++import { toolCommandLabel, type ToolCommandDispatch, ToolCommandNode, type ToolCommandResolver } from "./tool-command";
  import {
  	displayWorkdir,
  	formatMinimized,
+@@ -50,7 +50,7 @@
+ 	readonly timedOut?: boolean;
+ 	readonly cwd?: string;
+ 	readonly cdSeparator?: ";";
+-	readonly toolCommands?: readonly ToolCommandDispatch[];
++	readonly toolCommands?: readonly (ToolCommandDispatch & { queued?: true })[];
+ 	/** What the run did through the shell's filesystem. */
+ 	readonly access?: BashAccess;
+ 	/** Files the run changed, as `edit` (existed before) and `write` (created) dispatches. */
 @@ -142,6 +142,8 @@
  	readonly previewLines?: number;
  	/** The whole call was one tool command, whose card stands for the output. */
@@ -560,12 +436,13 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  }
  
  /** How a shell-like tool's args map to a command line. */
-@@ -154,6 +156,23 @@
+@@ -154,6 +156,24 @@
  	readonly header: boolean;
  }
  
 +/** Display choices shared by shell-like tools on both surfaces */
 +export interface ShellRendererPolicy {
++	queued?: (label: string, args: Record<string, unknown>) => ToolView | undefined;
 +	previewLines?: number;
 +	codeMaxLines?: number;
 +	shellPreviewLines?: number | false;
@@ -584,7 +461,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  /** Collapsed output rows of a shell result. */
  const DEFAULT_PREVIEW_LINES = 10;
  
-@@ -273,10 +292,11 @@
+@@ -273,10 +293,11 @@
  	cancelled: boolean,
  	frozen: boolean,
  ): RunState {
@@ -597,7 +474,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  	if (isPartial) return "running";
  	if (details?.timedOut === true) return "timed-out";
  	if (isError || (details?.exitCode !== undefined && details.exitCode !== 0)) return "failed";
-@@ -317,6 +337,8 @@
+@@ -317,6 +338,8 @@
  	contextTimeout: number | undefined,
  	artifactId: string | undefined,
  	isError: boolean,
@@ -606,7 +483,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  ): BashStat[] {
  	const stats: BashStat[] = [];
  	if (details?.access) stats.push({ text: details.access });
-@@ -324,7 +346,9 @@
+@@ -324,7 +347,9 @@
  	if (omitted) stats.push({ text: omitted });
  	if (details?.async?.state === "running") stats.push({ icon: "icon.job", text: details.async.jobId });
  	const service = details?.service;
@@ -617,7 +494,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  		stats.push({ icon: "icon.server", text: service.name });
  		stats.push({ icon: serviceStateIcon(service.state), text: service.state });
  		stats.push(
-@@ -336,8 +360,9 @@
+@@ -336,8 +361,9 @@
  		);
  		if (service.pid !== undefined) stats.push({ icon: "icon.pid", iconSeparator: "", text: String(service.pid) });
  	}
@@ -629,7 +506,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  	let timeoutLabel: string | undefined;
  	if (timeoutDisabled) timeoutLabel = "disabled";
  	else if (typeof timeoutSeconds === "number") {
-@@ -366,11 +391,18 @@
+@@ -366,11 +392,18 @@
  }
  
  /** The run box's quiet foot facts. */
@@ -650,7 +527,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  		facts.push(`Service ${service.name}`, service.state);
  		facts.push(service.ready ? "ready" : service.timedOut ? "ready timed out" : "not ready");
  		if (service.pid !== undefined) facts.push(`PID ${service.pid}`);
-@@ -432,6 +464,7 @@
+@@ -432,6 +465,7 @@
  	readonly liveOrigin: boolean;
  	readonly stream?: boolean;
  	readonly cwd?: string;
@@ -658,7 +535,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  }): JSXNode {
  	const step = props.context.shellStep;
  	const onEvent = props.context.shellEvent;
-@@ -445,7 +478,7 @@
+@@ -445,7 +479,7 @@
  			liveOrigin={props.liveOrigin}
  			stream={props.stream}
  			cwd={props.cwd}
@@ -667,7 +544,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  			steps={step ? true : undefined}
  			focus={step?.focus}
  			{...(onEvent
-@@ -476,6 +509,7 @@
+@@ -476,6 +510,7 @@
  		merge: true,
  		inline: true,
  		call(args, state): ToolView {
@@ -675,7 +552,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  			const cmd = line(args);
  			const started = state.executionStarted;
  			const shell = state.renderContext as ShellContext | undefined;
-@@ -488,11 +522,12 @@
+@@ -488,11 +523,12 @@
  							<ShellInput
  								context={shell!}
  								presentation={presentation}
@@ -689,7 +566,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  						)}
  						{started && <RunFoot state={state.cancelled ? "cancelled" : "running"} elapsedMs={state.elapsedMs} />}
  					</RunBox>
-@@ -503,14 +538,17 @@
+@@ -503,14 +539,17 @@
  					look: "bash",
  					prefix: cmd.prefix,
  					header: config.header,
@@ -708,7 +585,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  			const live = state.isPartial && !state.cancelled;
  			const raw = context?.output ?? resultText(result);
  			const stripped = stripNotices(raw, details);
-@@ -518,7 +556,7 @@
+@@ -518,7 +557,7 @@
  			const expanded = context?.expanded ?? state.expanded;
  			const showingFull = expanded && context?.isFullOutput === true;
  			const cmd = line(args);
@@ -717,12 +594,13 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  			const shell = state.renderContext as ShellContext | undefined;
  			const presentation = shell?.shellPresentation;
  			// The traced script is the command after the executor hoisted any leading `cd`,
-@@ -538,7 +576,13 @@
+@@ -538,7 +577,14 @@
  			const dispatches = details?.toolCommands ?? [];
  			const only = dispatches.length === 1 ? dispatches[0] : undefined;
  			const sole = only?.mode === "execute" && isSoleInvocation(config.command(args), only.tool);
-+			if (sole && only.queued && live) {
-+				const queued = queuedToolCommand({ dispatch: only, resolveMounted: context?.resolveToolCommandMounted }, state);
++			if (sole && only.queued && only.args && live && policy?.queued) {
++				const label = toolCommandLabel(only.tool, context?.resolveToolCommandMounted?.(only.tool));
++				const queued = policy.queued(label, only.args);
 +				if (queued) return queued;
 +			}
 +			const showInnerOutput = sole && !only.queued;
@@ -731,7 +609,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  				const running = live && index === dispatches.length - 1;
  				const nested: ToolViewState = {
  					expanded,
-@@ -550,37 +594,38 @@
+@@ -550,37 +596,38 @@
  				return (
  					<ToolCommandNode
  						nodeKey={`tool-command-${index}`}
@@ -776,7 +654,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  			const warning = outputNotices(
  				meta ? { ...meta, truncation: showingFull ? undefined : meta.truncation } : undefined,
  			).join(". ");
-@@ -588,7 +633,7 @@
+@@ -588,7 +635,7 @@
  				head: shellHead(config.title(args), cmd.text, callIntent(args), details, !live),
  				body,
  				...(details?.access ? { access: details.access } : {}),
@@ -785,7 +663,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
  				preview: "children",
  				inline: true,
  				term: {
-@@ -597,20 +642,20 @@
+@@ -597,20 +644,20 @@
  					header: config.header,
  					...(callIntent(args) ? { intent: callIntent(args) } : {}),
  					result: true,
@@ -983,41 +861,21 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
  		cellsExpanded: expanded,
  		previewLines,
  		...(typeof context?.timeout === "number" ? { timeout: context.timeout } : {}),
-@@ -515,8 +586,33 @@
+@@ -515,8 +586,13 @@
  		const states = cellResults.map(cell => cellState(cell.status, frozen, cancelled));
  		const factsIndex = states.findLastIndex(value => value !== undefined);
  		let earlierMs = 0;
-+		const cells: EvalTermCell[] = [];
++		const display = cellResults.map((cell, i) => ({
++			code: formatEvalCodeForDisplay(cell.code, languages[i]!),
++			log: history(cell),
++		}));
  		const boxes = cellResults.map((cell, i) => {
  			const language = languages[i]!;
-+			const code = formatEvalCodeForDisplay(cell.code, language);
-+			const log = history(cell);
-+			const events = log.statusEvents ?? [];
-+			const agents = statusRenderer
-+				? undefined
-+				: events
-+						.filter(event => event.op === "agent")
-+						.map(event =>
-+							frozen && event.status === "running"
-+								? { ...event, status: cancelled ? "aborted" : "completed" }
-+								: event,
-+						);
-+			cells.push({
-+				language,
-+				code,
-+				...(cell.title !== undefined ? { title: cell.title } : {}),
-+				status: cell.status === "running" && frozen ? (cancelled ? "pending" : "complete") : cell.status,
-+				...(cell.durationMs !== undefined ? { durationMs: cell.durationMs } : {}),
-+				output: cell.output,
-+				...(cell.views ? { views: cell.views } : {}),
-+				events: agents?.length ? events.filter(event => event.op !== "agent") : events,
-+				...(log.statusEventsElided ? { elided: log.statusEventsElided } : {}),
-+				agents,
-+			});
++			const { code, log } = display[i]!;
  			const cellStateValue = states[i];
  			const elapsedMs =
  				cellStateValue === "running" || cellStateValue === "cancelled"
-@@ -529,11 +625,11 @@
+@@ -529,11 +605,11 @@
  				<CellBox
  					cell={{
  						language,
@@ -1033,7 +891,7 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
  						...(cellStateValue
  							? {
  									foot: {
-@@ -547,30 +643,10 @@
+@@ -547,12 +623,14 @@
  					}}
  					index={i}
  					total={cellResults.length}
@@ -1041,31 +899,25 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
  				/>
  			);
  		});
--		const cells: EvalTermCell[] = cellResults.map((cell, i) => {
+ 		const cells: EvalTermCell[] = cellResults.map((cell, i) => {
 -			const events = cell.statusEvents ?? [];
 -			const agents = events
--				.filter(event => event.op === "agent")
--				.map(event =>
--					frozen && event.status === "running" ? { ...event, status: cancelled ? "aborted" : "completed" } : event,
--				);
--			const status = cell.status === "running" && frozen ? (cancelled ? "pending" : "complete") : cell.status;
--			return {
--				language: languages[i]!,
++			const { code, log } = display[i]!;
++			const events = log.statusEvents ?? [];
++			const agents = statusRenderer ? [] : events
+ 				.filter(event => event.op === "agent")
+ 				.map(event =>
+ 					frozen && event.status === "running" ? { ...event, status: cancelled ? "aborted" : "completed" } : event,
+@@ -560,7 +638,7 @@
+ 			const status = cell.status === "running" && frozen ? (cancelled ? "pending" : "complete") : cell.status;
+ 			return {
+ 				language: languages[i]!,
 -				code: formatEvalCodeForDisplay(cell.code, languages[i]!),
--				...(cell.title !== undefined ? { title: cell.title } : {}),
--				status,
--				...(cell.durationMs !== undefined ? { durationMs: cell.durationMs } : {}),
--				output: cell.output,
--				...(cell.views ? { views: cell.views } : {}),
--				events: agents.length > 0 ? events.filter(event => event.op !== "agent") : events,
--				...(cell.statusEventsElided ? { elided: cell.statusEventsElided } : {}),
--				agents,
--			};
--		});
- 		return {
- 			head: evalHead(cellResults[0]!.title, languages, cellResults.length, details, frozen),
- 			body: boxes,
-@@ -591,13 +667,14 @@
++				code,
+ 				...(cell.title !== undefined ? { title: cell.title } : {}),
+ 				status,
+ 				...(cell.durationMs !== undefined ? { durationMs: cell.durationMs } : {}),
+@@ -591,13 +669,14 @@
  		? "cancelled"
  		: state.isPartial
  			? "running"
@@ -1084,7 +936,7 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
  		foot: { state: runState, elapsedMs: state.elapsedMs, ...callFacts },
  	};
  	const runs: CellRun[] =
-@@ -612,24 +689,32 @@
+@@ -612,24 +691,32 @@
  			details,
  			frozen,
  		),
@@ -1145,76 +997,6 @@ diff --git a/packages/coding-agent/src/ui/tools/run.tsx b/packages/coding-agent/
  			text={props.source.trimEnd()}
  		/>
  	);
-diff --git a/packages/coding-agent/src/ui/tools/tool-command.tsx b/packages/coding-agent/src/ui/tools/tool-command.tsx
---- a/packages/coding-agent/src/ui/tools/tool-command.tsx
-+++ b/packages/coding-agent/src/ui/tools/tool-command.tsx
-@@ -13,21 +13,14 @@
- import type { JSXNode } from "@oh-my-pi/pi-tui";
- import { replaceTabs } from "@oh-my-pi/pi-tui/text/width";
- import type { TspSpan, TspText } from "@oh-my-pi/pi-wire";
-+import type { QueuedToolCommandArgs, ToolCommandRenderDispatch } from "../../tools/details/tool-commands";
- import type { ToolPresenter, ToolResult, ToolView, ToolViewState } from "./contract";
- import { defaultPresenter } from "./default";
- import { type LegacyToolRenderer, legacyParts, legacyView, type ToolRenderPart } from "./legacy";
- import { toolPresenter } from "./registry";
- 
- /** One tool command invocation inside a bash run, as the bash result records it. */
--export interface ToolCommandDispatch {
--	readonly tool: string;
--	readonly mode: "help" | "execute";
--	/** Exit status of this invocation. */
--	readonly exitCode: number;
--	readonly args?: Record<string, unknown>;
--	/** Details the wrapped tool returned. */
--	readonly inner?: unknown;
--}
-+export type ToolCommandDispatch = Readonly<ToolCommandRenderDispatch>;
- 
- /** What the host knows about a mounted tool. */
- export interface ToolCommandMounted {
-@@ -52,12 +45,13 @@
- /** Terminal-only facts of a tool command card (`term`). */
- export interface ToolCommandTerm {
- 	readonly look: "tool-command";
--	readonly mode: "help" | "legacy" | "view";
-+	readonly mode: "help" | "legacy" | "view" | "queued";
- 	readonly exitCode: number;
- 	/** The look of the wrapped view (`view` mode). */
- 	readonly inner?: string;
- 	/** The command's label (`server/tool`, the mounted tool's label). */
- 	readonly commandLabel: string;
-+	readonly queuedLabel?: string;
- 	readonly args?: unknown;
- 	/** What a mounted tool's render hooks drew (`legacy` mode). */
- 	readonly parts?: readonly ToolRenderPart[];
-@@ -86,6 +80,27 @@
- 	};
- }
- 
-+/** Optional view for a validated command that has not entered execution */
-+export function queuedToolCommand(input: ToolCommandInput, state: ToolViewState): ToolView | undefined {
-+	const { dispatch } = input;
-+	if (!dispatch.queued || !dispatch.args) return undefined;
-+	const presenter = toolPresenter("tool-command:queued") as ToolPresenter<QueuedToolCommandArgs> | undefined;
-+	const label = toolCommandLabel(dispatch.tool, input.resolveMounted?.(dispatch.tool));
-+	const view = presenter?.call?.({ label, args: dispatch.args }, { ...state, executionStarted: false });
-+	if (!view) return undefined;
-+	return {
-+		...view,
-+		tone: "pending",
-+		term: {
-+			look: "tool-command",
-+			mode: "queued",
-+			exitCode: 0,
-+			commandLabel: label,
-+			queuedLabel: plain(view.head?.title) ?? plain(view.label),
-+		} satisfies ToolCommandTerm,
-+	};
-+}
-+
- /** The view of one invocation. */
- export function toolCommandView(input: ToolCommandInput, state: ToolViewState): ToolView {
- 	const { dispatch } = input;
 diff --git a/packages/tui/src/term/painters/json.ts b/packages/tui/src/term/painters/json.ts
 --- a/packages/tui/src/term/painters/json.ts
 +++ b/packages/tui/src/term/painters/json.ts

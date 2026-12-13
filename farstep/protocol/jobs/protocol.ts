@@ -167,8 +167,7 @@ const responseSchema = v.variant("ok", [
   v.strictObject({ id: text, ok: v.literal(false), error: text }),
 ]);
 export type JobWireMessage =
-  | v.InferOutput<typeof responseSchema>
-  | JobCompletionNotification;
+  v.InferOutput<typeof responseSchema> | JobCompletionNotification;
 
 const outputShape = {
   name,
