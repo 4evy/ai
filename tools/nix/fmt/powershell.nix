@@ -11,8 +11,9 @@ pkgs.writeShellApplication {
     if (( $# == 0 )); then
       exit 0
     fi
+    # Treefmt can close stdin in file mode, but CoreCLR duplicates it on startup
     exec ${pkgs.lib.getExe pkgs.powershell} \
       -NoLogo -NoProfile -NonInteractive \
-      -File "$PWD/tools/scripts/powershell/powershell.ps1" -FormatOnly "$@"
+      -File "$PWD/tools/scripts/powershell/powershell.ps1" -FormatOnly "$@" </dev/null
   '';
 }
