@@ -14,13 +14,17 @@ test -s "$work/closure"
 xargs -n 1 -P 16 bash -eu -c '
   name=${2##*/}
   info=${name%%-*}.narinfo
-  status=$(curl --silent --show-error --max-time 30 --output "$1/$info" \
-    --write-out "%{http_code}" "https://cache.nixos.org/$info")
-  case $status in
-    200) ;;
-    404) rm -- "$1/$info"; printf "%s\n" "$2" ;;
-    *) printf "Unexpected HTTP %s looking up %s\n" "$status" "$2" >&2; exit 1 ;;
-  esac
+  if status=$(curl --silent --show-error --max-time 10 \
+    --retry 2 --retry-all-errors --retry-max-time 20 \
+    --output "$1/$info" --write-out "%{http_code}" \
+    "https://cache.nixos.org/$info") && [[ $status == 200 ]]; then
+    exit 0
+  fi
+  if [[ $status != 404 ]]; then
+    printf "Upstream cache lookup failed for %s (HTTP %s); including local NAR\n" "$2" "$status" >&2
+  fi
+  rm -f -- "$1/$info"
+  printf "%s\n" "$2"
 ' _ "$work/cache" <"$work/closure" >"$work/paths"
 test -s "$work/paths"
 
