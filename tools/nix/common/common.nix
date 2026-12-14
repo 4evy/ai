@@ -7,7 +7,7 @@
 }:
 let
   cfg = config.programs.ai;
-  packages = pkgs.aiTools or (packagesFor pkgs);
+  packages = packagesFor pkgs;
   yaml = pkgs.formats.yaml { };
   json = pkgs.formats.json { };
 in

@@ -35,6 +35,7 @@ in
       overlayAttrs.aiTools = packagesFor final;
 
       packages = packages // {
+        farstep-without-sky = packages.farstep.override { farstep-sky = null; };
         ai-configs = pkgs.callPackage ../../../config/settings/generate/generate.nix {
           configs = mkSettings { ghidra = packages.ghidra-suite; };
         };
@@ -55,6 +56,7 @@ in
         "default"
         "bun"
         "bun2nix"
+        "farstep-without-sky"
         "powershell-analyzer"
       ];
     };

@@ -11,7 +11,7 @@
 }:
 let
   cfg = config.programs.ai;
-  packages = pkgs.aiTools or (packagesFor pkgs);
+  packages = packagesFor pkgs;
   defaults = lib.attrsets.mapAttrsRecursive (_: value: lib.modules.mkDefault value);
   codexHome =
     if config.home.preferXdgDirectories then

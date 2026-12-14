@@ -12,6 +12,18 @@ in
 {
   flake.lib = {
     inherit mkSettings rustFor;
+    modulesFor = packagesFor: {
+      homeManager.default = lib.modules.importApply ../home/home.nix {
+        inherit packagesFor mkSettings;
+      };
+      nixos.default = lib.modules.importApply ../system/system.nix {
+        inherit packagesFor;
+      };
+      darwin.default = lib.modules.importApply ../darwin/darwin.nix {
+        inherit packagesFor mkSettings;
+        homeManager = inputs.home-manager;
+      };
+    };
     packagesFor = import ../packages/packages.nix {
       inherit (inputs)
         bun2nix

@@ -366,14 +366,40 @@ source rather than copying limits or action lists.
 
 ## Install and activate
 
-To install the launcher bundle directly:
+For prebuilt packages, choose a tag from [Releases][releases]. The
+`YYYY-MM-DD-abcd` tag uses the commit's UTC date and first four SHA digits.
+Releases cover `x86_64-linux`, `aarch64-linux`, and `aarch64-darwin`.
 
-1. Run `nix profile add .#ai-tools`. To build without installing, use
-   `just nix build OUTPUT --no-link`.
-2. Run `ai setup` to install upstream CLIs with Bun and prepare OMP's patched
-   runtime in the user cache. Use `ai update` for all tools or `ai update TOOL`
-   for one; preview package changes with `--dry-run`. See
-   [setup.ts](../tools/scripts/setup/setup.ts).
+```sh
+tag=YYYY-MM-DD-abcd # Replace with the chosen release tag
+release="https://github.com/4evy/ai/releases/download/$tag"
+nix profile add "tarball+$release/ai-prebuilt.tar.gz#ai-tools" --accept-flake-config
+```
+
+Use `#farstep` for Farstep without the proprietary Sky runtime. The prebuilt
+flake does not include ChatGPT; the module can still use a separately
+installed app or build the ChatGPT package locally.
+
+For declarative installs, point the `ai` flake input at the same dated
+`tarball+https://…/ai-prebuilt.tar.gz` URL and import the modules listed below.
+They select the release's packages without a `nixpkgs` override. The
+nix-darwin and NixOS modules also retain the signed cache in the system
+configuration. On a multi-user install, [configure the Nix daemon][nix-cache]
+before the first build with the `url` and `keys` from the release's `cache.json`
+asset as `extra-substituters` and `extra-trusted-public-keys`, respectively.
+Repeat for a new tag before upgrading; each release has its own signing keys.
+
+[releases]: https://redirect.github.com/4evy/ai/releases
+
+To install the launcher bundle from a checkout instead:
+
+Run `nix profile add .#ai-tools`. To build without installing, use
+`just nix build OUTPUT --no-link`.
+
+After installing either way, run `ai setup` to install upstream CLIs with Bun
+and prepare OMP's patched runtime in the user cache. Use `ai update` for all
+tools or `ai update TOOL` for one; preview package changes with `--dry-run`. See
+[setup.ts](../tools/scripts/setup/setup.ts).
 
 Nix builds use the official NixOS cache. The flake also offers the
 [Nix Community cache](https://nix-community.org/cache/) for dependencies not

@@ -1,26 +1,10 @@
-{
-  config,
-  inputs,
-  lib,
-  ...
-}:
+{ config, ... }:
 let
-  inherit (config.flake.lib) packagesFor mkSettings;
+  inherit (config.flake.lib) modulesFor packagesFor;
 in
 {
   flake = {
-    modules = {
-      homeManager.default = lib.modules.importApply ../home/home.nix {
-        inherit packagesFor mkSettings;
-      };
-      nixos.default = lib.modules.importApply ../system/system.nix {
-        inherit packagesFor;
-      };
-      darwin.default = lib.modules.importApply ../darwin/darwin.nix {
-        inherit packagesFor mkSettings;
-        homeManager = inputs.home-manager;
-      };
-    };
+    modules = modulesFor (pkgs: pkgs.aiTools or (packagesFor pkgs));
 
     homeModules.default = config.flake.modules.homeManager.default;
     homeManagerModules.default = config.flake.homeModules.default;
