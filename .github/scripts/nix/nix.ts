@@ -71,26 +71,27 @@ switch (task) {
   case "packages": {
     const temporary = process.env.RUNNER_TEMP;
     if (!temporary) throw new Error("RUNNER_TEMP is required for package builds");
-    // The aggregate packages already build their JS and desktop components
+    // Give Nix the whole graph so independent builds can overlap
     const packages = [
+      "ai-configs",
       "farstep",
       "ai-javascript",
       "farstep-desktop",
       "farstep-service",
-      "ai-configs",
     ];
-    for (const name of packages) {
-      console.log(`Building ${name} (${system})`);
-      const artifact = join(temporary, name);
-      await run([
-        "nix",
-        "build",
-        "--no-update-lock-file",
-        "--print-build-logs",
-        "--out-link",
-        artifact,
-        `.#packages.${system}.${name}`,
-      ]);
+    const prefix = join(temporary, "package");
+    await run([
+      "nix",
+      "build",
+      "--no-update-lock-file",
+      "--print-build-logs",
+      "--out-link",
+      prefix,
+      ...packages.map((name) => `.#packages.${system}.${name}`),
+    ]);
+    for (const [index, name] of packages.entries()) {
+      // Nix numbers out-links by installable, omitting the suffix for index 0
+      const artifact = index === 0 ? prefix : `${prefix}-${index}`;
       if (name === "farstep-desktop" || name === "farstep-service") {
         await run([join(artifact, "bin", name), "--help"]);
       } else if (name === "ai-configs") {
