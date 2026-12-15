@@ -135,8 +135,8 @@
   ],
   "packageRules": [
     {
-      "description": "The Actions bot token cannot push workflow-file changes",
-      "matchFileNames": [".github/workflows/**"],
+      "description": "Keep workflow and composite action pins under manual review",
+      "matchFileNames": [".github/workflows/**", ".github/actions/**"],
       "enabled": false
     },
     {

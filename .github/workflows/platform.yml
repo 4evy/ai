@@ -1,0 +1,33 @@
+name: Platform checks
+on:
+  workflow_call:
+    inputs:
+      task:
+        description: Nix task to run on every supported platform
+        required: true
+        type: string
+      release:
+        description: Stage signed package caches for publication
+        default: false
+        type: boolean
+permissions: {}
+jobs:
+  platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-26.04
+            system: x86_64-linux
+          - runner: ubuntu-26.04-arm
+            system: aarch64-linux
+          - runner: macos-26
+            system: aarch64-darwin
+    uses: $/.github/workflows/nix.yml
+    permissions:
+      contents: read
+    with:
+      task: ${{ inputs.task }}
+      runner: ${{ matrix.runner }}
+      system: ${{ matrix.system }}
+      release: ${{ inputs.release }}

@@ -27,3 +27,4 @@ jobs:
           advanced-security: false
           annotations: true
           persona: pedantic
+          strict-collection: true

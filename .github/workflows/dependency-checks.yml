@@ -2,13 +2,19 @@ name: Dependency checks
 on:
   workflow_dispatch:
 permissions: {}
+concurrency:
+  group: dependency-checks-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   ci:
     uses: $/.github/workflows/ci.yml
     permissions:
       contents: read
   packages:
-    uses: $/.github/workflows/packages.yml
+    # GitHub checks nested permissions even for skipped release jobs
+    uses: $/.github/workflows/platform.yml
+    with:
+      task: packages
     permissions:
       contents: read
   security:
