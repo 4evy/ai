@@ -1,20 +1,15 @@
 diff --git a/dist/types/term/painters/json.d.ts b/dist/types/term/painters/json.d.ts
 --- a/dist/types/term/painters/json.d.ts
 +++ b/dist/types/term/painters/json.d.ts
-@@ -13,10 +13,10 @@
+@@ -13,6 +13,8 @@
      /** Root keys left out. */
      readonly hidden?: readonly string[];
  }
--/** Theme colors of JSON text. */
--type Style = "dim" | "muted" | "syntaxString" | "syntaxNumber" | "syntaxKeyword";
 +/** Set the terminal color of root object keys; array indices and nested keys are unchanged */
 +export declare function setJsonTreeRootKeyColor(color: string): void;
+ /** Theme colors of JSON text. */
+ type Style = "dim" | "muted" | "syntaxString" | "syntaxNumber" | "syntaxKeyword";
  /** Text in a theme color, or plain. */
--type Run = [text: string, style?: Style];
-+type Run = [text: string, style?: string];
- /** A part of a row's tree gutter the theme's symbols draw. */
- type Glyph = "hook" | "hookPad" | "bullet" | "bulletPad" | "branch" | "last" | "rail" | "gap";
- /** A row's gutter: glyphs, and runs of that many spaces. */
 diff --git a/dist/types/theme/contract.d.ts b/dist/types/theme/contract.d.ts
 --- a/dist/types/theme/contract.d.ts
 +++ b/dist/types/theme/contract.d.ts
@@ -31,13 +26,14 @@ diff --git a/dist/types/theme/rules.d.ts b/dist/types/theme/rules.d.ts
 new file mode 100644
 --- /dev/null
 +++ b/dist/types/theme/rules.d.ts
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,7 @@
++import { type Accessor } from "@oh-my-pi/pi-tui/reactive";
 +import type { ColorDepth } from "@oh-my-pi/pi-tui/theme/color";
 +import type { ThemeJson } from "@oh-my-pi/pi-tui/theme/schema";
 +export type ThemeRulePolicy = (source: Readonly<ThemeJson>, depth: ColorDepth, glyph: string, width: number, offset: number, totalWidth: number) => string | undefined;
-+/** Install before drawing chrome, including themes constructed before loading */
++export declare const getThemeRulePolicy: Accessor<ThemeRulePolicy | undefined>;
++/** Repaint previously mounted chrome when the extension loads or reloads */
 +export declare function setThemeRulePolicy(policy: ThemeRulePolicy | undefined): void;
-+export declare function renderThemeRule(source: Readonly<ThemeJson>, depth: ColorDepth, glyph: string, width: number, offset: number, totalWidth: number): string | undefined;
 diff --git a/dist/types/theme/schema.d.ts b/dist/types/theme/schema.d.ts
 --- a/dist/types/theme/schema.d.ts
 +++ b/dist/types/theme/schema.d.ts
@@ -62,7 +58,15 @@ diff --git a/dist/types/theme/theme.d.ts b/dist/types/theme/theme.d.ts
      /** Shift `toolDiffAdded` from green toward blue (red–green color blindness). */
      readonly colorBlindMode?: boolean;
      /** How the terminal draws emoji-capable glyphs; picks their form in the symbol table (default conservative). */
-@@ -48,6 +50,7 @@
+@@ -41,6 +43,7 @@
+     #private;
+     readonly name: string;
+     readonly dark: boolean;
++    readonly followsTerminalAppearance: boolean;
+     readonly depth: ColorDepth;
+     /** Whether `em` emits SGR 3 (`CSI 3 m`); false where `screen*` terminfo renders SGR 3 as reverse video. */
+     readonly italics: boolean;
+@@ -48,6 +51,7 @@
      /** The file the theme came from (for exports and previews). */
      readonly json: ThemeJson;
      constructor(json: ThemeJson, options?: ThemeOptions);
@@ -82,7 +86,7 @@ diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
  
  /** How much of a JSON value {@link jsonLines} lays out. */
  export interface JsonLimits {
-@@ -65,10 +67,17 @@
+@@ -65,6 +67,13 @@
  	readonly hidden?: readonly string[];
  }
  
@@ -96,11 +100,6 @@ diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
  /** Theme colors of JSON text. */
  type Style = "dim" | "muted" | "syntaxString" | "syntaxNumber" | "syntaxKeyword";
  /** Text in a theme color, or plain. */
--type Run = [text: string, style?: Style];
-+type Run = [text: string, style?: string];
- /** A part of a row's tree gutter the theme's symbols draw. */
- type Glyph = "hook" | "hookPad" | "bullet" | "bulletPad" | "branch" | "last" | "rail" | "gap";
- /** A row's gutter: glyphs, and runs of that many spaces. */
 @@ -92,7 +101,7 @@
  	/** A multi-line string's raw lines (the first already on the row), continued `indent` cells past the gutter. */
  	readonly text?: { readonly lines: readonly string[]; readonly indent: number };
@@ -110,7 +109,16 @@ diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
  }
  
  /** The {@link JsonLimits} entries are built under. */
-@@ -154,6 +163,7 @@
+@@ -142,6 +151,8 @@
+ 
+ 	/** Appends `value` whole; false once the line passes its budget (the line is then spoilt). */
+ 	whole(value: unknown): boolean {
++		// Opening delimiters and keys alone can exhaust the budget in a deep tree
++		if (this.#len > this.max) return false;
+ 		if (!isContainer(value)) this.push(...scalar(value));
+ 		else if (Array.isArray(value)) {
+ 			this.push("[", "muted");
+@@ -154,6 +165,7 @@
  			this.push("{", "muted");
  			let first = true;
  			for (const key in value) {
@@ -118,7 +126,7 @@ diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
  				this.push(`${first ? "" : ", "}${inlineKey(key)}: `, "muted");
  				first = false;
  				if (!this.whole(value[key])) return false;
-@@ -192,6 +202,7 @@
+@@ -192,6 +204,7 @@
  		this.push("{", "muted");
  		let i = 0;
  		for (const key in value) {
@@ -126,7 +134,7 @@ diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
  			if (!this.more(i++)) break;
  			this.push(`${inlineKey(key)}: `, "muted");
  			this.nested(value[key]);
-@@ -307,6 +318,7 @@
+@@ -307,6 +320,7 @@
  function layoutOf(items: readonly unknown[]): Layout {
  	if (items.length <= LIST) return { kind: "items" };
  	if (strips(items)) return { kind: "strip" };
@@ -134,7 +142,7 @@ diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
  	const cells: Cell[] = [];
  	let widest = 0;
  	for (const item of items) {
-@@ -317,7 +329,7 @@
+@@ -317,7 +331,7 @@
  		widest = Math.max(widest, width);
  		cells.push({ text, style, width });
  	}
@@ -143,7 +151,7 @@ diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
  }
  
  /** The smallest power of ten that splits `n` items into at most {@link FAN} ranges. */
-@@ -328,19 +340,21 @@
+@@ -328,19 +342,23 @@
  }
  
  /** A container's entries at `level` (0: the root's), leaving out `hidden` keys. */
@@ -154,7 +162,6 @@ diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
  	bounds: Bounds,
  	hidden?: readonly string[],
 -): Entry[] {
-+	keyColor = "muted",
 +): Iterable<Entry> {
  	if (Array.isArray(value)) {
  		const digits = String(Math.max(0, value.length - 1)).length;
@@ -166,12 +173,15 @@ diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
 -	for (const key in value) if (!hidden?.includes(key)) out.push(entry([key, "muted"], value[key], level, bounds));
 -	return out;
 +	for (const key in value) {
-+		if (Object.hasOwn(value, key) && !hidden?.includes(key)) yield entry([key, keyColor], value[key], level, bounds);
++		if (!Object.hasOwn(value, key) || hidden?.includes(key)) continue;
++		// A key with control characters must not inject rows or terminal commands
++		const label = /[\x00-\x1f]/u.test(key) ? JSON.stringify(key) : key;
++		yield entry([label, "muted"], value[key], level, bounds);
 +	}
  }
  
  /**
-@@ -354,7 +368,13 @@
+@@ -354,7 +372,13 @@
  		if (whole.whole(item)) return { runs: [key, [": "], ...whole.runs] };
  		if (level < bounds.open) {
  			const kids = entries(item, level + 1, bounds);
@@ -186,7 +196,7 @@ diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
  			return { runs: [key, [" "], [size, "dim"]], kids };
  		}
  		const preview = new Line(PREVIEW);
-@@ -371,15 +391,17 @@
+@@ -371,15 +395,17 @@
  }
  
  /** An array's entries as its layout rows them, or index ranges once past {@link SPLIT} rows. */
@@ -208,7 +218,7 @@ diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
  			continue;
  		}
  		const end = Math.min(start + unit, n);
-@@ -387,9 +409,8 @@
+@@ -387,9 +413,8 @@
  		line.push(`${index}  `, "dim");
  		if (a.layout.kind === "packed") line.cells(a.layout.cells, start, end, a.layout.width);
  		else line.strip(a.items, start, end);
@@ -219,20 +229,18 @@ diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
  }
  
  /** At most {@link FAN} index ranges over an array, a power of ten of items each, previewed. */
-@@ -411,7 +432,11 @@
- }
- 
+@@ -413,41 +438,53 @@
  /** The rows of `value`'s tree, theme-free: what {@link jsonRows} draws and the native measure counts. */
--export function jsonLines(value: unknown, limits: JsonLimits = {}): JsonLayout {
-+export function jsonLines(value: unknown, limits?: JsonLimits): JsonLayout {
-+	return layoutJson(value, limits);
-+}
-+
-+function layoutJson(value: unknown, limits: JsonLimits = {}, keyColor?: string): JsonLayout {
+ export function jsonLines(value: unknown, limits: JsonLimits = {}): JsonLayout {
  	const bounds: Bounds = { open: limits.open ?? 0, scalar: limits.scalar ?? Number.POSITIVE_INFINITY };
++	const max = limits.rows ?? Number.POSITIVE_INFINITY;
++	if (max <= 0) return { lines: [], cut: true };
  	if (!isContainer(value)) {
  		const [text, style] = scalar(value);
-@@ -422,10 +447,6 @@
+ 		return { lines: [{ lead: ["hook"], runs: [[truncate(text, bounds.scalar), style]] }], cut: false };
+ 	}
+-	const max = limits.rows ?? Number.POSITIVE_INFINITY;
+ 	const lines: JsonLine[] = [];
  	let cut = false;
  	/** `entry`'s rows after `lead`, what continues it after `below`. */
  	const draw = (entry: Entry, lead: Lead, below: Lead): void => {
@@ -243,7 +251,11 @@ diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
  		lines.push({ lead, runs: entry.runs });
  		if (entry.text) {
  			const rest = entry.text.lines.length - 1;
-@@ -435,25 +456,39 @@
+-			const shown = Math.min(rest, Math.max(0, max - lines.length - 1));
++			const room = max - lines.length;
++			const shown = rest <= room ? rest : Math.max(0, room - 1);
+ 			const pad: Lead = [...below, entry.text.indent];
+ 			for (let i = 1; i <= shown; i++)
  				lines.push({ lead: pad, runs: [[textLine(entry.text.lines[i]!, bounds.scalar), "syntaxString"]] });
  			if (shown < rest) {
  				cut = true;
@@ -271,7 +283,7 @@ diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
 -	const top = entries(value, 0, bounds, limits.hidden);
 -	if (top.length === 0 && !limits.hidden)
 +	let first = true;
-+	for (const entry of entries(value, 0, bounds, limits.hidden, keyColor)) {
++	for (const entry of entries(value, 0, bounds, limits.hidden)) {
 +		if (lines.length >= max) {
 +			cut = true;
 +			break;
@@ -285,13 +297,19 @@ diff --git a/src/term/painters/json.ts b/src/term/painters/json.ts
  	return { lines, cut };
  }
  
- /** `value`'s tree as themed rows, uncut to any width, and whether {@link JsonLimits.rows} cut it. */
- export function jsonRows(theme: Theme, value: unknown, limits?: JsonLimits): { rows: string[]; cut: boolean } {
--	const { lines, cut } = jsonLines(value, limits);
-+	const { lines, cut } = layoutJson(value, limits, rootKeyColor);
- 	const symbols = theme.symbols;
- 	const hook = symbols.symbol("tree.hook");
- 	const bullet = symbols.symbol("format.bullet");
+@@ -471,7 +508,11 @@
+ 	const rows = lines.map(({ lead, runs }) => {
+ 		let row = "";
+ 		for (const part of lead) row += typeof part === "number" ? " ".repeat(part) : glyphs[part];
+-		for (const [text, style] of runs) row += style === undefined ? text : theme.fg(style, text);
++		const key = lead[1] === "bullet" && !Array.isArray(value) ? runs[0] : undefined;
++		for (const run of runs) {
++			const [text, style] = run;
++			row += style === undefined ? text : theme.fg(run === key ? rootKeyColor : style, text);
++		}
+ 		return row;
+ 	});
+ 	return { rows, cut };
 diff --git a/src/term/painters/layout.ts b/src/term/painters/layout.ts
 --- a/src/term/painters/layout.ts
 +++ b/src/term/painters/layout.ts
@@ -332,7 +350,8 @@ diff --git a/src/theme/rules.ts b/src/theme/rules.ts
 new file mode 100644
 --- /dev/null
 +++ b/src/theme/rules.ts
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,21 @@
++import { type Accessor, signal } from "@oh-my-pi/pi-tui/reactive";
 +import type { ColorDepth } from "@oh-my-pi/pi-tui/theme/color";
 +import type { ThemeJson } from "@oh-my-pi/pi-tui/theme/schema";
 +
@@ -345,29 +364,26 @@ new file mode 100644
 +  totalWidth: number,
 +) => string | undefined;
 +
-+let rulePolicy: ThemeRulePolicy | undefined;
++const renderer = signal<ThemeRulePolicy | undefined>(undefined);
 +
-+/** Install before drawing chrome, including themes constructed before loading */
++export const getThemeRulePolicy: Accessor<ThemeRulePolicy | undefined> = renderer;
++
++/** Repaint previously mounted chrome when the extension loads or reloads */
 +export function setThemeRulePolicy(policy: ThemeRulePolicy | undefined): void {
-+  rulePolicy = policy;
-+}
-+
-+export function renderThemeRule(
-+  source: Readonly<ThemeJson>,
-+  depth: ColorDepth,
-+  glyph: string,
-+  width: number,
-+  offset: number,
-+  totalWidth: number,
-+): string | undefined {
-+  return source.ribbon
-+    ? rulePolicy?.(source, depth, glyph, width, offset, totalWidth)
-+    : undefined;
++  renderer.set(policy);
 +}
 diff --git a/src/theme/runtime.ts b/src/theme/runtime.ts
 --- a/src/theme/runtime.ts
 +++ b/src/theme/runtime.ts
-@@ -137,6 +137,7 @@
+@@ -88,6 +88,7 @@
+ 	#styledUnderlines = false;
+ 	#italics = true;
+ 	#auto = true;
++	#followsTerminalAppearance = false;
+ 	#name: string;
+ 	#request = 0;
+ 	#stopPoll: (() => void) | undefined;
+@@ -137,6 +138,7 @@
  			colorBlindMode: this.#colorBlindMode,
  			emoji: this.#emoji,
  			styledUnderlines: this.#styledUnderlines,
@@ -375,20 +391,32 @@ diff --git a/src/theme/runtime.ts b/src/theme/runtime.ts
  			italics: this.#italics,
  		};
  	}
-@@ -173,10 +174,12 @@
- 	#absorb(capabilities: ThemeCapabilities): boolean {
- 		const depth = depthOf(capabilities);
- 		const appearance = capabilities.dark ? "dark" : "light";
-+		const background = currentTheme().json;
-+		const transparent = background.colors.statusLineBg === "" && !background.terminal?.background;
+@@ -176,7 +178,7 @@
  		const { emoji, styledUnderlines, italics } = capabilities;
  		const changed =
  			depth !== this.#depth ||
 -			(this.#auto && appearance !== this.#appearance) ||
-+			((this.#auto || transparent) && appearance !== this.#appearance) ||
++			((this.#auto || this.#followsTerminalAppearance) && appearance !== this.#appearance) ||
  			emoji.vs16Wide !== this.#emoji.vs16Wide ||
  			emoji.bareFits !== this.#emoji.bareFits ||
  			styledUnderlines !== this.#styledUnderlines ||
+@@ -282,6 +284,7 @@
+ 		const renamed = name !== this.#name;
+ 		this.#name = name;
+ 		this.#loadError = loadError;
++		this.#followsTerminalAppearance = theme.followsTerminalAppearance;
+ 		this.#publish(theme, cause);
+ 		if (renamed && this.#watching) this.#rewatch();
+ 	}
+@@ -318,7 +321,7 @@
+ 		const request = ++this.#request;
+ 		try {
+ 			const theme = await loadTheme(name, this.options);
+-			if (request === this.#request && name === this.#name) this.#publish(theme, "file");
++			if (request === this.#request && name === this.#name) this.#apply(name, theme, "file");
+ 		} catch (error) {
+ 			logger.debug("Theme file reload failed; keeping the last good theme", { name, error: errorMessage(error) });
+ 		}
 diff --git a/src/theme/schema.ts b/src/theme/schema.ts
 --- a/src/theme/schema.ts
 +++ b/src/theme/schema.ts
@@ -419,7 +447,7 @@ diff --git a/src/theme/theme.ts b/src/theme/theme.ts
  	underlineSgr,
  } from "./color";
  import type { EmojiSupport, Theme } from "./contract";
-+import { renderThemeRule } from "./rules";
++import { getThemeRulePolicy } from "./rules";
  import {
  	BACKGROUND_KEYS,
  	type ColorValue,
@@ -432,25 +460,42 @@ diff --git a/src/theme/theme.ts b/src/theme/theme.ts
  	/** Shift `toolDiffAdded` from green toward blue (red–green color blindness). */
  	readonly colorBlindMode?: boolean;
  	/** How the terminal draws emoji-capable glyphs; picks their form in the symbol table (default conservative). */
-@@ -174,7 +177,11 @@
+@@ -148,6 +151,7 @@
+ export class ResolvedTheme implements Theme {
+ 	readonly name: string;
+ 	readonly dark: boolean;
++	readonly followsTerminalAppearance: boolean;
+ 	readonly depth: ColorDepth;
+ 	/** Whether `em` emits SGR 3 (`CSI 3 m`); false where `screen*` terminfo renders SGR 3 as reverse video. */
+ 	readonly italics: boolean;
+@@ -174,7 +178,19 @@
  			const value = declared[key as keyof typeof declared];
  			if (value !== undefined) colors[key] = resolveColorValue(value, vars);
  		}
 -		const light = isLightColor(colors.statusLineBg);
-+		const background = json.terminal?.background;
-+		const status = colors.statusLineBg === "" && background !== undefined
-+			? resolveColorValue(background, vars)
-+			: colors.statusLineBg;
-+		const light = status === "" && options.terminalDark !== undefined ? !options.terminalDark : isLightColor(status);
++		let background = colors.statusLineBg;
++		if (background === "" && json.terminal?.background !== undefined)
++			background = resolveColorValue(json.terminal.background, vars);
++		this.followsTerminalAppearance = background === "";
++		const light = this.followsTerminalAppearance ? options.terminalDark === false : isLightColor(background);
++		// Reject bad stripes while the loader can still keep or restore a working theme
++		if (json.ribbon) {
++			for (const stripe of json.ribbon) {
++				const color = resolveColorValue(stripe, vars);
++				if (typeof color === "number") colorHex(color, light);
++				else fgSgr(color, depth);
++			}
++		}
  		const ansi = json.terminal?.ansi?.map(value => resolveColorValue(value, vars));
  		if (options.colorBlindMode) {
  			const added = colors.toolDiffAdded;
-@@ -237,6 +244,10 @@
+@@ -237,6 +253,11 @@
  		});
  	}
  
 +	renderRule(glyph: string, width: number, offset = 0, totalWidth = width): string | undefined {
-+		return renderThemeRule(this.json, this.depth, glyph, width, offset, totalWidth);
++		if (!this.json.ribbon) return undefined;
++		return getThemeRulePolicy()?.(this.json, this.depth, glyph, width, offset, totalWidth);
 +	}
 +
  	/** Foreground SGR of a color key; throws for unknown keys. */

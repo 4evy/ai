@@ -1,36 +1,44 @@
 diff --git a/packages/coding-agent/package.json b/packages/coding-agent/package.json
 --- a/packages/coding-agent/package.json
 +++ b/packages/coding-agent/package.json
-@@ -531,6 +531,10 @@
+@@ -530,6 +530,10 @@
+ 		"./tools/*": {
  			"types": "./src/tools/*.ts",
  			"import": "./src/tools/*.ts"
- 		},
++		},
 +		"./ui/*.tsx": {
 +			"types": "./src/ui/*.tsx",
 +			"import": "./src/ui/*.tsx"
-+		},
+ 		},
  		"./utils/*": {
  			"types": "./src/utils/*.ts",
- 			"import": "./src/utils/*.ts"
 diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packages/coding-agent/src/extensibility/extensions/types.ts
 --- a/packages/coding-agent/src/extensibility/extensions/types.ts
 +++ b/packages/coding-agent/src/extensibility/extensions/types.ts
-@@ -548,6 +548,9 @@
+@@ -90,6 +90,7 @@
+ import type { ComposerDecorator, SubmitTransform } from "../../ui/composer/composer";
+ import type { VimMode } from "../../ui/composer/vim";
+ import type { ComposerShape } from "../../ui/styles/composer/shapes";
++import type { ToolPresenter } from "../../ui/tools/contract";
+ import type { CodeReviewAnnotation, TextReviewAnnotation } from "../custom-commands/bundled/annotate/annotation-types";
+ export type { ComposerDecoration, ComposerDecorator, SubmitTransform } from "../../ui/composer/composer";
+ export type { VimMode } from "../../ui/composer/vim";
+@@ -568,6 +569,9 @@
+ 
  	/** Get the current text from the core input editor. */
  	getEditorText(): string;
- 
++
 +	/** Labels of the actual attachment, skill and model chips in the current draft */
 +	getEditorTokens?(): readonly string[];
-+
+ 
  	/** Show a multi-line editor for text editing. */
  	editor(
- 		title: string,
-@@ -1324,6 +1327,9 @@
+@@ -1345,6 +1349,9 @@
  	/** Called on session lifecycle events - use to reconstruct state or cleanup resources */
  	onSession?: (event: ToolSessionEvent, ctx: ExtensionContext) => void | Promise<void>;
  
 +	/** Semantic transcript view for the registered tool, shared by both terminals */
-+	presenter?: import("../../ui/tools/contract").ToolPresenter<Static<TParams>, TDetails>;
++	presenter?: ToolPresenter<Static<TParams>, TDetails>;
 +
  	/**
  	 * Custom rendering for tool call display: pi-tui nodes (drawn in the terminal and in Tern) or a
@@ -38,7 +46,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
 diff --git a/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts b/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts
 --- a/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts
-@@ -286,6 +286,7 @@
+@@ -292,6 +292,7 @@
  				this.ctx.composer.insertText(text);
  			},
  			getEditorText: () => this.ctx.composer.text(),
@@ -49,7 +57,46 @@ diff --git a/packages/coding-agent/src/modes/controllers/extension-ui-controller
 diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packages/coding-agent/src/modes/interactive/transcript.tsx
 --- a/packages/coding-agent/src/modes/interactive/transcript.tsx
 +++ b/packages/coding-agent/src/modes/interactive/transcript.tsx
-@@ -846,11 +846,13 @@
+@@ -752,10 +752,11 @@
+ 			}
+ 		}
+ 
+-		const mounted = this.#presentCard(spec, builtIn, before);
++		const hooks = spec.tool as ToolRenderHooks | undefined;
++		const custom = builtIn ? undefined : hooks?.presenter;
++		const mounted = this.#presentCard(spec, builtIn, before, custom);
+ 		const call = mounted.call;
+ 		const label = spec.tool?.label;
+-		const hooks = spec.tool as Partial<LegacyToolRenderer> | undefined;
+ 		const renderCall = hooks?.renderCall;
+ 		const renderResult = hooks?.renderResult;
+ 		const merge = hooks?.mergeCallAndResult;
+@@ -769,7 +770,7 @@
+ 			kind,
+ 			pending: mounted,
+ 			matches: (desired, builtin) => {
+-				const desiredHooks = desired.tool as Partial<LegacyToolRenderer> | undefined;
++				const desiredHooks = desired.tool as ToolRenderHooks | undefined;
+ 				return (
+ 					builtIn === builtin &&
+ 					call.id === desired.id &&
+@@ -778,6 +779,7 @@
+ 					(timestamp === undefined || desired.timestamp === undefined || timestamp === desired.timestamp) &&
+ 					tool === desired.tool &&
+ 					label === desired.tool?.label &&
++					(builtIn || custom === desiredHooks?.presenter) &&
+ 					renderCall === desiredHooks?.renderCall &&
+ 					renderResult === desiredHooks?.renderResult &&
+ 					merge === desiredHooks?.mergeCallAndResult &&
+@@ -805,17 +807,20 @@
+ 		spec: ToolCallSpec,
+ 		builtIn: boolean,
+ 		before: TranscriptBlock | undefined,
++		custom: ToolCommandMounted["presenter"],
+ 	): PendingTool & { readonly call: ToolCall } {
+ 		const { display } = this.#host;
+-		const renderer = builtIn ? undefined : legacyRenderer(spec.tool);
++		const renderer = builtIn || custom ? undefined : legacyRenderer(spec.tool);
  		// A same-named tool that is not the built-in (an extension's) without hooks draws the
  		// generic card, never the built-in's presenter.
  		const registered = toolPresenter(spec.name);
@@ -59,7 +106,7 @@ diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packag
 -				? defaultPresenter
 -				: undefined;
 +		const presenter =
-+			(builtIn ? undefined : extensionPresenter(spec.tool)) ??
++			custom ??
 +			(renderer
 +				? legacyPresenter(renderer, registered ?? defaultPresenter)
 +				: !builtIn && registered
@@ -68,24 +115,27 @@ diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packag
  		const call = new ToolCall({
  			id: spec.id,
  			name: spec.name,
-@@ -1427,6 +1429,11 @@
+@@ -1351,6 +1356,9 @@
+ 		details.completedTasks.length > 0
  	);
  }
- 
-+/** Presentation follows this session's tool definition, not the global registry */
-+function extensionPresenter(tool: unknown): import("../../ui/tools/contract").ToolPresenter | undefined {
-+	return (tool as { presenter?: import("../../ui/tools/contract").ToolPresenter } | undefined)?.presenter;
-+}
 +
++/** The tool proxy forwards the session's presenter alongside the legacy render hooks */
++type ToolRenderHooks = LegacyToolRenderer & Pick<ToolCommandMounted, "label" | "presenter">;
+ 
  /** An extension tool's render hooks, when it has any. */
  function legacyRenderer(tool: AgentTool | undefined): LegacyToolRenderer | undefined {
- 	const hooks = tool as (AgentTool & Partial<LegacyToolRenderer>) | undefined;
-@@ -1450,7 +1457,7 @@
- 		const mounted = resolve(name) as (Partial<LegacyToolRenderer> & { label?: string }) | undefined;
+@@ -1372,10 +1380,10 @@
+ 	const resolve = session?.toolCommands?.resolve;
+ 	if (!resolve) return undefined;
+ 	return name => {
+-		const mounted = resolve(name) as (Partial<LegacyToolRenderer> & { label?: string }) | undefined;
++		const mounted = resolve(name) as (AgentTool & ToolRenderHooks) | undefined;
  		if (!mounted) return undefined;
- 		const legacy = mounted.renderCall || mounted.renderResult ? legacyRenderer(mounted as AgentTool) : undefined;
+-		const legacy = mounted.renderCall || mounted.renderResult ? legacyRenderer(mounted as AgentTool) : undefined;
 -		const presenter = toolPresenter(name);
-+		const presenter = extensionPresenter(mounted) ?? toolPresenter(name);
++		const legacy = mounted.presenter ? undefined : legacyRenderer(mounted);
++		const presenter = mounted.presenter ?? toolPresenter(name);
  		return {
  			...(mounted.label ? { label: mounted.label } : {}),
  			...(presenter ? { presenter } : {}),

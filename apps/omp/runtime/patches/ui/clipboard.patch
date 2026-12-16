@@ -1,36 +1,35 @@
 diff --git a/packages/coding-agent/src/modes/controllers/input-controller.ts b/packages/coding-agent/src/modes/controllers/input-controller.ts
 --- a/packages/coding-agent/src/modes/controllers/input-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/input-controller.ts
-@@ -951,6 +951,10 @@
+@@ -937,6 +937,10 @@
  			this.toggleThinkingBlockVisibility();
  			return true;
  		}
 +		if (km.matches(key, "app.clipboard.copyResponse")) {
-+			void this.#copyAgentResponse();
++			this.#copyAgentResponse();
 +			return true;
 +		}
  		if (km.matches(key, "app.history.search")) {
  			this.ctx.showHistorySearch();
  			return true;
-@@ -3967,6 +3971,25 @@
+@@ -3964,6 +3968,24 @@
  		void this.#copyWithPreview(this.ctx.composer.sliceRichText(start, end), "Copied line");
  	}
  
 +	/** Copy viewed-agent prose without reasoning or tool output */
-+	async #copyAgentResponse(): Promise<void> {
-+		const messages = this.ctx.viewSession.messages;
++	#copyAgentResponse(): void {
++		const view = this.ctx.viewSession;
++		const streaming = view.isStreaming && this.ctx.streamingMessage;
++		if (streaming) {
++			const text = this.ctx.extractAssistantText(streaming);
++			if (text) return void this.#copyWithPreview([text], "Copied agent response");
++		}
++		const messages = view.messages;
 +		for (let index = messages.length - 1; index >= 0; index--) {
 +			const message = messages[index]!;
 +			if (message.role !== "assistant") continue;
 +			const text = this.ctx.extractAssistantText(message);
-+			if (!text) continue;
-+			try {
-+				await copyToClipboard(text);
-+				this.ctx.showStatus("Copied agent response to clipboard");
-+			} catch {
-+				this.ctx.showWarning("Failed to copy agent response to clipboard");
-+			}
-+			return;
++			if (text) return void this.#copyWithPreview([text], "Copied agent response");
 +		}
 +		this.ctx.showStatus("No agent response to copy");
 +	}

@@ -1,5 +1,4 @@
 import type { ObservableSession } from "@oh-my-pi/pi-coding-agent/task/session-observer-registry";
-import type { TodoPhase } from "@oh-my-pi/pi-coding-agent/tools/details/todo";
 import { type Accessor, type JSXNode, signal } from "@oh-my-pi/pi-tui";
 
 export interface LiveHudAgents {
@@ -11,10 +10,13 @@ export interface LiveHudAgents {
 
 /** Host snapshots for presentation only, never session mutation */
 export interface LiveHudState extends LiveHudAgents {
-  readonly phases: readonly TodoPhase[];
-  readonly activeDescriptions: readonly string[];
-  readonly todoHidden: boolean;
-  readonly todoExpanded: boolean;
+  readonly todo:
+    | {
+        readonly total: number;
+        readonly closed: number;
+        readonly current: string | undefined;
+      }
+    | undefined;
 }
 
 export interface LiveHudPresentation {

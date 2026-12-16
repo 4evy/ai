@@ -1,12 +1,15 @@
 import type { ObservableSession } from "@oh-my-pi/pi-coding-agent/task/session-observer-registry";
-import { todoMatchesAnyDescription } from "@oh-my-pi/pi-coding-agent/tools/details/todo";
-import type { LiveHudRenderer } from "@oh-my-pi/pi-coding-agent/ui/dock/live-hud";
+import type {
+  LiveHudRenderer,
+  LiveHudState,
+} from "@oh-my-pi/pi-coding-agent/ui/dock/live-hud";
 import { jsx } from "@oh-my-pi/pi-tui/jsx-runtime";
 import { defineRolePainter, EMPTY_BLOCK } from "@oh-my-pi/pi-tui/term/paint";
 import { styledText } from "@oh-my-pi/pi-tui/term/painters/layout";
+import { flattenLine } from "@oh-my-pi/pi-tui/text/sanitize";
 import { truncate, visibleWidth } from "@oh-my-pi/pi-tui/text/width";
+import { sanitizeText } from "@oh-my-pi/pi-utils";
 import type { TspSpan } from "@oh-my-pi/pi-wire";
-import { summarizeTodos, type TodoSummary } from "../todo/summary";
 
 interface CompactHudLook {
   readonly heads: readonly (readonly TspSpan[])[];
@@ -67,7 +70,7 @@ defineRolePainter("text", ROLE, (node, cx) => {
 });
 
 function compactTodoHud(
-  summary: TodoSummary,
+  summary: NonNullable<LiveHudState["todo"]>,
   agents: CompactSubagentState | undefined,
   hubKey: string,
 ) {
@@ -89,7 +92,7 @@ function compactTodoHud(
     : [head, [progress]];
   return compactHud({
     heads,
-    ...(summary.current === undefined ? {} : { detail: summary.current }),
+    ...(summary.current && { detail: flattenLine(sanitizeText(summary.current)) }),
     hints,
   });
 }
@@ -159,16 +162,9 @@ export const compactLiveHudRenderer: LiveHudRenderer = {
     const summarizeAgents = state.agentsMode !== "off" && !state.agentsExpanded;
     const agents = summarizeAgents ? compactSubagentState(state.sessions) : undefined;
     const hubKey = state.agentsHubKey;
-    if (
-      !state.todoHidden &&
-      !state.todoExpanded &&
-      state.phases.some((p) => p.tasks.length)
-    ) {
-      const isMatched = (todo: { content: string }) =>
-        state.activeDescriptions.length > 0 &&
-        todoMatchesAnyDescription(todo.content, state.activeDescriptions);
+    if (state.todo) {
       return {
-        todo: compactTodoHud(summarizeTodos(state.phases, isMatched), agents, hubKey),
+        todo: compactTodoHud(state.todo, agents, hubKey),
         ...(summarizeAgents && { subagents: null }),
       };
     }

@@ -1,73 +1,84 @@
+diff --git a/packages/coding-agent/src/exec/tool-command-host.ts b/packages/coding-agent/src/exec/tool-command-host.ts
+--- a/packages/coding-agent/src/exec/tool-command-host.ts
++++ b/packages/coding-agent/src/exec/tool-command-host.ts
+@@ -199,4 +199,6 @@
+ 	/** A dispatch finished (help or execute), in invocation order. */
+ 	onDispatch?: (dispatch: ToolCommandDispatch, index: number) => void;
++	/** Include the validated invocation before its first update for live cards */
++	includeQueued?: boolean;
+ 	/** A running dispatch reported partial details. */
+ 	onProgress?: (dispatch: ToolCommandDispatch, index: number) => void;
+@@ -255,4 +257,5 @@
+ 						: undefined,
+ 					context,
++					options.includeQueued,
+ 				);
+ 				dispatch = outcome.dispatch;
 diff --git a/packages/coding-agent/src/tools/bash.ts b/packages/coding-agent/src/tools/bash.ts
 --- a/packages/coding-agent/src/tools/bash.ts
 +++ b/packages/coding-agent/src/tools/bash.ts
-@@ -872,7 +872,7 @@
+@@ -889,6 +889,6 @@
  	progress(dispatch: ToolCommandDispatch, index: number): void {
  		if (this.#finished.has(index)) return;
- 		const current = this.#records[index];
+-		const current = this.#records[index];
 -		this.#records[index] = current ? { ...current, inner: dispatch.inner } : dispatch;
-+		this.#records[index] = current && !current.queued ? { ...current, inner: dispatch.inner } : dispatch;
++		// Each progress update carries the full dispatch, including any revised tier
++		this.#records[index] = dispatch;
  	}
  
- 	/** Records so far, in invocation order. */
-@@ -1249,6 +1249,7 @@
- 				onChange?.();
- 			},
- 			onProgress: (dispatch, index) => {
-+				if (dispatch.queued && !onChange) return;
- 				recorder.progress(dispatch, index);
- 				onChange?.();
- 			},
+@@ -1265,4 +1265,5 @@
+ 					onChange?.();
+ 				},
++				includeQueued: !!onChange,
+ 				onProgress: (dispatch, index) => {
+ 					recorder.progress(dispatch, index);
 diff --git a/packages/coding-agent/src/tools/tool-commands.ts b/packages/coding-agent/src/tools/tool-commands.ts
 --- a/packages/coding-agent/src/tools/tool-commands.ts
 +++ b/packages/coding-agent/src/tools/tool-commands.ts
-@@ -104,6 +104,8 @@
- 	exitCode: number;
+@@ -105,4 +105,6 @@
  	/** Validated renderer args, projected where execution-only payloads are unnecessary. */
  	args?: Record<string, unknown>;
 +	/** Live snapshot before the validated invocation enters execution */
 +	queued?: true;
  	/**
  	 * Approval tier of the wrapped tool for {@link args} (`read` = no workspace
- 	 * mutation). Absent for `help` dispatches and calls whose tier could not be
-@@ -471,6 +473,7 @@
- 					},
+@@ -428,4 +430,5 @@
+ 	onUpdate?: AgentToolUpdateCallback<ToolCommandDispatch>,
+ 	context?: AgentToolContext,
++	includeQueued = false,
+ ): Promise<{ result: AgentToolResult<unknown>; dispatch: ToolCommandDispatch }> {
+ 	let dispatch: ToolCommandDispatch = { tool: name, mode: "execute", exitCode: 1 };
+@@ -472,4 +475,5 @@
  				}
  			: undefined;
-+		onUpdate?.({ content: [], details: { ...dispatch, queued: true } });
++		if (includeQueued) onUpdate?.({ content: [], details: { ...dispatch, queued: true } });
  		const result = await executable.execute(toolCallId, validated, signal, innerOnUpdate, executionContext);
  		return { result, dispatch: { ...dispatch, exitCode: result.isError ? 1 : 0, inner: result.details } };
- 	} catch (error) {
 diff --git a/packages/coding-agent/src/ui/styles/tools/bash.ts b/packages/coding-agent/src/ui/styles/tools/bash.ts
 --- a/packages/coding-agent/src/ui/styles/tools/bash.ts
 +++ b/packages/coding-agent/src/ui/styles/tools/bash.ts
-@@ -16,10 +16,10 @@
- import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
- import type { ShellVizPresentation } from "@oh-my-pi/pi-wire";
- import type { BashStat, BashTerm } from "../../tools/bash";
-+import { sourcePreview } from "./tool-preview";
- import { resultPictures, withoutDrawnPlaceholders } from "./file-common";
+@@ -21,5 +21,4 @@
  import {
  	bracketed,
 -	capLines,
  	frameInner,
  	frameRows,
- 	PREVIEW_WINDOW_ROWS,
-@@ -93,7 +93,11 @@
- 			commandPrefix && command.startsWith(`${commandPrefix} `) ? command.slice(commandPrefix.length + 1) : command;
+@@ -34,4 +33,5 @@
+ import { shellVizRows } from "./shell-viz";
+ import { toolCommandRows } from "./tool-command";
++import { sourcePreview } from "./tool-preview";
+ 
+ /** A child of `node` by key, searched depth-first. */
+@@ -95,5 +95,7 @@
  		lines = commandLines(theme, body, commandPrefix);
  	}
 -	const inputRows = expanded ? lines : capLines(theme, lines, PREVIEW_WINDOW_ROWS);
 +	const inputRows = expanded
 +		? lines
-+		: sourcePreview(
-+				theme, lines, term.codeMaxLines ?? PREVIEW_WINDOW_ROWS, frameInner(width), term.codeMaxLines === undefined,
-+			);
++		: sourcePreview(theme, lines, term.codeMaxLines ?? PREVIEW_WINDOW_ROWS, frameInner(width), term.codeMaxLines === undefined);
  	const outcome = term.outcome;
  	const title = typeof props.title === "string" ? props.title : "";
- 	let header: string | undefined;
-@@ -103,9 +107,15 @@
- 			: outcome === "success"
+@@ -105,7 +107,17 @@
  				? theme.fg("accent", theme.symbols.symbol("tool.bash"))
  				: statusIcon(cx, outcome === "running" ? "pending" : outcome === "warning" ? "warning" : "error");
 -		const line: StatusLine = { glyph, title, ...(term.intent ? { description: term.intent } : {}) };
@@ -79,46 +90,31 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/bash.ts b/packages/coding
  		header = statusLine(theme, line);
 -	} else if (term.intent) header = statusLine(theme, { title: term.intent, titleColor: "muted" });
 +	} else if (term.intent || term.stateLabel) {
-+		header = statusLine(theme, { title: term.intent ?? term.stateLabel!, titleColor: "muted", ...(term.intent && term.stateLabel ? { meta: [term.stateLabel] } : {}) });
++		header = statusLine(theme, {
++			title: term.intent ?? term.stateLabel!,
++			titleColor: "muted",
++			...(term.intent && term.stateLabel ? { meta: [term.stateLabel] } : {}),
++		});
 +	}
  
  	// Rows naming the call when the frame is cut (headAndTail): the titled edge, else the bare edge and the command.
- 	const tags: (string | undefined)[] = [];
 diff --git a/packages/coding-agent/src/ui/styles/tools/code-cell.ts b/packages/coding-agent/src/ui/styles/tools/code-cell.ts
 --- a/packages/coding-agent/src/ui/styles/tools/code-cell.ts
 +++ b/packages/coding-agent/src/ui/styles/tools/code-cell.ts
-@@ -5,11 +5,13 @@
-  * Shared by the read and eval looks.
-  */
- import { formatDuration } from "@oh-my-pi/pi-utils";
-+import { LRUCache } from "@oh-my-pi/pi-utils/lru";
- import type { PaintContext } from "@oh-my-pi/pi-tui/term/paint";
- import { highlightCode } from "@oh-my-pi/pi-tui/text/highlight";
- import { replaceTabs } from "@oh-my-pi/pi-tui/text/width";
+@@ -11,4 +11,5 @@
  import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
  import { expandHint, frameInner, frameRows, hangingWrap, statusIcon } from "./frame";
 +import { moreLines, sourcePreview } from "./tool-preview";
  
  /** A cell's state. */
- export type CellStatus = "pending" | "running" | "warning" | "complete" | "error";
-@@ -25,9 +27,14 @@
- 	readonly status?: CellStatus;
+@@ -26,4 +27,6 @@
  	readonly duration?: number;
  	readonly output?: string;
 +	/** Already styled output rows with their own preview cap */
 +	readonly outputRows?: readonly string[];
  	readonly outputMaxLines?: number;
-+	/** Maximum wrapped source rows when collapsed */
  	readonly codeMaxLines?: number;
--	/** Show the last `codeMaxLines` rows (the streaming edge) under an `… N earlier lines` marker. */
-+	/** Stable display cell used to reuse source rows across clock ticks */
-+	readonly sourceKey?: object;
-+	/** Follow the streaming edge instead of showing the first source rows */
- 	readonly codeTail?: boolean;
- 	readonly expanded: boolean;
- 	/** Lead the head with the language icon. */
-@@ -50,10 +57,6 @@
- 	return normalized.includes("\x1b[") ? normalized : theme.fg("toolOutput", normalized);
+@@ -51,8 +54,4 @@
  }
  
 -function moreLines(count: number): string {
@@ -127,82 +123,62 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/code-cell.ts b/packages/c
 -
  /** The cell's head: language icon, status (with its word while active), `[i/n]`, title; and the duration meta. */
  export function cellHead(cx: PaintContext, cell: Omit<CodeCell, "code" | "expanded">): string {
- 	const theme = cx.theme;
-@@ -122,14 +125,43 @@
- 	return [...shown, theme.fg("dim", `${moreLines(hidden)} ${expandHint(theme)}`)];
- }
- 
--/** The source rows of a code cell at the frame's inner width. */
--export function codeCellLines(cx: PaintContext, cell: CodeCell, width: number): string[] {
-+interface CellSourceMemo {
-+	readonly theme: Theme;
-+	readonly width: number;
-+	readonly cell: Pick<CodeCell, "code" | "language" | "expanded" | "codeMaxLines" | "codeTail" | "codeStartLine" | "codeLineNumbers">;
-+	readonly rows: readonly string[];
-+}
-+
-+const sourceMemos = new LRUCache<object, CellSourceMemo>({
-+	max: 128,
-+	maxSize: 1024 * 1024,
-+	sizeCalculation: memo => memo.rows.reduce((size, row) => size + row.length, memo.cell.code.length + 1),
-+});
-+
-+/** The source rows of a code cell at the frame's inner width */
-+export function codeCellLines(cx: PaintContext, cell: CodeCell, width: number): readonly string[] {
- 	const theme = cx.theme;
-+	const key = cell.sourceKey;
-+	const memo = key && sourceMemos.get(key);
-+	if (memo?.theme === theme && memo.width === width && memo.cell.expanded === cell.expanded &&
-+		memo.cell.code === cell.code && memo.cell.language === cell.language &&
-+		memo.cell.codeMaxLines === cell.codeMaxLines && memo.cell.codeTail === cell.codeTail &&
-+		memo.cell.codeStartLine === cell.codeStartLine && memo.cell.codeLineNumbers === cell.codeLineNumbers
-+	) return memo.rows;
-+	const rows = renderCellSource(theme, cell, width);
-+	if (key) {
-+		const { code, language, expanded, codeMaxLines, codeTail, codeStartLine, codeLineNumbers } = cell;
-+		sourceMemos.set(key, { theme, width, cell: { code, language, expanded, codeMaxLines, codeTail, codeStartLine, codeLineNumbers }, rows });
-+	}
-+	return rows;
-+}
-+
-+function renderCellSource(theme: Theme, cell: CodeCell, width: number): string[] {
- 	const codeMax = cell.codeMaxLines ?? 12;
- 	const raw = terminalLines(replaceTabs(cell.code ?? ""));
+@@ -130,7 +129,9 @@
  	const shownCount = cell.expanded ? raw.length : Math.min(raw.length, codeMax);
  	const hidden = raw.length - shownCount;
 -	const tail = cell.codeTail === true && !cell.expanded && hidden > 0;
 +	const tail = cell.codeTail === true && !cell.expanded;
  	const start = tail ? raw.length - shownCount : 0;
- 	const code = highlightCode(raw.slice(start, start + shownCount).join("\n"), cell.language, theme);
+-	const code = highlightCode(raw.slice(start, start + shownCount).join("\n"), cell.language, theme);
++	// highlightCode already caches by theme and source; expansion hints depend on live keybindings
++	const shown = hidden ? raw.slice(start, start + shownCount) : raw;
++	const code = highlightCode(shown.join("\n"), cell.language, theme);
  	let numbers: readonly (number | null)[] | undefined;
-@@ -150,19 +182,14 @@
+ 	if (cell.codeLineNumbers) numbers = cell.codeLineNumbers.slice(start, start + shownCount);
+@@ -143,6 +144,7 @@
+ 		if (max > 0) gutter = Math.max(2, String(max).length);
+ 	}
+-	const lines: string[] = [];
++	let lines = code;
+ 	if (gutter > 0 && numbers) {
++		lines = [];
+ 		for (let i = 0; i < code.length; i++) {
+ 			const n = numbers[i];
+@@ -150,12 +152,8 @@
  			lines.push(...hangingWrap(theme.fg("dim", `${label} `), " ".repeat(gutter + 1), code[i]!, frameInner(width)));
  		}
- 	} else lines.push(...code);
+-	} else lines.push(...code);
 -	if (hidden > 0) {
 -		const pad = gutter > 0 ? " ".repeat(gutter + 1) : "";
 -		const hint = cell.expanded ? "" : ` ${expandHint(theme)}`;
 -		if (tail) lines.unshift(theme.fg("dim", `${pad}… ${hidden} earlier ${hidden === 1 ? "line" : "lines"}${hint}`));
 -		else lines.push(theme.fg("dim", `${pad}${moreLines(hidden)}${hint}`));
--	}
+ 	}
 -	return lines;
 +	if (cell.expanded) return lines;
-+	return sourcePreview(theme, lines, codeMax, frameInner(width), tail, hidden, gutter > 0 ? " ".repeat(gutter + 1) : "");
++	const pad = gutter > 0 ? " ".repeat(gutter + 1) : "";
++	return sourcePreview(theme, lines, codeMax, frameInner(width), tail, hidden, pad);
  }
  
- /** A framed code cell at `width`. */
+@@ -163,5 +161,5 @@
  export function codeCellRows(cx: PaintContext, cell: CodeCell, width: number): string[] {
  	const theme = cx.theme;
 -	const output = cellOutputLines(theme, cell.output, cell.expanded, cell.outputMaxLines ?? 6);
 +	const output = cell.outputRows ?? cellOutputLines(theme, cell.output, cell.expanded, cell.outputMaxLines ?? 6);
  	const sections: { label?: string; lines: readonly string[] }[] = [{ lines: codeCellLines(cx, cell, width) }];
  	if (output.length > 0) sections.push({ label: theme.fg("toolTitle", "Output"), lines: output });
- 	return frameRows(theme, width, { head: cellHead(cx, cell), sections, ...cellFrame(cell.status) });
 diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding-agent/src/ui/styles/tools/eval.ts
 --- a/packages/coding-agent/src/ui/styles/tools/eval.ts
 +++ b/packages/coding-agent/src/ui/styles/tools/eval.ts
-@@ -24,13 +24,14 @@
- import { FEED_MODEL_BADGE_WIDTH, isFeedModelBadgeEnabled } from "../../../utils/render-utils";
+@@ -12,6 +12,6 @@
+ import type { UiNode } from "@oh-my-pi/pi-tui";
+ import type { Block, PaintContext } from "@oh-my-pi/pi-tui/term/paint";
++import { ansiLines } from "@oh-my-pi/pi-tui/term/painters/ansi";
+ import { jsonRows } from "@oh-my-pi/pi-tui/term/painters/json";
+-import { spinnerIndex } from "@oh-my-pi/pi-tui/term/painters/spinner";
+ import { renderMarkdown } from "@oh-my-pi/pi-tui/text/markdown/index";
+ import { replaceTabs, truncate, visibleWidth, wrap } from "@oh-my-pi/pi-tui/text/width";
+@@ -25,11 +25,12 @@
  import { expandKeyLabel } from "../../keys/hints";
  import { feedModel } from "../../tools/agent-common";
 -import { type EvalTerm, type EvalTermCell, highlightLanguage } from "../../tools/eval";
@@ -211,23 +187,20 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
  import { styledModelBadge } from "./agent-common";
  import { resultPictures, withoutDrawnPlaceholders } from "./file-common";
  import { codeCellRows } from "./code-cell";
- import { bracketed, COLLAPSED_JSON, EXPANDED_JSON, frameInner, PREVIEW_WINDOW_ROWS } from "./frame";
+-import { bracketed, COLLAPSED_JSON, EXPANDED_JSON, frameInner, PREVIEW_WINDOW_ROWS, toolIcon } from "./frame";
++import { bracketed, COLLAPSED_JSON, EXPANDED_JSON, frameInner, PREVIEW_WINDOW_ROWS, statusIcon, toolIcon } from "./frame";
  import { defineToolLook, isExpanded, toolProps } from "./look";
 +import { visualWindow } from "./tool-preview";
  
  /** Status lines a collapsed cell shows. */
- const COLLAPSED_STATUS = 3;
-@@ -57,7 +58,7 @@
-  * facts), plus, expanded, the names it listed and the start of the text it
+@@ -58,5 +59,5 @@
   * returned.
   */
 -function statusEventLines(theme: Theme, event: EvalStatusEvent, expanded: boolean): string[] {
 +export function statusEventLines(theme: Theme, event: EvalStatusEvent, expanded: boolean): string[] {
  	const face = statusFace(event);
- 	const glyph = theme.symbols.icon(face.icon) || theme.symbols.icon("icon.extensionTool");
- 	let line = `${theme.fg(face.failed ? "error" : "muted", glyph)} ${theme.fg(face.heading ? "accent" : face.failed ? "warning" : "muted", face.verb)}`;
-@@ -110,20 +111,6 @@
- 	return rows;
+ 	const glyph = toolIcon(theme, face.icon);
+@@ -111,18 +112,4 @@
  }
  
 -/** Wrap rows at `width` and keep the last `limit` visual rows; the skipped count. */
@@ -246,72 +219,74 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
 -
  /** A cell's output rows (text in the output or error color, views as trees / Markdown), tail-capped while collapsed. */
  function cellOutputRows(
- 	theme: Theme,
-@@ -131,10 +118,12 @@
- 	expanded: boolean,
+@@ -132,10 +119,11 @@
  	previewLines: number,
  	width: number,
 +	presentation: EvalRendererOptions | undefined,
  ): { rows: string[]; hidden: number } {
  	const output = cell.output;
  	if (!output) return { rows: [], hidden: 0 };
- 	const inner = frameInner(width);
-+	const full = expanded || (cell.status === "error" && presentation?.expandErrors === true);
- 	const style = (line: string): string =>
- 		theme.fg(cell.status === "error" ? "error" : "toolOutput", replaceTabs(line));
+-	const inner = frameInner(width);
+-	const style = (line: string): string =>
+-		theme.fg(cell.status === "error" ? "error" : "toolOutput", replaceTabs(line));
++	const inner = Math.max(1, frameInner(width));
++	if (cell.status === "error" && presentation?.expandErrors) expanded = true;
++	const color = cell.status === "error" ? "error" : "toolOutput";
  	const parts = splitAroundViews(
-@@ -150,15 +139,19 @@
- 			}
- 			const view = part.view;
- 			if (view.kind === "json") {
+ 		output,
+@@ -143,33 +131,29 @@
+ 	);
+ 	const lines: string[] = [];
+-	if (parts.some(part => part.kind === "view")) {
+-		for (const part of parts) {
+-			if (part.kind === "text") {
+-				for (const line of part.text.split("\n")) lines.push(style(line));
+-				continue;
+-			}
+-			const view = part.view;
+-			if (view.kind === "json") {
 -				const tree = jsonRows(theme, view.value, expanded ? EXPANDED_JSON : COLLAPSED_JSON);
-+				const tree = jsonRows(theme, view.value, full ? EXPANDED_JSON : COLLAPSED_JSON);
- 				lines.push(...tree.rows);
- 				if (tree.cut) lines.push(theme.fg("dim", "…"));
- 			} else if (view.kind === "markdown") lines.push(...renderMarkdown(view.text, inner, { theme }));
+-				lines.push(...tree.rows);
+-				if (tree.cut) lines.push(theme.fg("dim", "…"));
+-			} else if (view.kind === "markdown") lines.push(...renderMarkdown(view.text, inner, { theme }));
++	let head = false;
++	for (const part of parts) {
++		if (part.kind === "text") {
++			for (const line of ansiLines(part.text)) lines.push(theme.fg(color, line));
++			continue;
  		}
- 	} else for (const line of output.split("\n")) lines.push(style(line));
--	if (expanded) return { rows: lines, hidden: 0 };
+-	} else for (const line of output.split("\n")) lines.push(style(line));
++		const view = part.view;
++		if (view.kind === "json") {
++			head = cell.status !== "error" && presentation?.structuredHead === true;
++			const tree = jsonRows(theme, view.value, expanded ? EXPANDED_JSON : COLLAPSED_JSON);
++			lines.push(...tree.rows);
++			if (tree.cut) lines.push(theme.fg("dim", "…"));
++		} else if (view.kind === "markdown") lines.push(...renderMarkdown(view.text, inner, { theme }));
++	}
+ 	if (expanded) return { rows: lines, hidden: 0 };
 -	const tail = visualTail(lines, previewLines, inner);
 -	return { rows: tail.rows, hidden: tail.skipped };
-+	if (full) return { rows: lines, hidden: 0 };
-+	const head =
-+		cell.status !== "error" &&
-+		presentation?.structuredHead === true &&
-+		parts.some(part => part.kind === "view" && part.view.kind === "json");
 +	const preview = visualWindow(lines, previewLines, inner, head);
 +	return { rows: preview.rows, hidden: preview.skipped };
  }
  
- /** The spinner (or the still running glyph) in the accent color. */
-@@ -166,11 +159,23 @@
- 	const theme = cx.theme;
- 	if (cx.spinnerInterval === 0) return theme.fg("accent", theme.symbols.symbol("status.running"));
- 	const frames = theme.symbols.spinnerFrames;
+-/** The spinner (or the still running glyph) in the accent color. */
+-function runningGlyph(cx: PaintContext): string {
+-	const theme = cx.theme;
+-	if (cx.spinnerInterval === 0) return theme.fg("accent", theme.symbols.symbol("status.running"));
+-	const frames = theme.symbols.spinnerFrames;
 -	return theme.fg("accent", frames[spinnerIndex(cx, frames.length)]!);
-+	return theme.fg("accent", frames[spinnerIndex(cx, frames.length)] ?? theme.symbols.symbol("status.running"));
++export function agentEventStatus(value: unknown) {
++	return value === "pending" || value === "completed" || value === "failed" || value === "aborted" ? value : "running";
  }
  
-+export function agentEventStatus(value: unknown): "pending" | "running" | "completed" | "failed" | "aborted" {
-+	switch (value) {
-+		case "pending":
-+		case "completed":
-+		case "failed":
-+		case "aborted":
-+			return value;
-+		default:
-+			return "running";
-+	}
-+}
-+
  /** `agent()` progress rows under a cell. */
 -function agentRows(cx: PaintContext, events: readonly EvalStatusEvent[], width: number): string[] {
 +export function agentRows(cx: PaintContext, events: readonly EvalStatusEvent[], width: number): string[] {
  	const theme = cx.theme;
  	const symbol = (key: string): string => theme.symbols.symbol(key);
- 	const rows: string[] = [];
-@@ -178,8 +183,7 @@
- 		const last = i === events.length - 1;
+@@ -179,6 +163,5 @@
  		const prefix = theme.fg("dim", last ? symbol("tree.last") : symbol("tree.branch"));
  		const cont = last ? "   " : `${theme.fg("dim", symbol("tree.vertical"))}  `;
 -		const raw = typeof event.status === "string" ? event.status : "running";
@@ -319,30 +294,30 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
 +		const status = agentEventStatus(event.status);
  		const text = (key: string): string | undefined => {
  			const value = event[key];
- 			return typeof value === "string" && value.length > 0 ? value : undefined;
-@@ -292,6 +296,8 @@
- 	const width = cx.width;
+@@ -193,5 +176,5 @@
+ 				? theme.fg("accent", symbol("tool.eval"))
+ 				: status === "running"
+-					? runningGlyph(cx)
++					? statusIcon(cx, "running")
+ 					: status === "failed"
+ 						? theme.fg("error", symbol("status.error"))
+@@ -293,4 +276,6 @@
  	const expanded = term.cellsExpanded ?? isExpanded(props);
  	const cells = term.cells;
 +	const presentation = term.presentation;
 +	const renderer = term.statusRenderer;
  	if (term.phase === "call") {
  		if (cells.length === 0)
- 			return {
-@@ -311,8 +317,9 @@
- 						total: cells.length,
+@@ -312,6 +297,6 @@
  						...(cell.title !== undefined ? { title: cell.title } : {}),
  						status: props.status === "cancelled" || cx.spinnerInterval === 0 ? "pending" : "running",
 -						codeTail: true,
 -						codeMaxLines: PREVIEW_WINDOW_ROWS,
-+						sourceKey: cell,
 +						codeTail: presentation?.codeTail ?? true,
 +						codeMaxLines: presentation?.codeMaxLines ?? PREVIEW_WINDOW_ROWS,
  						expanded,
  					},
- 					width,
-@@ -326,13 +333,19 @@
- 	if (term.phase === "cells") {
+@@ -327,11 +312,17 @@
  		const rows: string[] = [];
  		cells.forEach((cell, i) => {
 -			const status = statusRows(theme, cell.events ?? [], expanded, cell.elided);
@@ -366,23 +341,18 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
 +				if (!renderer && lines.length > 0) lines.push(theme.fg("dim", "Status"));
  				lines.push(...status);
  			}
- 			rows.push(
-@@ -347,9 +360,10 @@
- 						...(cell.title !== undefined ? { title: cell.title } : {}),
+@@ -348,7 +339,7 @@
  						...(cell.status ? { status: cell.status } : {}),
  						...(cell.durationMs !== undefined ? { duration: cell.durationMs } : {}),
 -						...(lines.length > 0 ? { output: lines.join("\n"), outputMaxLines: lines.length } : {}),
 -						codeTail: true,
 -						codeMaxLines: PREVIEW_WINDOW_ROWS,
 +						outputRows: lines,
-+						sourceKey: cell,
 +						codeTail: presentation?.codeTail ?? true,
 +						codeMaxLines: presentation?.codeMaxLines ?? PREVIEW_WINDOW_ROWS,
  						expanded,
  					},
- 					width,
-@@ -365,17 +379,20 @@
- 		props.term?.imageLinks,
+@@ -366,27 +357,26 @@
  		resultPictures(node, cx).length,
  	).trimEnd();
 -	const status = statusRows(theme, term.events ?? [], expanded, term.elided);
@@ -394,50 +364,63 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/eval.ts b/packages/coding
 +	const statusBlock = !renderer && status.length > 0 ? [theme.fg("dim", "Status"), ...status] : status;
  	if (!output && status.length === 0) return { rows: notes.length > 0 ? wrap(notes.join("\n"), width) : [] };
 -	if (!output || expanded) {
+-		const styled = output ? output.split("\n").map(line => theme.fg("toolOutput", line)) : [];
++	const styled = output ? ansiLines(output).map(line => theme.fg(term.isError ? "error" : "toolOutput", line)) : [];
 +	if (!output || expanded || (term.isError && presentation?.expandErrors)) {
- 		const styled = output ? output.split("\n").map(line => theme.fg("toolOutput", line)) : [];
  		return {
  			rows: wrap([...styled, ...statusBlock, ...notes].join("\n"), width),
  		};
  	}
- 	const styled = output.split("\n").map(line => theme.fg("toolOutput", line));
+-	const styled = output.split("\n").map(line => theme.fg("toolOutput", line));
 -	const tail = visualTail(["", ...styled], previewLines, width);
-+	const tail = visualWindow(["", ...styled], previewLines, width);
- 	const rows: string[] = [];
+-	const rows: string[] = [];
++	const tail = visualWindow(styled, previewLines, width);
++	const rows = [""];
  	if (tail.skipped > 0) {
- 		rows.push(
+-		rows.push(
+-			"",
+-			truncate(
+-				theme.fg(
+-					"dim",
+-					`… (${tail.skipped} earlier lines, showing ${tail.rows.length} of ${tail.skipped + tail.rows.length}) (${expandKeyLabel(theme)} to expand)`,
+-				),
+-				width,
+-			),
+-		);
++		const hint =
++			presentation?.outputDisclosure?.(tail.skipped, theme) ??
++			theme.fg(
++				"dim",
++				`… (${tail.skipped} earlier lines, showing ${tail.rows.length} of ${tail.skipped + tail.rows.length}) (${expandKeyLabel(theme)} to expand)`,
++			);
++		rows.push(truncate(hint, width));
+ 	}
+ 	rows.push(...tail.rows);
 diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent/src/ui/tools/bash.tsx
 --- a/packages/coding-agent/src/ui/tools/bash.tsx
 +++ b/packages/coding-agent/src/ui/tools/bash.tsx
-@@ -22,7 +22,7 @@
- import { resultText } from "./default";
+@@ -23,5 +23,5 @@
  import type { ToolHead, ToolPresenter, ToolResult, ToolView, ToolViewState } from "./contract";
  import { registerToolPresenter } from "./registry";
 -import { type ToolCommandDispatch, ToolCommandNode, type ToolCommandResolver } from "./tool-command";
 +import { toolCommandLabel, type ToolCommandDispatch, ToolCommandNode, type ToolCommandResolver } from "./tool-command";
  import {
  	displayWorkdir,
- 	formatMinimized,
-@@ -50,7 +50,7 @@
- 	readonly timedOut?: boolean;
+@@ -51,5 +51,5 @@
  	readonly cwd?: string;
  	readonly cdSeparator?: ";";
 -	readonly toolCommands?: readonly ToolCommandDispatch[];
 +	readonly toolCommands?: readonly (ToolCommandDispatch & { queued?: true })[];
  	/** What the run did through the shell's filesystem. */
  	readonly access?: BashAccess;
- 	/** Files the run changed, as `edit` (existed before) and `write` (created) dispatches. */
-@@ -142,6 +142,8 @@
- 	readonly previewLines?: number;
+@@ -143,4 +143,6 @@
  	/** The whole call was one tool command, whose card stands for the output. */
  	readonly sole?: boolean;
 +	readonly codeMaxLines?: number;
 +	readonly stateLabel?: string;
  }
  
- /** How a shell-like tool's args map to a command line. */
-@@ -154,6 +156,24 @@
- 	readonly header: boolean;
+@@ -155,4 +157,22 @@
  }
  
 +/** Display choices shared by shell-like tools on both surfaces */
@@ -460,31 +443,21 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
 +
  /** Collapsed output rows of a shell result. */
  const DEFAULT_PREVIEW_LINES = 10;
- 
-@@ -273,10 +293,11 @@
- 	cancelled: boolean,
- 	frozen: boolean,
- ): RunState {
--	if (cancelled) return "cancelled";
-+	if (cancelled || details?.async?.state === "cancelled") return "cancelled";
- 	if (details?.async?.state === "running" && (!frozen || (!isError && details.exitCode === undefined))) {
- 		return "background";
- 	}
-+	if (details?.async?.state === "failed") return details.timedOut ? "timed-out" : "failed";
+@@ -280,5 +300,5 @@
  	if (isPartial) return "running";
  	if (details?.timedOut === true) return "timed-out";
- 	if (isError || (details?.exitCode !== undefined && details.exitCode !== 0)) return "failed";
-@@ -317,6 +338,8 @@
- 	contextTimeout: number | undefined,
+-	if (isError || (details?.exitCode !== undefined && details.exitCode !== 0)) return "failed";
++	if (isError) return "failed";
+ 	return "done";
+ }
+@@ -318,4 +338,6 @@
  	artifactId: string | undefined,
  	isError: boolean,
 +	expanded: boolean,
 +	policy: ShellRendererPolicy | undefined,
  ): BashStat[] {
  	const stats: BashStat[] = [];
- 	if (details?.access) stats.push({ text: details.access });
-@@ -324,7 +347,9 @@
- 	if (omitted) stats.push({ text: omitted });
+@@ -325,5 +347,7 @@
  	if (details?.async?.state === "running") stats.push({ icon: "icon.job", text: details.async.jobId });
  	const service = details?.service;
 -	if (service) {
@@ -493,9 +466,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
 +	} else if (service) {
  		stats.push({ icon: "icon.server", text: service.name });
  		stats.push({ icon: serviceStateIcon(service.state), text: service.state });
- 		stats.push(
-@@ -336,8 +361,9 @@
- 		);
+@@ -337,6 +361,7 @@
  		if (service.pid !== undefined) stats.push({ icon: "icon.pid", iconSeparator: "", text: String(service.pid) });
  	}
 -	const timeoutDisabled = details?.timeoutDisabled === true || contextTimeout === 0;
@@ -505,9 +476,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
 +	const timeoutSeconds = timeoutDisabled || !showTimeout ? undefined : (details?.timeoutSeconds ?? contextTimeout);
  	let timeoutLabel: string | undefined;
  	if (timeoutDisabled) timeoutLabel = "disabled";
- 	else if (typeof timeoutSeconds === "number") {
-@@ -366,11 +392,18 @@
- }
+@@ -367,9 +392,16 @@
  
  /** The run box's quiet foot facts. */
 -function footFacts(details: BashDetails | undefined, artifactId: string | undefined, live: boolean): string[] {
@@ -526,34 +495,26 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
 +	else if (service) {
  		facts.push(`Service ${service.name}`, service.state);
  		facts.push(service.ready ? "ready" : service.timedOut ? "ready timed out" : "not ready");
- 		if (service.pid !== undefined) facts.push(`PID ${service.pid}`);
-@@ -432,6 +465,7 @@
- 	readonly liveOrigin: boolean;
+@@ -433,4 +465,5 @@
  	readonly stream?: boolean;
  	readonly cwd?: string;
 +	readonly previewLines?: number | false;
  }): JSXNode {
  	const step = props.context.shellStep;
- 	const onEvent = props.context.shellEvent;
-@@ -445,7 +479,7 @@
- 			liveOrigin={props.liveOrigin}
+@@ -446,5 +479,5 @@
  			stream={props.stream}
  			cwd={props.cwd}
 -			preview={{ lines: RUN_INPUT_PREVIEW_LINES }}
 +			preview={props.previewLines === false ? undefined : { lines: props.previewLines ?? RUN_INPUT_PREVIEW_LINES }}
  			steps={step ? true : undefined}
  			focus={step?.focus}
- 			{...(onEvent
-@@ -476,6 +510,7 @@
- 		merge: true,
+@@ -477,4 +510,5 @@
  		inline: true,
  		call(args, state): ToolView {
 +			const policy = shellRendererPolicy;
  			const cmd = line(args);
  			const started = state.executionStarted;
- 			const shell = state.renderContext as ShellContext | undefined;
-@@ -488,11 +523,12 @@
- 							<ShellInput
+@@ -489,9 +523,10 @@
  								context={shell!}
  								presentation={presentation}
 +								previewLines={policy?.shellPreviewLines}
@@ -565,58 +526,68 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
 +							<RunInput source={cmd.text} role="omp.tool.bash.command" lang="bash" wrap previewLines={policy?.codeMaxLines} />
  						)}
  						{started && <RunFoot state={state.cancelled ? "cancelled" : "running"} elapsedMs={state.elapsedMs} />}
- 					</RunBox>
-@@ -503,14 +539,17 @@
- 					look: "bash",
+@@ -504,4 +539,6 @@
  					prefix: cmd.prefix,
  					header: config.header,
 +					codeMaxLines: policy?.codeMaxLines,
 +					stateLabel: policy?.stateLabel?.(state.cancelled ? "cancelled" : started ? "running" : "queued"),
  					...(callIntent(args) ? { intent: callIntent(args) } : {}),
  				} satisfies BashTerm,
- 			};
+@@ -509,8 +546,13 @@
  		},
  		result(result: ToolResult<BashDetails>, state: ToolViewState, args?: TArgs): ToolView {
 +			const policy = shellRendererPolicy;
  			const details = result.details;
  			const context = state.renderContext as BashRenderContext | undefined;
 -			const isError = result.isError === true;
-+			const isError = result.isError === true || (details?.exitCode !== undefined && details.exitCode !== 0);
- 			const live = state.isPartial && !state.cancelled;
+-			const live = state.isPartial && !state.cancelled;
++			// A job's final progress event can precede the outer tool's settled result
++			const job = details?.async?.state;
++			const isError =
++				result.isError === true || job === "failed" || (details?.exitCode !== undefined && details.exitCode !== 0);
++			const cancelled = state.cancelled === true || job === "cancelled";
++			const live = state.isPartial && !cancelled && !context?.frozen && (job === undefined || job === "running");
  			const raw = context?.output ?? resultText(result);
  			const stripped = stripNotices(raw, details);
-@@ -518,7 +557,7 @@
- 			const expanded = context?.expanded ?? state.expanded;
+@@ -519,5 +561,5 @@
  			const showingFull = expanded && context?.isFullOutput === true;
  			const cmd = line(args);
 -			const previewLines = context?.previewLines ?? DEFAULT_PREVIEW_LINES;
 +			const previewLines = policy?.previewLines ?? context?.previewLines ?? DEFAULT_PREVIEW_LINES;
  			const shell = state.renderContext as ShellContext | undefined;
  			const presentation = shell?.shellPresentation;
- 			// The traced script is the command after the executor hoisted any leading `cd`,
-@@ -538,7 +577,14 @@
+@@ -528,6 +570,6 @@
+ 			const prefix = ranIn ? line(args, ranIn).prefix : cmd.prefix;
+ 			const frozen =
+-				state.cancelled === true || context?.frozen === true || (context?.frozen !== false && !state.isPartial);
+-			const runStateValue = runState(details, isError, live, state.cancelled === true, frozen);
++				cancelled || context?.frozen === true || (context?.frozen !== false && !state.isPartial);
++			const runStateValue = runState(details, isError, live, cancelled, frozen);
+ 			const elapsedMs = live
+ 				? state.elapsedMs
+@@ -538,6 +580,13 @@
  			const dispatches = details?.toolCommands ?? [];
  			const only = dispatches.length === 1 ? dispatches[0] : undefined;
- 			const sole = only?.mode === "execute" && isSoleInvocation(config.command(args), only.tool);
-+			if (sole && only.queued && only.args && live && policy?.queued) {
+-			const sole = only?.mode === "execute" && isSoleInvocation(config.command(args), only.tool);
++			const single = only?.mode === "execute" && isSoleInvocation(config.command(args), only.tool);
++			if (single && only.queued && only.args && live && policy?.queued) {
 +				const label = toolCommandLabel(only.tool, context?.resolveToolCommandMounted?.(only.tool));
 +				const queued = policy.queued(label, only.args);
 +				if (queued) return queued;
 +			}
-+			const showInnerOutput = sole && !only.queued;
++			const sole = single && !only.queued;
  			const commandNodes = dispatches.map((dispatch, index) => {
 +				if (dispatch.queued) return undefined;
  				const running = live && index === dispatches.length - 1;
  				const nested: ToolViewState = {
- 					expanded,
-@@ -550,37 +596,38 @@
+@@ -546,5 +595,5 @@
+ 					argsComplete: true,
+ 					executionStarted: true,
+-					...(state.cancelled ? { cancelled: true } : {}),
++					...(cancelled ? { cancelled: true } : {}),
+ 				};
  				return (
- 					<ToolCommandNode
- 						nodeKey={`tool-command-${index}`}
--						input={{ dispatch, ...(sole ? { output } : {}), resolveMounted: context?.resolveToolCommandMounted }}
-+						input={{ dispatch, ...(showInnerOutput ? { output } : {}), resolveMounted: context?.resolveToolCommandMounted }}
- 						state={nested}
- 					/>
+@@ -556,15 +605,17 @@
  				);
  			});
 +			const tone = RUN_BOX_TONE[runStateValue];
@@ -636,12 +607,7 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
 +						<RunInput source={cmd.text} role="omp.tool.bash.command" lang="bash" wrap previewLines={policy?.codeMaxLines} />
  					)}
  					{commandNodes}
--					{!sole && output.trim().length > 0 && (
-+					{!showInnerOutput && output.trim().length > 0 && (
- 						<RunOutput output={output} role="omp.tool.bash.output" previewLines={previewLines} />
- 					)}
- 					<RunFoot
- 						state={runStateValue}
+@@ -576,10 +627,9 @@
  						exitCode={details?.exitCode}
  						elapsedMs={elapsedMs}
 -						facts={footFacts(details, stripped.artifactId, live)}
@@ -653,18 +619,14 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
 -			const timedOut = details?.timedOut === true;
  			const warning = outputNotices(
  				meta ? { ...meta, truncation: showingFull ? undefined : meta.truncation } : undefined,
- 			).join(". ");
-@@ -588,7 +635,7 @@
- 				head: shellHead(config.title(args), cmd.text, callIntent(args), details, !live),
+@@ -589,5 +639,5 @@
  				body,
  				...(details?.access ? { access: details.access } : {}),
 -				...(runStateValue === "timed-out" ? { tone: "warning" as const } : {}),
 +				...(tone ? { tone } : {}),
  				preview: "children",
  				inline: true,
- 				term: {
-@@ -597,20 +644,20 @@
- 					header: config.header,
+@@ -598,14 +648,10 @@
  					...(callIntent(args) ? { intent: callIntent(args) } : {}),
  					result: true,
 -					outcome: live
@@ -675,39 +637,27 @@ diff --git a/packages/coding-agent/src/ui/tools/bash.tsx b/packages/coding-agent
 -								? timedOut
 -									? "warning"
 -									: "error"
-+					outcome: runStateValue === "timed-out" || runStateValue === "cancelled"
-+						? "warning"
-+						: runStateValue === "failed"
-+							? "error"
-+							: live
-+								? "running"
- 								: "success",
+-								: "success",
 -					stats: footerStats(details, context?.timeout, stripped.artifactId, isError),
++					outcome: runStateValue === "cancelled" || tone === "warning"
++						? "warning"
++						: tone === "error" ? "error" : live ? "running" : "success",
 +					stats: footerStats(details, context?.timeout, stripped.artifactId, isError, expanded, policy),
 +					codeMaxLines: policy?.codeMaxLines,
 +					stateLabel: policy?.stateLabel?.(runStateValue),
  					liveClock: live && details?.wallTimeMs === undefined,
  					...(warning ? { warning } : {}),
- 					previewLines,
--					...(sole ? { sole } : {}),
-+					...(showInnerOutput ? { sole: true } : {}),
- 				} satisfies BashTerm,
- 			};
- 		},
 diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent/src/ui/tools/eval.tsx
 --- a/packages/coding-agent/src/ui/tools/eval.tsx
 +++ b/packages/coding-agent/src/ui/tools/eval.tsx
-@@ -11,6 +11,8 @@
-  */
+@@ -12,4 +12,6 @@
  
  import type { JSXNode } from "@oh-my-pi/pi-tui";
 +import type { PaintContext } from "@oh-my-pi/pi-tui/term/paint";
 +import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
  import { replaceTabs } from "@oh-my-pi/pi-tui/text/width";
  import { sanitizeText } from "@oh-my-pi/pi-utils";
- import { splitAroundViews } from "@oh-my-pi/pi-utils/view-split";
-@@ -75,9 +77,34 @@
- 	readonly agents?: readonly EvalStatusEvent[];
+@@ -76,7 +78,32 @@
  }
  
 +/** Status history presentation shared by terminal and native eval views */
@@ -740,9 +690,7 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
 +	readonly isError?: boolean;
  	readonly phase: "call" | "cells" | "output";
  	readonly cells: readonly EvalTermCell[];
- 	/** The viewport context's expansion (over the block's), results only. */
-@@ -370,9 +397,21 @@
- }
+@@ -371,7 +398,19 @@
  
  /** A cell's outputs in print order: text as a following terminal, views in place of their text. */
 -function outputNodes(output: string, views: readonly EvalViewEntry[] | undefined, previewLines: number): JSXNode[] {
@@ -764,17 +712,13 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
 +			return <ansi key={i === 0 ? "output" : `output-${i}`} role="omp.tool.eval.output" text={part.text} />;
  		if (part.kind === "text")
  			return (
- 				<RunOutput
-@@ -387,6 +426,7 @@
- 		if (view.kind === "json") return <json key={`json-${i}`} value={view.value as never} />;
+@@ -388,4 +427,5 @@
  		return <md key={`markdown-${i}`} text={view.text} />;
  	});
 +	return structured ? [<card key="output" variant="bare" preview={{ lines: previewLines }}>{nodes}</card>] : nodes;
  }
  
- function cellState(status: EvalCellResult["status"], frozen: boolean, cancelled: boolean): RunState | undefined {
-@@ -413,7 +453,12 @@
- }
+@@ -414,5 +454,10 @@
  
  /** One cell as one run box; a failed cell tints its box. */
 -function CellBox(props: { readonly cell: CellRun; readonly index: number; readonly total: number }): JSXNode {
@@ -786,9 +730,7 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
 +}): JSXNode {
  	const { cell, index, total } = props;
  	let caption: JSXNode;
- 	if (total > 1) {
-@@ -430,7 +475,8 @@
- 					source={cell.code}
+@@ -431,5 +476,6 @@
  					role="omp.tool.eval.input"
  					lang={highlightLanguage(cell.language)}
 -					wrap={false}
@@ -796,18 +738,14 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
 +					previewLines={props.presentation?.codeMaxLines}
  				/>
  			)}
- 			{cell.outputs}
-@@ -462,7 +508,7 @@
- 	};
+@@ -463,5 +509,5 @@
  }
  
 -function callView(args: EvalArgs, state: ToolViewState): ToolView {
 +function callView(args: EvalArgs, state: ToolViewState, presentation?: EvalRendererOptions): ToolView {
  	const cells = argCells(args);
  	const startFoot: RunFootProps | undefined = state.executionStarted
- 		? {
-@@ -481,26 +527,51 @@
- 				cell={{ ...cell, ...(i === 0 && startFoot ? { foot: startFoot } : {}) }}
+@@ -482,12 +528,19 @@
  				index={i}
  				total={cells.length}
 +				presentation={presentation}
@@ -829,7 +767,7 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
 +): ToolView {
  	const details = result.details;
  	const context = state.renderContext as EvalRenderContext | undefined;
- 	const cancelled = state.cancelled === true;
+@@ -495,5 +548,20 @@
  	const frozen = cancelled || context?.frozen === true;
  	const expanded = context?.expanded ?? state.expanded;
 -	const previewLines = context?.previewLines ?? DEFAULT_PREVIEW_LINES;
@@ -839,9 +777,9 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
 +		const events = log.statusEvents;
 +		const active = (event: EvalStatusEvent): boolean =>
 +			event.op === "agent" && (event.status === "running" || event.status === "pending");
-+		if (!statusRenderer || !frozen || !events?.some(active)) return log;
++		if (!frozen || !events?.some(active)) return log;
 +		return {
-+			...log,
++			statusEventsElided: log.statusEventsElided,
 +			statusEvents: events.map(event =>
 +				active(event) ? { ...event, status: cancelled ? "aborted" : "completed" } : event,
 +			),
@@ -851,8 +789,7 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
 +		statusRenderer ? statusRenderer.describe(log, expanded) : <StatusSection log={log} expanded={expanded} />;
  	const changesOmitted =
  		typeof details?.changesOmitted === "number" && details.changesOmitted > 0 ? details.changesOmitted : undefined;
- 	const facts = details?.notice ? [details.notice] : [];
- 	if (changesOmitted) facts.push(formatChangesOmitted(changesOmitted));
+@@ -502,4 +570,7 @@
  	const callFacts = { facts, meta: details?.meta };
  	const shared = {
 +		presentation,
@@ -860,23 +797,32 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
 +		isError,
  		cellsExpanded: expanded,
  		previewLines,
- 		...(typeof context?.timeout === "number" ? { timeout: context.timeout } : {}),
-@@ -515,8 +586,13 @@
- 		const states = cellResults.map(cell => cellState(cell.status, frozen, cancelled));
+@@ -516,6 +587,24 @@
  		const factsIndex = states.findLastIndex(value => value !== undefined);
  		let earlierMs = 0;
-+		const display = cellResults.map((cell, i) => ({
-+			code: formatEvalCodeForDisplay(cell.code, languages[i]!),
-+			log: history(cell),
-+		}));
++		const cells: EvalTermCell[] = [];
  		const boxes = cellResults.map((cell, i) => {
  			const language = languages[i]!;
-+			const { code, log } = display[i]!;
++			const code = formatEvalCodeForDisplay(cell.code, language);
++			const log = history(cell);
++			const events = log.statusEvents ?? [];
++			const agents = statusRenderer ? undefined : events.filter(event => event.op === "agent");
++			const status = cell.status === "running" && frozen ? (cancelled ? "pending" : "complete") : cell.status;
++			cells.push({
++				language,
++				code,
++				...(cell.title !== undefined ? { title: cell.title } : {}),
++				status,
++				...(cell.durationMs !== undefined ? { durationMs: cell.durationMs } : {}),
++				output: cell.output,
++				...(cell.views ? { views: cell.views } : {}),
++				events: agents?.length ? events.filter(event => event.op !== "agent") : events,
++				...(cell.statusEventsElided ? { elided: cell.statusEventsElided } : {}),
++				agents,
++			});
  			const cellStateValue = states[i];
  			const elapsedMs =
- 				cellStateValue === "running" || cellStateValue === "cancelled"
-@@ -529,11 +605,11 @@
- 				<CellBox
+@@ -530,9 +619,9 @@
  					cell={{
  						language,
 -						code: formatEvalCodeForDisplay(cell.code, language),
@@ -890,35 +836,37 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
 +						agentRows: statusRenderer ? undefined : <AgentSection log={log} frozen={frozen} cancelled={cancelled} />,
  						...(cellStateValue
  							? {
- 									foot: {
-@@ -547,12 +623,14 @@
- 					}}
+@@ -548,28 +637,8 @@
  					index={i}
  					total={cellResults.length}
 +					presentation={presentation}
  				/>
  			);
  		});
- 		const cells: EvalTermCell[] = cellResults.map((cell, i) => {
+-		const cells: EvalTermCell[] = cellResults.map((cell, i) => {
 -			const events = cell.statusEvents ?? [];
 -			const agents = events
-+			const { code, log } = display[i]!;
-+			const events = log.statusEvents ?? [];
-+			const agents = statusRenderer ? [] : events
- 				.filter(event => event.op === "agent")
- 				.map(event =>
- 					frozen && event.status === "running" ? { ...event, status: cancelled ? "aborted" : "completed" } : event,
-@@ -560,7 +638,7 @@
- 			const status = cell.status === "running" && frozen ? (cancelled ? "pending" : "complete") : cell.status;
- 			return {
- 				language: languages[i]!,
+-				.filter(event => event.op === "agent")
+-				.map(event =>
+-					frozen && event.status === "running" ? { ...event, status: cancelled ? "aborted" : "completed" } : event,
+-				);
+-			const status = cell.status === "running" && frozen ? (cancelled ? "pending" : "complete") : cell.status;
+-			return {
+-				language: languages[i]!,
 -				code: formatEvalCodeForDisplay(cell.code, languages[i]!),
-+				code,
- 				...(cell.title !== undefined ? { title: cell.title } : {}),
- 				status,
- 				...(cell.durationMs !== undefined ? { durationMs: cell.durationMs } : {}),
-@@ -591,13 +669,14 @@
- 		? "cancelled"
+-				...(cell.title !== undefined ? { title: cell.title } : {}),
+-				status,
+-				...(cell.durationMs !== undefined ? { durationMs: cell.durationMs } : {}),
+-				output: cell.output,
+-				...(cell.views ? { views: cell.views } : {}),
+-				events: agents.length > 0 ? events.filter(event => event.op !== "agent") : events,
+-				...(cell.statusEventsElided ? { elided: cell.statusEventsElided } : {}),
+-				agents,
+-			};
+-		});
+ 		return {
+ 			head: evalHead(cellResults[0]!.title, languages, cellResults.length, details, frozen),
+@@ -592,11 +661,12 @@
  		: state.isPartial
  			? "running"
 -			: result.isError
@@ -935,17 +883,14 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
 +		agentRows: statusRenderer ? undefined : <AgentSection log={log} frozen={frozen} cancelled={cancelled} />,
  		foot: { state: runState, elapsedMs: state.elapsedMs, ...callFacts },
  	};
- 	const runs: CellRun[] =
-@@ -612,24 +691,32 @@
- 			details,
+@@ -613,5 +683,5 @@
  			frozen,
  		),
 -		body: runs.map((run, i) => <CellBox cell={run} index={i} total={runs.length} />),
 +		body: runs.map((run, i) => <CellBox cell={run} index={i} total={runs.length} presentation={presentation} />),
  		preview: "children",
  		term: {
- 			look: "eval",
- 			phase: "output",
+@@ -620,6 +690,6 @@
  			cells: calls,
  			output,
 -			events: details?.statusEvents ?? [],
@@ -954,7 +899,7 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
 +			...(log.statusEventsElided ? { elided: log.statusEventsElided } : {}),
  			...shared,
  		} satisfies EvalTerm,
- 	};
+@@ -627,9 +697,17 @@
  }
  
 -export const evalPresenter: ToolPresenter<EvalArgs, EvalToolDetails> = {
@@ -973,44 +918,37 @@ diff --git a/packages/coding-agent/src/ui/tools/eval.tsx b/packages/coding-agent
 +		result: (result, state, args) => resultView(result, state, args, statusRenderer, presentation),
 +	};
 +}
- 
-+export const evalPresenter = createEvalRenderer();
 +
++export const evalPresenter = createEvalRenderer();
+ 
  registerToolPresenter("eval", evalPresenter);
 diff --git a/packages/coding-agent/src/ui/tools/run.tsx b/packages/coding-agent/src/ui/tools/run.tsx
 --- a/packages/coding-agent/src/ui/tools/run.tsx
 +++ b/packages/coding-agent/src/ui/tools/run.tsx
-@@ -94,6 +94,7 @@
- 	readonly role: string;
+@@ -95,4 +95,5 @@
  	readonly lang: string;
  	readonly wrap: boolean;
 +	readonly previewLines?: number;
  }): JSXNode {
  	return (
- 		<code
-@@ -101,7 +102,7 @@
- 			role={props.role}
+@@ -102,5 +103,5 @@
  			lang={props.lang}
  			wrap={props.wrap}
 -			preview={{ lines: RUN_INPUT_PREVIEW_LINES }}
 +			preview={{ lines: props.previewLines ?? RUN_INPUT_PREVIEW_LINES }}
  			text={props.source.trimEnd()}
  		/>
- 	);
 diff --git a/packages/tui/src/term/painters/json.ts b/packages/tui/src/term/painters/json.ts
 --- a/packages/tui/src/term/painters/json.ts
 +++ b/packages/tui/src/term/painters/json.ts
-@@ -49,6 +49,8 @@
- const NARROW = 6;
+@@ -50,4 +50,6 @@
  /** Widest scalar that packs (five to a row); a wider one lists its array one item per row. */
  const WIDE = 14;
 +/** Most scalars a packed row can hold */
 +const PACKED_MAX = 10;
  
  /** How much of a JSON value {@link jsonLines} lays out. */
- export interface JsonLimits {
-@@ -65,10 +67,17 @@
- 	readonly hidden?: readonly string[];
+@@ -66,4 +68,11 @@
  }
  
 +let rootKeyColor = "muted";
@@ -1022,56 +960,46 @@ diff --git a/packages/tui/src/term/painters/json.ts b/packages/tui/src/term/pain
 +
  /** Theme colors of JSON text. */
  type Style = "dim" | "muted" | "syntaxString" | "syntaxNumber" | "syntaxKeyword";
- /** Text in a theme color, or plain. */
--type Run = [text: string, style?: Style];
-+type Run = [text: string, style?: string];
- /** A part of a row's tree gutter the theme's symbols draw. */
- type Glyph = "hook" | "hookPad" | "bullet" | "bulletPad" | "branch" | "last" | "rail" | "gap";
- /** A row's gutter: glyphs, and runs of that many spaces. */
-@@ -92,7 +101,7 @@
- 	/** A multi-line string's raw lines (the first already on the row), continued `indent` cells past the gutter. */
+@@ -93,5 +102,5 @@
  	readonly text?: { readonly lines: readonly string[]; readonly indent: number };
  	/** The entries listed below an open container. */
 -	readonly kids?: Entry[];
 +	readonly kids?: Iterable<Entry>;
  }
  
- /** The {@link JsonLimits} entries are built under. */
-@@ -154,6 +163,7 @@
- 			this.push("{", "muted");
+@@ -143,4 +152,6 @@
+ 	/** Appends `value` whole; false once the line passes its budget (the line is then spoilt). */
+ 	whole(value: unknown): boolean {
++		// Opening delimiters and keys alone can exhaust the budget in a deep tree
++		if (this.#len > this.max) return false;
+ 		if (!isContainer(value)) this.push(...scalar(value));
+ 		else if (Array.isArray(value)) {
+@@ -155,4 +166,5 @@
  			let first = true;
  			for (const key in value) {
 +				if (!Object.hasOwn(value, key)) continue;
  				this.push(`${first ? "" : ", "}${inlineKey(key)}: `, "muted");
  				first = false;
- 				if (!this.whole(value[key])) return false;
-@@ -192,6 +202,7 @@
- 		this.push("{", "muted");
+@@ -193,4 +205,5 @@
  		let i = 0;
  		for (const key in value) {
 +			if (!Object.hasOwn(value, key)) continue;
  			if (!this.more(i++)) break;
  			this.push(`${inlineKey(key)}: `, "muted");
- 			this.nested(value[key]);
-@@ -307,6 +318,7 @@
- function layoutOf(items: readonly unknown[]): Layout {
+@@ -308,4 +321,5 @@
  	if (items.length <= LIST) return { kind: "items" };
  	if (strips(items)) return { kind: "strip" };
 +	if (items.length > SPLIT * PACKED_MAX) return { kind: "items" };
  	const cells: Cell[] = [];
  	let widest = 0;
- 	for (const item of items) {
-@@ -317,7 +329,7 @@
- 		widest = Math.max(widest, width);
+@@ -318,5 +332,5 @@
  		cells.push({ text, style, width });
  	}
 -	return { kind: "packed", cells, width: widest, per: widest <= NARROW ? 10 : 5 };
 +	return { kind: "packed", cells, width: widest, per: widest <= NARROW ? PACKED_MAX : 5 };
  }
  
- /** The smallest power of ten that splits `n` items into at most {@link FAN} ranges. */
-@@ -328,19 +340,21 @@
- }
+@@ -329,17 +343,21 @@
  
  /** A container's entries at `level` (0: the root's), leaving out `hidden` keys. */
 -function entries(
@@ -1081,25 +1009,25 @@ diff --git a/packages/tui/src/term/painters/json.ts b/packages/tui/src/term/pain
  	bounds: Bounds,
  	hidden?: readonly string[],
 -): Entry[] {
-+	keyColor = "muted",
 +): Iterable<Entry> {
  	if (Array.isArray(value)) {
  		const digits = String(Math.max(0, value.length - 1)).length;
 -		return arrayEntries({ items: value, layout: layoutOf(value), digits, level, bounds });
 +		yield* arrayEntries({ items: value, layout: layoutOf(value), digits, level, bounds });
 +		return;
++	}
++	for (const key in value) {
++		if (!Object.hasOwn(value, key) || hidden?.includes(key)) continue;
++		// A key with control characters must not inject rows or terminal commands
++		const label = /[\x00-\x1f]/u.test(key) ? JSON.stringify(key) : key;
++		yield entry([label, "muted"], value[key], level, bounds);
  	}
 -	const out: Entry[] = [];
 -	for (const key in value) if (!hidden?.includes(key)) out.push(entry([key, "muted"], value[key], level, bounds));
 -	return out;
-+	for (const key in value) {
-+		if (Object.hasOwn(value, key) && !hidden?.includes(key)) yield entry([key, keyColor], value[key], level, bounds);
-+	}
  }
  
- /**
-@@ -354,7 +368,13 @@
- 		if (whole.whole(item)) return { runs: [key, [": "], ...whole.runs] };
+@@ -355,5 +373,11 @@
  		if (level < bounds.open) {
  			const kids = entries(item, level + 1, bounds);
 -			const size = Array.isArray(item) ? `[${item.length}]` : `{${kids.length}}`;
@@ -1112,9 +1040,7 @@ diff --git a/packages/tui/src/term/painters/json.ts b/packages/tui/src/term/pain
 +			}
  			return { runs: [key, [" "], [size, "dim"]], kids };
  		}
- 		const preview = new Line(PREVIEW);
-@@ -371,15 +391,17 @@
- }
+@@ -372,13 +396,15 @@
  
  /** An array's entries as its layout rows them, or index ranges once past {@link SPLIT} rows. */
 -function arrayEntries(a: ArrayRows): Entry[] {
@@ -1134,9 +1060,7 @@ diff --git a/packages/tui/src/term/painters/json.ts b/packages/tui/src/term/pain
 +			yield entry([index, "dim"], a.items[start], a.level, a.bounds);
  			continue;
  		}
- 		const end = Math.min(start + unit, n);
-@@ -387,9 +409,8 @@
- 		line.push(`${index}  `, "dim");
+@@ -388,7 +414,6 @@
  		if (a.layout.kind === "packed") line.cells(a.layout.cells, start, end, a.layout.width);
  		else line.strip(a.items, start, end);
 -		out.push({ runs: line.runs });
@@ -1145,21 +1069,17 @@ diff --git a/packages/tui/src/term/painters/json.ts b/packages/tui/src/term/pain
 -	return out;
  }
  
- /** At most {@link FAN} index ranges over an array, a power of ten of items each, previewed. */
-@@ -411,7 +432,11 @@
- }
- 
- /** The rows of `value`'s tree, theme-free: what {@link jsonRows} draws and the native measure counts. */
--export function jsonLines(value: unknown, limits: JsonLimits = {}): JsonLayout {
-+export function jsonLines(value: unknown, limits?: JsonLimits): JsonLayout {
-+	return layoutJson(value, limits);
-+}
-+
-+function layoutJson(value: unknown, limits: JsonLimits = {}, keyColor?: string): JsonLayout {
+@@ -414,21 +439,19 @@
+ export function jsonLines(value: unknown, limits: JsonLimits = {}): JsonLayout {
  	const bounds: Bounds = { open: limits.open ?? 0, scalar: limits.scalar ?? Number.POSITIVE_INFINITY };
++	const max = limits.rows ?? Number.POSITIVE_INFINITY;
++	if (max <= 0) return { lines: [], cut: true };
  	if (!isContainer(value)) {
  		const [text, style] = scalar(value);
-@@ -422,10 +447,6 @@
+ 		return { lines: [{ lead: ["hook"], runs: [[truncate(text, bounds.scalar), style]] }], cut: false };
+ 	}
+-	const max = limits.rows ?? Number.POSITIVE_INFINITY;
+ 	const lines: JsonLine[] = [];
  	let cut = false;
  	/** `entry`'s rows after `lead`, what continues it after `below`. */
  	const draw = (entry: Entry, lead: Lead, below: Lead): void => {
@@ -1170,8 +1090,12 @@ diff --git a/packages/tui/src/term/painters/json.ts b/packages/tui/src/term/pain
  		lines.push({ lead, runs: entry.runs });
  		if (entry.text) {
  			const rest = entry.text.lines.length - 1;
-@@ -435,25 +456,39 @@
- 				lines.push({ lead: pad, runs: [[textLine(entry.text.lines[i]!, bounds.scalar), "syntaxString"]] });
+-			const shown = Math.min(rest, Math.max(0, max - lines.length - 1));
++			const room = max - lines.length;
++			const shown = rest <= room ? rest : Math.max(0, room - 1);
+ 			const pad: Lead = [...below, entry.text.indent];
+ 			for (let i = 1; i <= shown; i++)
+@@ -436,17 +459,31 @@
  			if (shown < rest) {
  				cut = true;
 -				lines.push({ lead: pad, runs: [[`…(${rest - shown} more lines)"`, "dim"]] });
@@ -1198,7 +1122,7 @@ diff --git a/packages/tui/src/term/painters/json.ts b/packages/tui/src/term/pain
 -	const top = entries(value, 0, bounds, limits.hidden);
 -	if (top.length === 0 && !limits.hidden)
 +	let first = true;
-+	for (const entry of entries(value, 0, bounds, limits.hidden, keyColor)) {
++	for (const entry of entries(value, 0, bounds, limits.hidden)) {
 +		if (lines.length >= max) {
 +			cut = true;
 +			break;
@@ -1211,11 +1135,14 @@ diff --git a/packages/tui/src/term/painters/json.ts b/packages/tui/src/term/pain
 -	top.forEach((entry, i) => draw(entry, [i === 0 ? "hook" : "hookPad", "bullet"], ["hookPad", "bulletPad"]));
  	return { lines, cut };
  }
- 
- /** `value`'s tree as themed rows, uncut to any width, and whether {@link JsonLimits.rows} cut it. */
- export function jsonRows(theme: Theme, value: unknown, limits?: JsonLimits): { rows: string[]; cut: boolean } {
--	const { lines, cut } = jsonLines(value, limits);
-+	const { lines, cut } = layoutJson(value, limits, rootKeyColor);
- 	const symbols = theme.symbols;
- 	const hook = symbols.symbol("tree.hook");
- 	const bullet = symbols.symbol("format.bullet");
+@@ -472,5 +509,9 @@
+ 		let row = "";
+ 		for (const part of lead) row += typeof part === "number" ? " ".repeat(part) : glyphs[part];
+-		for (const [text, style] of runs) row += style === undefined ? text : theme.fg(style, text);
++		const key = lead[1] === "bullet" && !Array.isArray(value) ? runs[0] : undefined;
++		for (const run of runs) {
++			const [text, style] = run;
++			row += style === undefined ? text : theme.fg(run === key ? rootKeyColor : style, text);
++		}
+ 		return row;
+ 	});

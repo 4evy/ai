@@ -1,7 +1,7 @@
 diff --git a/packages/coding-agent/src/session/model-controls.ts b/packages/coding-agent/src/session/model-controls.ts
 --- a/packages/coding-agent/src/session/model-controls.ts
 +++ b/packages/coding-agent/src/session/model-controls.ts
-@@ -323,7 +323,7 @@
+@@ -321,7 +321,7 @@
  	async setModelTemporary(
  		model: Model,
  		thinkingLevel?: ConfiguredThinkingLevel,
@@ -10,7 +10,7 @@ diff --git a/packages/coding-agent/src/session/model-controls.ts b/packages/codi
  		selection: "explicit" | "automatic" = "explicit",
  		isCurrent?: () => boolean,
  	): Promise<boolean> {
-@@ -353,7 +353,10 @@
+@@ -350,7 +350,10 @@
  						? EPHEMERAL_MODEL_CHANGE_ROLE
  						: TEMPORARY_MODEL_CHANGE_ROLE,
  			);
@@ -25,15 +25,29 @@ diff --git a/packages/coding-agent/src/session/model-controls.ts b/packages/codi
 diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/coding-agent/src/session/agent-session.ts
 --- a/packages/coding-agent/src/session/agent-session.ts
 +++ b/packages/coding-agent/src/session/agent-session.ts
-@@ -15153,7 +15153,7 @@
- 	async setModelTemporary(
- 		model: Model,
- 		thinkingLevel?: ConfiguredThinkingLevel,
--		options?: { ephemeral?: boolean },
-+		options?: { ephemeral?: boolean; recordUsage?: boolean },
- 	): Promise<void> {
+@@ -15488,6 +15488,22 @@
  		await this.#models.setModelTemporary(model, thinkingLevel, options);
  	}
+ 
++	/** An auxiliary extension selection belongs only to the requesting session */
++	async setEphemeralExtensionModel(model: Model): Promise<boolean> {
++		const generation = this.#sessionGeneration;
++		const epoch = this.#prewalk.selectionEpoch;
++		const target = await this.#modelRegistry.refreshSelectedModelMetadata(model);
++		// Even reselecting the original model takes precedence over a delayed extension switch
++		if (epoch !== this.#prewalk.selectionEpoch) return false;
++		return this.#models.setModelTemporary(
++			target,
++			undefined,
++			{ ephemeral: true, recordUsage: false, metadataResolved: true },
++			"explicit",
++			() => !this.#isDisposed && generation === this.#sessionGeneration,
++		);
++	}
++
+ 	/** Apply an agent URL change using the same session-only controls as the model and effort pickers. */
+ 	async applyAgentModelChange(change: AgentModelChange): Promise<AgentModelSelectionState> {
+ 		if (this.#isDisposed) throw new Error("Agent session is closed.");
 diff --git a/packages/coding-agent/src/modes/runtime-init.ts b/packages/coding-agent/src/modes/runtime-init.ts
 --- a/packages/coding-agent/src/modes/runtime-init.ts
 +++ b/packages/coding-agent/src/modes/runtime-init.ts
@@ -57,7 +71,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/extension-ui-controller
  import { getSessionSlashCommands } from "../../extensibility/extensions/get-commands-handler";
  import { extensionLinkClicksAvailable } from "../../extensibility/extensions/link-clicks";
  import type { ExtensionHostUIContext } from "../../extensibility/extensions/runner";
-@@ -392,12 +393,7 @@
+@@ -398,12 +399,7 @@
  			getActiveTools: () => session.getEnabledToolNames(),
  			getAllTools: () => session.getAllToolInfos(),
  			setActiveTools: toolNames => session.setActiveToolsByName(toolNames),
@@ -74,33 +88,36 @@ diff --git a/packages/coding-agent/src/modes/controllers/extension-ui-controller
 diff --git a/packages/coding-agent/src/extensibility/extensions/compact-handler.ts b/packages/coding-agent/src/extensibility/extensions/compact-handler.ts
 --- a/packages/coding-agent/src/extensibility/extensions/compact-handler.ts
 +++ b/packages/coding-agent/src/extensibility/extensions/compact-handler.ts
-@@ -25,6 +25,7 @@
+@@ -23,18 +23,22 @@
+ }
+ 
  interface SetModelCapableSession {
- 	modelRegistry: { getApiKey(model: Model): Promise<string | undefined> };
- 	setModel(model: Model): Promise<unknown>;
-+	setModelTemporary(model: Model, thinkingLevel: undefined, options: { ephemeral: boolean; recordUsage: boolean }): Promise<unknown>;
+-	modelRegistry: { getApiKey(model: Model): Promise<string | undefined> };
+-	setModel(model: Model): Promise<unknown>;
++	modelRegistry: { hasConfiguredAuth(model: Model): boolean };
++	setModel(model: Model): Promise<{ switched: boolean }>;
++	setEphemeralExtensionModel(model: Model): Promise<boolean>;
  }
  
  /**
-@@ -32,9 +33,17 @@
+  * Helper for wiring the `setModel` action of an {@link ExtensionContext}.
   *
-  * Returns false when no API key is available for the requested model.
+- * Returns false when no API key is available for the requested model.
++ * Match the session's synchronous preflight; resolve credentials only on dispatch
   */
 -export async function runExtensionSetModel(session: SetModelCapableSession, model: Model): Promise<boolean> {
+-	const key = await session.modelRegistry.getApiKey(model);
+-	if (!key) return false;
+-	await session.setModel(model);
+-	return true;
 +export async function runExtensionSetModel(
 +	session: SetModelCapableSession,
 +	model: Model,
 +	options?: { ephemeral?: boolean },
 +): Promise<boolean> {
- 	const key = await session.modelRegistry.getApiKey(model);
- 	if (!key) return false;
--	await session.setModel(model);
-+	if (options?.ephemeral) {
-+		await session.setModelTemporary(model, undefined, { ephemeral: true, recordUsage: false });
-+	} else {
-+		await session.setModel(model);
-+	}
- 	return true;
++	if (!session.modelRegistry.hasConfiguredAuth(model)) return false;
++	if (options?.ephemeral) return session.setEphemeralExtensionModel(model);
++	return (await session.setModel(model)).switched;
  }
 diff --git a/packages/coding-agent/src/extensibility/extensions/loader.ts b/packages/coding-agent/src/extensibility/extensions/loader.ts
 --- a/packages/coding-agent/src/extensibility/extensions/loader.ts
@@ -119,21 +136,21 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/loader.ts b/pack
 diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packages/coding-agent/src/extensibility/extensions/types.ts
 --- a/packages/coding-agent/src/extensibility/extensions/types.ts
 +++ b/packages/coding-agent/src/extensibility/extensions/types.ts
-@@ -2518,8 +2518,11 @@
+@@ -2539,8 +2539,11 @@
  	/** Get available slash commands in the current session. */
  	getCommands(): SlashCommandInfo[];
  
 -	/** Set the current model. Returns false if no API key available. */
 -	setModel(model: Model): Promise<boolean>;
 +	/**
-+	 * Set the current model. Returns false if no API key is available
++	 * Set the current model. Returns false if unconfigured or superseded
 +	 * `ephemeral` preserves the session's default model and model-usage history
 +	 */
 +	setModel(model: Model, options?: { ephemeral?: boolean }): Promise<boolean>;
  
  	/**
  	 * Get current thinking level.
-@@ -2779,7 +2782,7 @@
+@@ -2800,7 +2803,7 @@
  
  export type SetActiveToolsHandler = (toolNames: string[]) => Promise<void>;
  
@@ -154,7 +171,7 @@ diff --git a/packages/coding-agent/src/modes/acp/acp-agent.ts b/packages/coding-
  import { getSessionSlashCommands } from "../../extensibility/extensions/get-commands-handler";
  import { parseSkillInvocation } from "../../extensibility/skills";
  import { PYTHON_KERNEL_CANCEL_BUDGET_MS } from "../../eval/py/kernel";
-@@ -3527,14 +3527,7 @@
+@@ -3622,14 +3622,7 @@
  				getAllTools: () => record.session.getAllToolInfos(),
  				setActiveTools: toolNames => record.session.setActiveToolsByName(toolNames),
  				getCommands: () => getSessionSlashCommands(record.session),
@@ -170,3 +187,18 @@ diff --git a/packages/coding-agent/src/modes/acp/acp-agent.ts b/packages/coding-
  				getThinkingLevel: () => record.session.thinkingLevel,
  				setThinkingLevel: level => record.session.setThinkingLevel(level),
  				getServiceTiers: () => record.session.serviceTierByFamily,
+diff --git a/packages/coding-agent/src/session/prewalk.ts b/packages/coding-agent/src/session/prewalk.ts
+--- a/packages/coding-agent/src/session/prewalk.ts
++++ b/packages/coding-agent/src/session/prewalk.ts
+@@ -247,6 +247,11 @@
+ 		this.#todoSeen = false;
+ 	}
+ 
++	/** Detect a selection made while another caller loaded model metadata */
++	get selectionEpoch(): number {
++		return this.#selectionEpoch;
++	}
++
+ 	/**
+ 	 * A later model/effort selection owns the active model, even if its identity is unchanged: it drops the handoff,
+ 	 * cancels a pending auto arm, and supersedes any prewalk switch still in flight. Manual and configured arms stay.

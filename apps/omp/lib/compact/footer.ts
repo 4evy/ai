@@ -1,15 +1,7 @@
 import { sanitizeStatusText } from "@oh-my-pi/pi-coding-agent/modes/view-model/chrome/shared";
-import type { StatusFacts } from "@oh-my-pi/pi-coding-agent/ui/status/facts";
-import {
-  contextColor,
-  contextLevel,
-  contextTone,
-} from "@oh-my-pi/pi-coding-agent/ui/status/format";
 import type { StatusLinePresentation } from "@oh-my-pi/pi-coding-agent/ui/status/presentation";
-import type { SegView } from "@oh-my-pi/pi-coding-agent/ui/status/segments";
 import { TRUNCATE_LENGTHS } from "@oh-my-pi/pi-coding-agent/utils/render-utils";
 import { truncate } from "@oh-my-pi/pi-tui/text/width";
-import type { SymbolSet } from "@oh-my-pi/pi-tui/theme/contract";
 import type { TspSpan } from "@oh-my-pi/pi-wire";
 
 const quotaView: NonNullable<StatusLinePresentation["usage"]> = (
@@ -86,48 +78,12 @@ const quotaView: NonNullable<StatusLinePresentation["usage"]> = (
   return spans.length > 0 ? { spans, look: { pieces: spans } } : null;
 };
 
-function contextView(facts: StatusFacts, symbols: SymbolSet, accent?: string): SegView {
-  const { percent, window } = facts.context;
-  const level = contextLevel(percent ?? 0, window);
-  const spans: TspSpan[] = [
-    { t: "Ctx ", s: "muted" },
-    { t: percent === null ? "?" : `${Math.round(percent)}%`, s: contextColor(level) },
-  ];
-  const auto = symbols.icon("auto");
-  if (
-    facts.autoCompact &&
-    auto &&
-    (facts.speculation === "running" || facts.speculation === "armed")
-  ) {
-    spans.push({
-      t: ` ${auto}`,
-      s: "accent",
-      ...(facts.speculation === "running" ? { fx: "pulse" as const } : {}),
-    });
-  }
-  const tone = contextTone(level);
-  return {
-    spans,
-    ...(tone === undefined ? {} : { tone }),
-    look: {
-      pieces: spans.map(({ t, s, fx }) => ({
-        t,
-        ...(s === undefined
-          ? {}
-          : { s: s === "accent" && accent ? "sessionAccent" : s }),
-        ...(fx === "pulse" ? { fx } : {}),
-      })),
-      ...(accent === undefined ? {} : { title: accent }),
-    },
-  };
-}
-
 export const compactFooterSegments: Pick<
   StatusLinePresentation,
-  "usage" | "context" | "subagents"
+  "usage" | "compactContext" | "subagents"
 > = {
   usage: quotaView,
-  context: contextView,
+  compactContext: true,
   subagents(count) {
     if (!count) return null;
     const spans = [{ t: `Agt ${count}`, s: "statusLineSubagents" }];

@@ -1,5 +1,5 @@
 import { expandHint } from "@oh-my-pi/pi-coding-agent/ui/styles/tools/frame";
-import { truncate, wrap } from "@oh-my-pi/pi-tui/text/width";
+import { truncate, visibleWidth, wrap } from "@oh-my-pi/pi-tui/text/width";
 import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
 
 export function moreLines(count: number): string {
@@ -16,33 +16,13 @@ export function sourcePreview(
   hidden = 0,
   pad = "",
 ): string[] {
-  width = Math.max(1, width);
-  const shown: string[] = [];
-  let clipped = false;
-  for (let i = 0; i < lines.length; i++) {
-    const row = lines[tail ? lines.length - i - 1 : i] ?? "";
-    const available = limit - shown.length;
-    if (available <= 0) {
-      clipped = true;
-      break;
-    }
-    const wrapped = row ? wrap(row, width) : [""];
-    clipped ||= wrapped.length > available;
-    if (tail) {
-      for (
-        let j = wrapped.length - 1;
-        j >= Math.max(0, wrapped.length - available);
-        j--
-      ) {
-        shown.push(wrapped[j] ?? "");
-      }
-    } else {
-      for (let j = 0; j < Math.min(wrapped.length, available); j++)
-        shown.push(wrapped[j] ?? "");
-    }
-    if (clipped) break;
-  }
-  if (tail) shown.reverse();
+  const { rows: shown, skipped: clipped } = visualWindow(
+    lines,
+    limit,
+    width,
+    !tail,
+    false,
+  );
   if (clipped || hidden > 0) {
     const label = clipped
       ? tail
@@ -53,7 +33,7 @@ export function sourcePreview(
         : moreLines(hidden);
     const marker = truncate(
       `${theme.fg("dim", pad + label)} ${expandHint(theme)}`,
-      width,
+      Math.max(1, width),
     );
     if (tail) shown.unshift(marker);
     else shown.push(marker);
@@ -67,21 +47,37 @@ export function visualWindow(
   limit: number,
   width: number,
   head = false,
+  countHidden = true,
 ): { rows: string[]; skipped: number } {
+  width = Math.max(1, width);
+  limit = Math.max(0, Math.floor(limit));
   const rows: string[] = [];
-  let count = 0;
-  for (const line of lines) {
-    const wrapped = wrap(line, Math.max(1, width));
-    for (const row of wrapped.length > 0 ? wrapped : [""]) {
-      if (limit > 0 && (!head || count < limit)) rows[count % limit] = row;
-      count++;
+  let skipped = 0;
+  // Start at the requested edge so source previews can stop at first overflow
+  for (let i = 0; i < lines.length; i++) {
+    const remaining = limit - rows.length;
+    if (!remaining && !countHidden) {
+      skipped++;
+      break;
     }
+    const line = lines[head ? i : lines.length - 1 - i] ?? "";
+    // Like frame.tailRows, avoid allocating wrapped rows just to count them
+    if (!remaining && !line.includes("\n") && visibleWidth(line) <= width) {
+      skipped++;
+      continue;
+    }
+    // A minified source line only needs a prefix plus one row of lookahead.
+    // If wrapping consumed whitespace instead, the prefix may not be enough
+    const budget = (remaining + 1) * width;
+    const prefix =
+      head && !countHidden && line.length > budget ? truncate(line, budget, "") : line;
+    let wrapped = wrap(prefix, width);
+    if (prefix !== line && wrapped.length <= remaining) wrapped = wrap(line, width);
+    const take = Math.min(wrapped.length, remaining);
+    for (let j = 0; j < take; j++)
+      rows.push(wrapped[head ? j : wrapped.length - 1 - j] ?? "");
+    skipped += wrapped.length - take;
   }
-  if (head || count <= limit || limit <= 0)
-    return { rows, skipped: Math.max(0, count - limit) };
-  const at = count % limit;
-  return {
-    rows: at ? [...rows.slice(at), ...rows.slice(0, at)] : rows,
-    skipped: count - limit,
-  };
+  if (!head) rows.reverse();
+  return { rows, skipped };
 }

@@ -1,7 +1,7 @@
 diff --git a/packages/coding-agent/src/modes/controllers/todo-command-controller.ts b/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
 --- a/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
-@@ -25,7 +25,7 @@
+@@ -26,7 +26,7 @@
  	"  /todo edit                         Open todos in $EDITOR",
  	"  /todo copy                         Copy todos as Markdown to clipboard",
  	"  /todo expand                       Show every phase and task in the HUD",
@@ -13,7 +13,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/todo-command-controller
 diff --git a/packages/coding-agent/src/modes/settings.ts b/packages/coding-agent/src/modes/settings.ts
 --- a/packages/coding-agent/src/modes/settings.ts
 +++ b/packages/coding-agent/src/modes/settings.ts
-@@ -907,10 +907,10 @@
+@@ -966,10 +966,10 @@
  		group: "Display",
  		label: "Pinned Agents",
  		description:
@@ -29,7 +29,7 @@ diff --git a/packages/coding-agent/src/modes/settings.ts b/packages/coding-agent
 diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/coding-agent/src/modes/interactive-mode.ts
 --- a/packages/coding-agent/src/modes/interactive-mode.ts
 +++ b/packages/coding-agent/src/modes/interactive-mode.ts
-@@ -490,6 +490,7 @@
+@@ -488,6 +488,7 @@
  	type WorkingSpec,
  } from "../ui/dock";
  import { markdownFenceFor } from "@oh-my-pi/pi-utils/template";
@@ -45,7 +45,16 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  		if (cfgComposerShape.get(settings) !== "band") return undefined;
  		const name = this.sessionManager.getSessionName();
  		if (!name) return undefined;
-@@ -1980,10 +1982,11 @@
+@@ -1720,8 +1722,6 @@
+ 	#tapeSheetHandle: OverlayHandle | undefined;
+ 	readonly #traySessionWatches = new Map<AgentSessionHandle, () => void>();
+ 	#traySyncTimer?: NodeJS.Timeout;
+-	/** Active subagent descriptions the todo HUD last rendered with (joined). */
+-	#todoHudSubagentKey: string | undefined;
+ 	#runningSubagentCount = 0;
+ 	readonly #wordCompletion = new WordCompletionProvider(textPredictionBackend);
+ 	/** Bumped when state the composer hint reads may have changed. */
+@@ -1986,10 +1986,11 @@
  			this.shell.native();
  			// Tern lays figures out itself: its rasters keep their full size.
  			const figureRows = nativeRendering() ? undefined : computeFigureMaxRows(rows);
@@ -58,15 +67,75 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  				this.hud.deferred.maxRows.set(deferredMaxRows(rows));
  			});
  		});
-@@ -4516,15 +4519,21 @@
- 	#renderSubagentList(): void {
+@@ -2562,7 +2563,7 @@
+ 			this.#observerRegistry.subscribeToEventBus(this.#eventBus, this.#subagentEventBus ?? this.#eventBus);
+ 		}
+ 		this.#observerRegistry.setMainSession(this.sessionManager.getSessionFile() ?? undefined);
+-		this.syncRunningSubagentBadge();
++		this.#flushObserverUiSync();
+ 		this.#observerRegistry.onChange(() => this.#scheduleObserverUiSync());
+ 		// Resuming from `/pause` repaints so elapsed markers catch up immediately.
+ 		this.#eventBusUnsubscribers.push(
+@@ -4358,13 +4359,15 @@
+ 		);
+ 	}
+ 
+-	#getActiveSubagentDescriptions(): string[] {
+-		return this.#observerRegistry.getSessions().flatMap(session => {
+-			if (session.kind !== "subagent" || session.status !== "active") return [];
++	#getActiveSubagentDescriptions(sessions = this.#observerRegistry.getSessions()): string[] {
++		const descriptions: string[] = [];
++		for (const session of sessions) {
++			if (session.kind !== "subagent" || session.status !== "active") continue;
+ 			const candidate =
+ 				session.description?.trim() || session.progress?.description?.trim() || session.label?.trim();
+-			return candidate ? [candidate] : [];
+-		});
++			if (candidate) descriptions.push(candidate);
++		}
++		return descriptions;
+ 	}
+ 
+ 	#cancelTodoAutoClearTimer(): void {
+@@ -4439,9 +4442,12 @@
+ 		this.syncRunningSubagentBadge();
+ 		// Only the pending-todo highlight reads subagent descriptions: repaint, but never re-sync HUD state
+ 		// (that would re-arm the auto-clear timer).
+-		const descriptionsChanged = this.#getActiveSubagentDescriptions().join("\n") !== this.#todoHudSubagentKey;
+-		if (descriptionsChanged) this.#renderTodoList();
+-		this.#renderSubagentList();
++		const sessions = this.#observerRegistry.getSessions();
++		const descriptions = this.#getActiveSubagentDescriptions(sessions);
++		batch(() => {
++			if (!Bun.deepEquals(descriptions, this.hud.todo.descriptions.peek())) this.#renderTodoList(descriptions);
++			this.#renderSubagentList(sessions);
++		});
+ 		if (this.#trayShown()) this.#syncTray();
+ 	}
+ 
+@@ -4452,9 +4458,7 @@
+ 		}
+ 	}
+ 
+-	#renderTodoList(): void {
+-		const descriptions = this.#getActiveSubagentDescriptions();
+-		this.#todoHudSubagentKey = descriptions.join("\n");
++	#renderTodoList(descriptions = this.#getActiveSubagentDescriptions()): void {
+ 		const todo = this.hud.todo;
+ 		batch(() => {
+ 			todo.phases.set(this.todoPhases);
+@@ -4511,18 +4515,23 @@
+ 	}
+ 
+ 	/** Anchored HUD of in-flight subagents, driven by observer-registry change events. */
+-	#renderSubagentList(): void {
++	#renderSubagentList(sessions = this.#observerRegistry.getSessions()): void {
  		const hud = this.hud.subagents;
  		const mode = cfgDisplayPinnedAgents.get(settings);
 -		const entries =
 -			mode === "off"
 -				? []
 -				: subagentEntries(this.#observerRegistry.getSessions(), cfgTaskShowResolvedModelBadge.get(settings));
-+		const sessions = this.#observerRegistry.getSessions();
 +		const expanded = this.#pinnedHudOverride ?? mode === "full";
 +		const hubKey = actionKey("app.agents.hub", this.keybindings);
 +		const entries = mode === "off" ? [] : subagentEntries(sessions, cfgTaskShowResolvedModelBadge.get(settings));
@@ -89,19 +158,23 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
 diff --git a/packages/coding-agent/src/modes/interactive/frame.tsx b/packages/coding-agent/src/modes/interactive/frame.tsx
 --- a/packages/coding-agent/src/modes/interactive/frame.tsx
 +++ b/packages/coding-agent/src/modes/interactive/frame.tsx
-@@ -605,8 +605,14 @@
- 		const hud = this.hud;
+@@ -648,8 +648,18 @@
+ 		dock.held = () => hud.status.current()?.kind === "working";
  		dock.slot("pendingShell").set(() => <PendingShellRuns runs={this.pendingShellRuns} />);
  		dock.slot("pendingMessages").set(() => <QueuedMessages model={hud.queue} />);
 -		dock.slot("todo").set(() => <TodoHud model={hud.todo} />);
 -		dock.slot("subagents").set(() => <SubagentHud model={hud.subagents} />);
++		// Slots mount once, outside reactive tracking; read the presentation from the mounted view
 +		dock.slot("todo").set(() => {
-+			const custom = hud.todo.presentation()?.todo;
-+			return custom === undefined ? <TodoHud model={hud.todo} /> : custom;
++			const stock = <TodoHud model={hud.todo} />;
++			return () => hud.todo.presentation()?.todo ?? stock;
 +		});
 +		dock.slot("subagents").set(() => {
-+			const custom = hud.todo.presentation()?.subagents;
-+			return custom === undefined ? <SubagentHud model={hud.subagents} /> : custom;
++			const stock = <SubagentHud model={hud.subagents} />;
++			return () => {
++				const custom = hud.todo.presentation()?.subagents;
++				return custom === undefined ? stock : custom;
++			};
 +		});
  		dock.slot("modelCycle").set(() => <ModelCycleTrack model={hud.modelCycle} />);
  		dock.slot("deferredCommand").set(() => <DeferredCommand model={hud.deferred} />);
@@ -125,28 +198,63 @@ diff --git a/packages/coding-agent/src/ui/dock/todo.tsx b/packages/coding-agent/
  
  /** Stages shown after the active one while collapsed. */
  const FOLLOWING_STAGES = 4;
-@@ -48,6 +50,20 @@
+@@ -48,11 +50,23 @@
  	readonly compact = signal(false);
  	/** Descriptions of the running subagents: a pending task they match lights up. */
  	readonly descriptions = signal<readonly string[]>([]);
 +	readonly liveAgents = signal<LiveHudAgents | undefined>(undefined);
-+
-+	readonly presentation = computed(() => {
-+		const renderer = getLiveHudRenderer();
-+		const agents = this.liveAgents();
-+		if (!renderer || !agents) return undefined;
-+		return renderer.render({
-+			...agents,
-+			phases: this.phases(),
-+			activeDescriptions: this.descriptions(),
-+			todoHidden: this.hidden(),
-+			todoExpanded: this.expanded(),
-+		});
-+	});
  
  	/** The window to show, or undefined while hidden or empty (reactive). */
  	readonly window: Accessor<TodoWindow | undefined> = computed(() =>
-@@ -207,11 +223,11 @@
+ 		this.hidden() ? undefined : todoWindow(this.phases(), this.expanded(), this.descriptions()),
+ 	);
++
++	readonly #summary = computed(() => {
++		const view = !this.expanded() && this.window();
++		if (!view) return undefined;
++		return { closed: view.closed, total: view.total, current: nextTodo(view.phases, view.matched)?.content };
++	});
++
++	readonly presentation = computed(() => {
++		const agents = this.liveAgents();
++		return agents && getLiveHudRenderer()?.render({ ...agents, todo: this.#summary() });
++	});
+ }
+ 
+ /** One stage of the window. */
+@@ -113,7 +127,7 @@
+ 		stages.push({
+ 			phase,
+ 			index,
+-			name: multi ? formatPhaseDisplayName(phase.name, index + 1) : phase.name,
++			name: cleanText(multi ? formatPhaseDisplayName(phase.name, index + 1) : phase.name),
+ 			active: isActive,
+ 			closed: phase.tasks.filter(isClosedTodo).length,
+ 			...(open
+@@ -143,11 +157,11 @@
+ }
+ 
+ /** The task the plan is on: the one in progress, else the first pending. */
+-export function nextTodo(phases: readonly TodoPhase[]): TodoItem | undefined {
++export function nextTodo(phases: readonly TodoPhase[], matched?: TodoWindow["matched"]): TodoItem | undefined {
+ 	let pending: TodoItem | undefined;
+ 	for (const phase of phases) {
+ 		for (const task of phase.tasks) {
+-			if (task.status === "in_progress") return task;
++			if (task.status === "in_progress" || (task.status === "pending" && matched?.(task))) return task;
+ 			if (!pending && task.status === "pending") pending = task;
+ 		}
+ 	}
+@@ -168,7 +182,7 @@
+ 				: todo.status === "in_progress" || matched
+ 					? "accent"
+ 					: "dim";
+-	const label: TspSpan[] = [{ t: todo.content, s: token }];
++	const label: TspSpan[] = [{ t: cleanText(todo.content), s: token }];
+ 	const notes = todo.notes?.length ?? 0;
+ 	if (notes > 0) label.push({ t: ` +${notes}`, s: "dim em" });
+ 	return { id, label, icon: todo.status === "completed" ? "check" : "circle" };
+@@ -207,11 +221,11 @@
  export function todoChecklistPhases(view: TodoWindow): TspChecklistPhase[] {
  	return view.phases.map((phase, phaseIndex) => ({
  		id: `${phaseIndex}`,
@@ -160,7 +268,7 @@ diff --git a/packages/coding-agent/src/ui/dock/todo.tsx b/packages/coding-agent/
  			status:
  				todo.status === "completed"
  					? "done"
-@@ -220,7 +236,7 @@
+@@ -220,7 +234,7 @@
  						: todo.status === "in_progress" || view.matched(todo)
  							? "active"
  							: "pending",
@@ -172,18 +280,36 @@ diff --git a/packages/coding-agent/src/ui/dock/todo.tsx b/packages/coding-agent/
 diff --git a/packages/coding-agent/src/ui/dock/subagents.tsx b/packages/coding-agent/src/ui/dock/subagents.tsx
 --- a/packages/coding-agent/src/ui/dock/subagents.tsx
 +++ b/packages/coding-agent/src/ui/dock/subagents.tsx
-@@ -85,7 +85,7 @@
+@@ -25,6 +25,7 @@
+ import { isWaitingOnOwnWork, labelEchoesHandle } from "../../task/task-details";
+ import { HomeTextMemo, shortenEmbeddedPaths, shortenToolArgumentPaths } from "../../utils/render-utils";
+ import "../styles/dock";
++import { getLiveHudRenderer } from "./live-hud";
+ 
+ /** The tool call a live-preview row shows. */
+ export interface SubagentCall {
+@@ -85,7 +86,8 @@
  	readonly items: number;
  	readonly toggle: "expand" | "collapse" | undefined;
  } {
 -	if (running <= SUBAGENT_HUD_COLLAPSED) return { items: running, toggle: undefined };
-+	if (running <= SUBAGENT_HUD_COLLAPSED && !expanded) return { items: running, toggle: undefined };
++	if (running <= SUBAGENT_HUD_COLLAPSED && (!expanded || !running || !getLiveHudRenderer()))
++		return { items: running, toggle: undefined };
  	return expanded ? { items: running, toggle: "collapse" } : { items: SUBAGENT_HUD_COLLAPSED, toggle: "expand" };
  }
  
 diff --git a/packages/coding-agent/src/ui/tools/todo.tsx b/packages/coding-agent/src/ui/tools/todo.tsx
 --- a/packages/coding-agent/src/ui/tools/todo.tsx
 +++ b/packages/coding-agent/src/ui/tools/todo.tsx
+@@ -14,7 +14,7 @@
+  */
+ import { signal } from "@oh-my-pi/pi-tui";
+ import type { TspChecklistItem, TspChecklistPhase } from "@oh-my-pi/pi-wire";
+-import { todoMatchesAnyDescription, todoTaskTargets } from "../../tools/details/todo";
++import { isClosedTodo, todoMatchesAnyDescription, todoTaskTargets } from "../../tools/details/todo";
+ import type { ToolPresenter, ToolView } from "./contract";
+ import { cleanText, countText, ErrorText, NoteText } from "./agent-common";
+ import { resultText } from "./default";
 @@ -25,6 +25,7 @@
  export interface TodoItem {
  	readonly content: string;
@@ -192,7 +318,18 @@ diff --git a/packages/coding-agent/src/ui/tools/todo.tsx b/packages/coding-agent
  }
  
  export interface TodoPhase {
-@@ -132,11 +133,15 @@
+@@ -87,10 +88,6 @@
+ 	return parts.join(" ");
+ }
+ 
+-function isClosed(task: TodoItem): boolean {
+-	return task.status === "completed" || task.status === "abandoned";
+-}
+-
+ /** Phases the update touched (ids), or undefined to show every phase in full. */
+ function touchedPhases(
+ 	args: TodoArgs | undefined,
+@@ -132,12 +129,16 @@
  	return phases.map((phase, p) => ({
  		id: `p${p}`,
  		title: cleanText(phase.name),
@@ -201,6 +338,7 @@ diff --git a/packages/coding-agent/src/ui/tools/todo.tsx b/packages/coding-agent
 -			text: cleanText(task.content),
 -			status: matched(task) ? "active" : STATUS[task.status],
 -		})),
+-		collapsed: phase.tasks.length > 0 && phase.tasks.every(isClosed),
 +		items: phase.tasks.map((task, t) => {
 +			const note = task.notes?.at(-1);
 +			return {
@@ -210,6 +348,51 @@ diff --git a/packages/coding-agent/src/ui/tools/todo.tsx b/packages/coding-agent
 +				...(note !== undefined ? { note: cleanText(note) } : {}),
 +			};
 +		}),
- 		collapsed: phase.tasks.length > 0 && phase.tasks.every(isClosed),
++		collapsed: phase.tasks.length > 0 && phase.tasks.every(isClosedTodo),
  	}));
  }
+ 
+@@ -170,7 +171,7 @@
+ 				head: { title: "Todo" },
+ 				body: <NoteText message={resultText(result) || "No todos"} />,
+ 			};
+-		const closed = phases.reduce((sum, phase) => sum + phase.tasks.filter(isClosed).length, 0);
++		const closed = phases.reduce((sum, phase) => sum + phase.tasks.filter(isClosedTodo).length, 0);
+ 		const struck: string[] = [];
+ 		for (const done of details.completedTasks ?? []) {
+ 			phases.forEach((phase, p) => {
+diff --git a/packages/coding-agent/src/ui/styles/dock/todo.ts b/packages/coding-agent/src/ui/styles/dock/todo.ts
+--- a/packages/coding-agent/src/ui/styles/dock/todo.ts
++++ b/packages/coding-agent/src/ui/styles/dock/todo.ts
+@@ -14,11 +14,12 @@
+  */
+ import type { UiNode } from "@oh-my-pi/pi-tui";
+ import { type Block, defineRolePainter, EMPTY_BLOCK, type PaintContext } from "@oh-my-pi/pi-tui/term/paint";
+-import { replaceTabs, visibleWidth, wrap } from "@oh-my-pi/pi-tui/text/width";
++import { visibleWidth, wrap } from "@oh-my-pi/pi-tui/text/width";
+ import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
+ import { terminalPaddingX } from "../terminal-padding";
+ import type { TodoItem } from "../../../tools/details/todo";
+ import { moreStages, nextTodo, type TodoHudModel, type TodoWindow } from "../../dock/todo";
++import { cleanText } from "../../tools/agent-common";
+ import { termOf } from "../messages/fill";
+ 
+ /** Cells of the closing tail (hook plus horizontals). */
+@@ -36,7 +37,7 @@
+ export function todoLine(theme: Theme, todo: TodoItem, matched: boolean): string {
+ 	const symbols = theme.symbols;
+ 	const unchecked = symbols.symbol("checkbox.unchecked");
+-	const content = replaceTabs(todo.content);
++	const content = cleanText(todo.content);
+ 	const marker = noteMarker(theme, todo.notes?.length ?? 0);
+ 	switch (todo.status) {
+ 		case "completed":
+@@ -138,7 +139,7 @@
+ /** `TODO 2/5 · ☐ next task` (or `☑ done`): the plan folded into the status row. */
+ export function todoCompactLine(theme: Theme, view: TodoWindow): string {
+ 	const header = `${theme.style("strong", theme.fg("accent", "TODO"))} ${theme.fg("dim", `${view.closed}/${view.total}`)}`;
+-	const next = nextTodo(view.phases);
++	const next = nextTodo(view.phases, view.matched);
+ 	const task = next
+ 		? todoLine(theme, next, view.matched(next))
+ 		: theme.fg("success", `${theme.symbols.symbol("checkbox.checked")} done`);

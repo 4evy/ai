@@ -1,3 +1,4 @@
+import { type Accessor, signal } from "@oh-my-pi/pi-tui/reactive";
 import type { ColorDepth } from "@oh-my-pi/pi-tui/theme/color";
 import type { ThemeJson } from "@oh-my-pi/pi-tui/theme/schema";
 
@@ -10,22 +11,11 @@ export type ThemeRulePolicy = (
   totalWidth: number,
 ) => string | undefined;
 
-let rulePolicy: ThemeRulePolicy | undefined;
+const renderer = signal<ThemeRulePolicy | undefined>(undefined);
 
-/** Install before drawing chrome, including themes constructed before loading */
+export const getThemeRulePolicy: Accessor<ThemeRulePolicy | undefined> = renderer;
+
+/** Repaint previously mounted chrome when the extension loads or reloads */
 export function setThemeRulePolicy(policy: ThemeRulePolicy | undefined): void {
-  rulePolicy = policy;
-}
-
-export function renderThemeRule(
-  source: Readonly<ThemeJson>,
-  depth: ColorDepth,
-  glyph: string,
-  width: number,
-  offset: number,
-  totalWidth: number,
-): string | undefined {
-  return source.ribbon
-    ? rulePolicy?.(source, depth, glyph, width, offset, totalWidth)
-    : undefined;
+  renderer.set(policy);
 }
