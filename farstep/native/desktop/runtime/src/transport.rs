@@ -1,6 +1,6 @@
 use std::io;
 use std::pin::Pin;
-use std::task::{Context, Poll};
+use std::task::{Context, Poll, ready};
 
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio_util::sync::{CancellationToken, DropGuard};
@@ -27,21 +27,27 @@ impl<T> BoundedIo<T> {
         }
     }
 
-    fn count_bytes(&self, buffer: &[u8], message: &'static str) -> io::Result<usize> {
-        let mut count = self.count;
-        for segment in buffer.split_inclusive(|byte| *byte == b'\n') {
-            let payload = segment.strip_suffix(b"\n").unwrap_or(segment);
-            if payload.len() > self.limit.saturating_sub(count) {
+    fn check_limit(&self, buffer: &[u8], message: &'static str) -> io::Result<()> {
+        let mut remaining = self.limit - self.count;
+        // Don't rescan a large response on every short write or pending poll
+        if buffer.strip_suffix(b"\n").unwrap_or(buffer).len() <= remaining {
+            return Ok(());
+        }
+        for line in buffer.split(|&byte| byte == b'\n') {
+            if line.len() > remaining {
                 self.closed.token().cancel();
                 return Err(io::Error::new(io::ErrorKind::InvalidData, message));
             }
-            count = if payload.len() < segment.len() {
-                0
-            } else {
-                count + payload.len()
-            };
+            remaining = self.limit;
         }
-        Ok(count)
+        Ok(())
+    }
+
+    fn advance(&mut self, transferred: &[u8]) {
+        self.count = match transferred.iter().rposition(|&byte| byte == b'\n') {
+            Some(last) => transferred.len() - last - 1,
+            None => self.count + transferred.len(),
+        };
     }
 }
 
@@ -52,19 +58,19 @@ impl<T: AsyncRead + Unpin> AsyncRead for BoundedIo<T> {
         buffer: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
         let before = buffer.filled().len();
-        Pin::new(&mut self.inner)
-            .poll_read(cx, buffer)
-            .map(|result| {
-                result.inspect_err(|_| self.closed.token().cancel())?;
-                if buffer.filled().len() == before && buffer.remaining() != 0 {
-                    self.closed.token().cancel();
-                }
-                // AsyncRead must leave the filled length unchanged on error
-                self.count = self
-                    .count_bytes(&buffer.filled()[before..], REQUEST_LIMIT_ERROR)
-                    .inspect_err(|_| buffer.set_filled(before))?;
-                Ok(())
-            })
+        ready!(Pin::new(&mut self.inner).poll_read(cx, buffer))
+            .inspect_err(|_| self.closed.token().cancel())?;
+        let read = &buffer.filled()[before..];
+        if read.is_empty() && buffer.remaining() != 0 {
+            self.closed.token().cancel();
+        }
+        if let Err(error) = self.check_limit(read, REQUEST_LIMIT_ERROR) {
+            // AsyncRead must leave the filled length unchanged on error
+            buffer.set_filled(before);
+            return Poll::Ready(Err(error));
+        }
+        self.advance(read);
+        Poll::Ready(Ok(()))
     }
 }
 
@@ -74,18 +80,11 @@ impl<T: AsyncWrite + Unpin> AsyncWrite for BoundedIo<T> {
         cx: &mut Context<'_>,
         buffer: &[u8],
     ) -> Poll<io::Result<usize>> {
-        let next = self.count_bytes(buffer, RESPONSE_LIMIT_ERROR)?;
-        Pin::new(&mut self.inner)
-            .poll_write(cx, buffer)
-            .map(|result| {
-                let written = result.inspect_err(|_| self.closed.token().cancel())?;
-                self.count = if written == buffer.len() {
-                    next
-                } else {
-                    self.count_bytes(&buffer[..written], RESPONSE_LIMIT_ERROR)?
-                };
-                Ok(written)
-            })
+        self.check_limit(buffer, RESPONSE_LIMIT_ERROR)?;
+        let written = ready!(Pin::new(&mut self.inner).poll_write(cx, buffer))
+            .inspect_err(|_| self.closed.token().cancel())?;
+        self.advance(&buffer[..written]);
+        Poll::Ready(Ok(written))
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
