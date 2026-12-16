@@ -6,10 +6,13 @@ import { createSkylightParameters } from "farstep/skylight/schemas";
 import { createSkylight } from "farstep/skylight/skylight";
 import * as v from "valibot";
 import { registerCompiledTool } from "#apps/omp/lib/schema/tool";
+import { onSessionChange } from "#apps/omp/lib/session/session";
 import { skylightPresentation } from "./presentation";
 import { present } from "./runtime/result";
+import { registerWorker } from "./worker";
 
 export default function skylight(api: ExtensionAPI) {
+  registerWorker(api);
   const fleet = createSkyFleet();
   const feature = createSkylight<ExtensionContext>(fleet);
   const { guideParameters } = createSkylightParameters();
@@ -30,7 +33,7 @@ export default function skylight(api: ExtensionAPI) {
     registerCompiledTool(
       api,
       tool,
-      target ? skylightPresentation(tool.label, target) : {},
+      target ? { ...skylightPresentation(tool.label, target), hidden: true } : {},
       {
         complete: (result, context) =>
           present(result, context.sessionManager, tool.name),
@@ -43,8 +46,5 @@ export default function skylight(api: ExtensionAPI) {
   api.on("agent_end", async (event) => {
     if (!event.willContinue) await fleet.endTurn();
   });
-  api.on("session_switch", feature.close);
-  api.on("session_branch", feature.close);
-  api.on("session_tree", feature.close);
-  api.on("session_shutdown", feature.close);
+  onSessionChange(api, feature.close);
 }

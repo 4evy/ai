@@ -635,6 +635,39 @@ previous conversation and leaves the default and last-used models unchanged.
 chat. The extension ships by default and needs the pinned patched runtime.
 To use a checkout, run `omp -e ./apps/omp/extensions/quick/index.ts`.
 
+### Delegate desktop work
+
+In OMP's terminal, use `/sky <task>` to run a local desktop task in a separate
+session. Give the app, permitted actions, and what to verify.
+For example: `/sky Check whether Calculator is running. Don't launch it.`
+Escape cancels the worker, not input the app already received.
+
+In chat, `skylight_task` takes a self-contained assignment and optional OpenSSH
+`target` and `cwd`. The caller waits for a text report. Screenshots, tool calls
+and REPL bindings stay in the worker, even when it uses the chat model. Both
+sessions share the live desktop. Don't drive it concurrently. Raw tools are
+opt-in: include `skylight,skylight_guide` in `--tools` only if you want direct
+access in chat.
+
+The [worker](../apps/omp/extensions/skylight/routing.ts) tries GPT-6.2 Sol
+then GPT-6 Luna through OMP's Codex sign-in. To replace that list, pass
+comma-separated `PROVIDER/MODEL` or `@role` entries in preference order:
+
+```sh
+omp --skylight-model openai-codex/gpt-6.2-sol,zai/glm-5.4,@smol
+```
+
+The active chat model always comes last, even if listed first. Only include
+providers you trust with app contents and screenshots. Other providers may
+bill separately. Models need vision and tools. Sol uses low effort and Fast
+service by default; other models default to Standard. Set `--skylight-speed`
+to `standard` or `fast` to override. Unsupported Fast falls back to Standard.
+
+Unavailable providers get another chance on the first task after five minutes
+or a longer provider cooldown. No background model calls. Once JavaScript
+starts, the worker won't replay the task on another model: inspect the app
+before resuming.
+
 ### Improve a draft before sending
 
 1. Write a draft in OMP's interactive editor and press **Alt+I**, or use
