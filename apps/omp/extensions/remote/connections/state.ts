@@ -61,14 +61,17 @@ export function createConnections(api: ExtensionAPI) {
 
   const restore = (ctx: ExtensionContext) => {
     connections.clear();
-    for (const entry of ctx.sessionManager.getBranch()) {
-      if (entry.type !== "custom" || entry.customType !== CONNECTIONS_ENTRY) continue;
+    // Each save is a full snapshot; only the newest valid one matters
+    const branch = ctx.sessionManager.getBranch();
+    for (let index = branch.length - 1; index >= 0; index--) {
+      const entry = branch[index];
+      if (entry?.type !== "custom" || entry.customType !== CONNECTIONS_ENTRY) continue;
       const parsed = v.safeParse(connectionsSchema, entry.data);
       if (!parsed.success) continue;
-      connections.clear();
       for (const connection of parsed.output) {
         if (connection.id !== "local") connections.set(connection.id, connection);
       }
+      return;
     }
   };
   function save(connection: Connection) {

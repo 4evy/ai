@@ -8,7 +8,7 @@ export {
 
 import "@oh-my-pi/pi-coding-agent/discovery/ssh";
 
-import { createHash } from "node:crypto";
+import { hash } from "node:crypto";
 import { isIP } from "node:net";
 import { resolve } from "node:path";
 import { attempt, run } from "@ai/runtime/effect/effect";
@@ -60,17 +60,13 @@ function userName(value: string | undefined): string | undefined {
 }
 
 function identity(target: Omit<SSHConnectionTarget, "name">): string {
-  return createHash("sha256")
-    .update(
-      JSON.stringify([
-        target.host,
-        target.username ?? null,
-        target.port ?? null,
-        target.keyPath ?? null,
-        target.compat ?? false,
-      ]),
-    )
-    .digest("hex");
+  return JSON.stringify([
+    target.host,
+    target.username ?? null,
+    target.port ?? null,
+    target.keyPath ?? null,
+    target.compat ?? false,
+  ]);
 }
 
 export function fileRoot(
@@ -99,7 +95,7 @@ export function resolveTarget(input: ConnectInput, cwd: string, hosts: SSHHost[]
   validatePort(port);
   const keyPath = targetKey(input.keyPath ?? configured?.keyPath, cwd);
   const facts = targetFacts(host, username, port, keyPath, configured?.compat);
-  const digest = identity(facts);
+  const digest = hash("sha256", identity(facts));
   const target: SSHConnectionTarget = { name: `omp-remote-${digest}`, ...facts };
   const id =
     input.id === undefined ? target.name : identifier(input.id, "Connection id");

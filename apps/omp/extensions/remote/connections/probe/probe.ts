@@ -39,6 +39,26 @@ const PROBE_ERRORS: Readonly<Record<number, string>> = {
   255: "SSH probe did not complete; remote state is unknown",
 };
 
+const runProbe = Effect.fnUntraced(function* (
+  target: SSHConnectionTarget,
+  info: SSHHostInfo,
+  script: string,
+  cwd: string,
+) {
+  const args = yield* argv(target, info, script, false);
+  return yield* attempt(
+    (signal) =>
+      ptree.exec(["ssh", ...args], {
+        cwd,
+        timeout: 30_000,
+        signal,
+        allowNonZero: true,
+        allowAbort: true,
+      }),
+    { awaitOnInterrupt: true },
+  );
+});
+
 export const probeConnectionEffect = Effect.fnUntraced(function* (
   target: SSHConnectionTarget,
   info: SSHHostInfo,
@@ -57,18 +77,7 @@ export const probeConnectionEffect = Effect.fnUntraced(function* (
   });
   const marker = `OMP_REMOTE_PROBE_${randomUUID().replaceAll("-", "")}`;
   const script = render(posixScript, { MARKER: marker, DIRECTORY: destinationCwd });
-  const args = yield* argv(target, info, script, false);
-  const result = yield* attempt(
-    (signal) =>
-      ptree.exec(["ssh", ...args], {
-        cwd,
-        timeout: 30_000,
-        signal,
-        allowNonZero: true,
-        allowAbort: true,
-      }),
-    { awaitOnInterrupt: true },
-  );
+  const result = yield* runProbe(target, info, script, cwd);
   return yield* Effect.try({
     try: () => {
       assertProbeCompleted(result);
@@ -98,18 +107,7 @@ const windowsProbe = Effect.fnUntraced(function* (
   const script = render(windowsScript, {
     DIRECTORY: requested ? quote(requested) : "$env:USERPROFILE",
   });
-  const args = yield* argv(target, info, script, false);
-  const result = yield* attempt(
-    (signal) =>
-      ptree.exec(["ssh", ...args], {
-        cwd,
-        timeout: 30_000,
-        signal,
-        allowNonZero: true,
-        allowAbort: true,
-      }),
-    { awaitOnInterrupt: true },
-  );
+  const result = yield* runProbe(target, info, script, cwd);
   if (!result.ok || result.exitCode !== 0)
     return yield* Effect.fail(
       new Error(`Windows connection probe failed: ${result.stderr}`),
