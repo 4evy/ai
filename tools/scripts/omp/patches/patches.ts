@@ -286,12 +286,27 @@ const checkSourcePatches = Effect.fnUntraced(function* (pristine: string) {
     const content = yield* attempt((signal) =>
       readFile(join(runtimeRoot, "patches", name), { encoding: "utf8", signal }),
     );
-    for (const patch of parsePatch(content)) {
+    const patches = parsePatch(content);
+    if (!patches.length) return yield* Effect.fail(new Error(`Empty patch: ${name}`));
+    for (const patch of patches) {
       const file = patch.oldFileName?.replace(/^a\//, "");
-      if (!file) return yield* Effect.fail(new Error(`Missing source path in ${name}`));
-      const source = (yield* bytes(join(pristine, file)))?.toString("utf8") ?? "";
+      if (!file || patch.newFileName !== `b/${file}` || !patch.hunks.length)
+        return yield* Effect.fail(
+          new Error(`Invalid source patch in ${name}: ${file}`),
+        );
+      const source = (yield* bytes(join(pristine, file)))?.toString("utf8");
+      if (source === undefined)
+        return yield* Effect.fail(
+          new Error(`Missing upstream source in ${name}: ${file}`),
+        );
       const lines = source.split("\n");
+      let offset = 0;
       for (const hunk of patch.hunks) {
+        if (hunk.newStart !== hunk.oldStart + offset)
+          return yield* Effect.fail(
+            new Error(`Stale output hunk in ${name}: ${file}:${hunk.newStart}`),
+          );
+        offset += hunk.newLines - hunk.oldLines;
         const expected = hunk.lines
           .filter((line) => line.startsWith(" ") || line.startsWith("-"))
           .map((line) => line.slice(1));

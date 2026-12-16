@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, readdir, readFile } from "node:fs/promises";
+import { constants, copyFile, mkdir, readdir, readFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import { attempt, run as runEffect } from "@ai/runtime/effect/effect";
 import { executeCommand } from "@ai/runtime/effect/process/process";
+import { errorCode } from "@ai/values/error/error";
 import { object, or } from "@optique/core/constructs";
 import { formatMessage } from "@optique/core/message";
-import { optional, withDefault } from "@optique/core/modifiers";
+import { withDefault } from "@optique/core/modifiers";
 import { parseSync } from "@optique/core/parser";
 import { argument, command, constant } from "@optique/core/primitives";
 import { choice, string } from "@optique/core/valueparser";
@@ -70,18 +71,48 @@ function patchFiles(profile: PatchProfile): string[] {
   });
 }
 
-const validateProfiles = Effect.fnUntraced(function* () {
-  const declared = new Set(Object.values(profiles.profiles).flat());
-  const directory = join(runtimeRoot, "patches");
+const validateInventory = Effect.fnUntraced(function* (
+  folder: string,
+  suffix: string,
+  declared: Set<string>,
+) {
+  const directory = join(runtimeRoot, folder);
   const actual = (yield* attempt(() =>
     readdir(directory, { recursive: true, withFileTypes: true }),
   ))
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".patch"))
+    .filter((entry) => entry.isFile() && entry.name.endsWith(suffix))
     .map((entry) =>
-      relative(directory, join(entry.parentPath, entry.name)).split(sep).join("/"),
+      relative(runtimeRoot, join(entry.parentPath, entry.name)).split(sep).join("/"),
     );
-  if (actual.length !== declared.size || actual.some((name) => !declared.has(name)))
-    return yield* Effect.fail(new Error("Patch inventory differs from profiles.json"));
+  for (const name of actual) {
+    if (!declared.delete(name))
+      return yield* Effect.fail(new Error(`Undeclared OMP file: ${name}`));
+  }
+  if (declared.size)
+    return yield* Effect.fail(
+      new Error(`Missing OMP files in ${folder}: ${[...declared].join(", ")}`),
+    );
+});
+
+const validateProfiles = Effect.fnUntraced(function* () {
+  yield* validateInventory(
+    "patches",
+    ".patch",
+    new Set(
+      Object.values(profiles.profiles)
+        .flat()
+        .map((name) => `patches/${name}`),
+    ),
+  );
+  yield* validateInventory(
+    "overlays",
+    ".ts",
+    new Set(profiles.overlays.map(({ source }) => source)),
+  );
+  for (const { source, profiles: names } of profiles.overlays) {
+    if (!names.length || names.some((name) => !Object.hasOwn(profiles.profiles, name)))
+      return yield* Effect.fail(new Error(`Invalid overlay profiles for ${source}`));
+  }
   for (const profile of Struct.keys(profiles.profiles))
     yield* Effect.try({ try: () => patchFiles(profile), catch: (error) => error });
 });
@@ -95,20 +126,12 @@ export const applyProfileEffect = Effect.fnUntraced(function* (
     try: () => patchFiles(profile),
     catch: (error) => error,
   });
+  const patch = yield* Effect.try({ try: patchExecutable, catch: (error) => error });
   yield* Effect.forEach(
     files,
     (file) =>
       runCommandEffect(
-        [
-          patchExecutable(),
-          "-p1",
-          "-f",
-          "-F",
-          "0",
-          "--no-backup-if-mismatch",
-          "-i",
-          file,
-        ],
+        [patch, "-p1", "-f", "-F", "0", "--no-backup-if-mismatch", "-i", file],
         tree,
       ),
     { discard: true },
@@ -119,13 +142,17 @@ export const applyProfileEffect = Effect.fnUntraced(function* (
     yield* attempt(() => mkdir(dirname(target), { recursive: true }), {
       awaitOnInterrupt: true,
     });
-    if (yield* attempt(() => Bun.file(target).exists()))
-      return yield* Effect.fail(
-        new Error(`Overlay would replace an upstream file: ${overlay.target}`),
-      );
-    yield* attempt(() => copyFile(join(runtimeRoot, overlay.source), target), {
-      awaitOnInterrupt: true,
-    });
+    yield* attempt(
+      () =>
+        copyFile(join(runtimeRoot, overlay.source), target, constants.COPYFILE_EXCL),
+      { awaitOnInterrupt: true },
+    ).pipe(
+      Effect.mapError((error) =>
+        errorCode(error) === "EEXIST"
+          ? new Error(`Overlay would replace an existing file: ${overlay.target}`)
+          : error,
+      ),
+    );
   }
 });
 
@@ -185,7 +212,6 @@ if (import.meta.main) {
         "--fingerprint",
         object({
           action: constant("fingerprint"),
-          tree: optional(argument(string())),
           profile,
         }),
       ),
