@@ -545,10 +545,9 @@ and `chatgpt`. The extensions and KDE bridge are Linux-only.
   extraction and checks for a single root before moving children. Pass
   `false` only for a flat payload. Use the archive library for ZIP, native
   extraction for tar so file symlinks remain symlinks.
-- **RPC goals:** the [goal patch](../apps/omp/runtime/patches/ui/rpc/goal.patch)
-  exposes `/goal`. To continue goals automatically, add `rpc` to
-  `goal.continuationModes` in a host-specific `--config` overlay, not
-  globally. Keep `interactive` for terminal continuation.
+- **Goals:** use `/goal` in the terminal. RPC clients use OMP's structured
+  `goal` command. For automatic continuation, add `rpc` to
+  `goal.continuationModes` in the host's `--config` overlay, not globally.
 - **Forms:** super.engineering Chat UI displays `ask` fields one at a time as
   native prompts. The
   [compatibility patch](../apps/omp/runtime/patches/ui/super/dialog.patch)
