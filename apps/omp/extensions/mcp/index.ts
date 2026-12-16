@@ -1,11 +1,12 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
+import { asRecord } from "@oh-my-pi/pi-utils/type-guards";
 import { superChat } from "#apps/omp/lib/presentation/super/chat";
 
 export default function mcp(api: ExtensionAPI) {
   const parameters = api.arktype({
     action: "'status' | 'start' | 'stop' | 'restart'",
     "server?": api
-      .arktype("string")
+      .arktype("string > 0")
       .describe("Configured server name, required except for listing status"),
     "+": "reject",
   });
@@ -17,13 +18,7 @@ export default function mcp(api: ExtensionAPI) {
     description:
       "Manage configured MCP servers. status lists server state and startup/shutdown policies without starting servers. Explicitly start manual servers before using their native tools, then stop them when done. start and restart wait for the actual tools/list handshake and refresh the native tool catalog. Accepted lifecycle changes finish even if the call is cancelled. Servers with shutdown agent_end also stop when the assistant finishes.",
     parameters,
-    approval: (args) =>
-      args !== null &&
-      typeof args === "object" &&
-      "action" in args &&
-      args.action === "status"
-        ? "read"
-        : "exec",
+    approval: (args) => (asRecord(args)?.action === "status" ? "read" : "exec"),
     async execute(_toolCallId, { action, server }, signal, _onUpdate, context) {
       const manager = context.mcpManager;
       if (!manager) throw new Error("MCP is disabled for this session");
@@ -37,10 +32,11 @@ export default function mcp(api: ExtensionAPI) {
       const selected = server ? manager.describeServer(server) : undefined;
       if (server && !selected) throw new Error(`Unknown MCP server: ${server}`);
       const servers = (selected ? [selected] : manager.listServers()).map(
-        ({ name, enabled, status, startup, shutdown, tools }) => ({
+        ({ name, enabled, status, startup, shutdown, tools, error }) => ({
           name,
           enabled: enabled !== false,
           status,
+          error,
           startup: startup ?? "auto",
           shutdown: shutdown ?? "session",
           tools,
@@ -53,9 +49,10 @@ export default function mcp(api: ExtensionAPI) {
               servers,
               rpcDisplay: servers.length
                 ? servers
-                    .map(({ name, enabled, status, startup, shutdown, tools }) =>
+                    .map(({ name, enabled, status, startup, shutdown, tools, error }) =>
                       [
                         `${name} · ${enabled ? status : `disabled (${status})`}`,
+                        ...(error ? [`  Last error: ${error}`] : []),
                         `  Startup: ${startup === "auto" ? "automatic" : "manual"} · Stop: ${shutdown === "agent_end" ? "after agent finishes" : "when session closes"}`,
                         `  Tools (${tools.length}): ${tools.join(", ") || "none"}`,
                       ].join("\n"),
