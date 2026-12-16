@@ -196,11 +196,10 @@ export class JobSession {
       done: Deferred.makeUnsafe<void>(),
     }));
     foreground.count++;
-    const current = foreground;
     return () => {
-      if (--current.count === 0) {
+      if (--foreground.count === 0) {
         scope.foreground.delete(name);
-        Effect.runSync(Deferred.succeed(current.done, undefined));
+        Deferred.doneUnsafe(foreground.done, Effect.void);
       }
     };
   }
@@ -228,8 +227,8 @@ export class JobSession {
     const job: JobRecord =
       record.kind === "job" ? record : { ...record, ...identity, kind: "job" };
     if (record.kind === "launch") {
-      recordInto(scope.all, job);
       if (scope.branch.has(job.name)) this.saveJob(scope, job);
+      else recordInto(scope.all, job);
     }
     return { job, snapshot };
   }

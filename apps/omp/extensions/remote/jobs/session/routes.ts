@@ -85,7 +85,7 @@ export class SessionRoutes {
 
   release(scope: Scope | undefined): Promise<void> {
     for (const foreground of scope?.foreground.values() ?? [])
-      Effect.runSync(Deferred.succeed(foreground.done, undefined));
+      Deferred.doneUnsafe(foreground.done, Effect.void);
     return this.#routes.release();
   }
 }

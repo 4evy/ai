@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { hash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import type { ExtensionContext, SessionEntry } from "@oh-my-pi/pi-coding-agent";
@@ -118,6 +118,13 @@ function matchesLaunch(record: LaunchRecord, scope: Scope): boolean {
   );
 }
 
+const confirmationFields = [
+  "kind",
+  "nativeId",
+  "startedAt",
+  "nativeCreatedAt",
+] as const;
+
 export function recordInto(
   records: Map<string, LaunchRecord>,
   record: LaunchRecord,
@@ -127,18 +134,8 @@ export function recordInto(
     records.set(record.name, record);
     return;
   }
-  const left = Struct.omit(previous, [
-    "kind",
-    "nativeId",
-    "startedAt",
-    "nativeCreatedAt",
-  ]);
-  const right = Struct.omit(record, [
-    "kind",
-    "nativeId",
-    "startedAt",
-    "nativeCreatedAt",
-  ]);
+  const left = Struct.omit(previous, confirmationFields);
+  const right = Struct.omit(record, confirmationFields);
   if (!isDeepStrictEqual(left, right))
     throw new Error(`Conflicting immutable launch metadata for ${record.name}`);
   if (
@@ -161,11 +158,7 @@ export function restoreScope(ctx: ExtensionContext): Scope {
     ctx,
     owner: owned,
     projectDir,
-    scopeId: createHash("sha256")
-      .update(owned)
-      .update("\0")
-      .update(projectDir)
-      .digest("hex"),
+    scopeId: hash("sha256", `${owned}\0${projectDir}`),
     branch: new Map(),
     all: new Map(),
     deliveries: new Map(),
