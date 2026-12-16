@@ -31,7 +31,7 @@ export function registerWriteTool(api: ExtensionAPI, { selected }: Connections) 
             signal,
           );
           if (result.isError) return result;
-          const bytes = new Uint8Array(await Bun.file(file).arrayBuffer());
+          const bytes = await Bun.file(file).bytes();
           await remoteFiles(connection).write(path, bytes, signal);
           const {
             resolvedPath: _stagedPath,

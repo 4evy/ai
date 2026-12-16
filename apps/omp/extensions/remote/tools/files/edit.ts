@@ -39,7 +39,7 @@ export function registerEditTool(api: ExtensionAPI, { selected }: Connections) {
                 signal,
               );
               if (result.isError) return { result };
-              const bytes = new Uint8Array(await Bun.file(file).arrayBuffer());
+              const bytes = await Bun.file(file).bytes();
               return {
                 result: {
                   ...result,

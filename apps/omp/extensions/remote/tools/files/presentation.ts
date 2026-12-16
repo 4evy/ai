@@ -82,10 +82,9 @@ function withoutLocalLinks(view: ToolView | undefined): ToolView | undefined {
 export function remoteFilePresentation<D extends FileDetails>(
   presenter: ToolPresenter<RemoteFileArgs, D>,
 ): { presenter: ToolPresenter<unknown, D> } {
-  const viewResult = (result: ToolResult<D>, args: unknown) => {
+  const viewResult = (result: ToolResult<D>, path: string | undefined) => {
     const { details: original, ...rest } = result;
     if (!original) return rest;
-    const path = remoteArgs(args, original).path;
     const details = { ...original };
     delete details.resolvedPath;
     if (path !== undefined) {
@@ -113,14 +112,12 @@ export function remoteFilePresentation<D extends FileDetails>(
         : { streamsBody: presenter.streamsBody }),
       call: (args, state) =>
         withoutLocalLinks(presenter.call?.(remoteArgs(args), optionsFor(state))),
-      result: (result, state, args) =>
-        withoutLocalLinks(
-          presenter.result?.(
-            viewResult(result, args),
-            optionsFor(state),
-            remoteArgs(args, result.details),
-          ),
-        ),
+      result(result, state, args) {
+        const input = remoteArgs(args, result.details);
+        return withoutLocalLinks(
+          presenter.result?.(viewResult(result, input.path), optionsFor(state), input),
+        );
+      },
     },
   };
 }
