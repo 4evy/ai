@@ -84,6 +84,7 @@ function readySpec(
         target,
         {
           ...input,
+          command: condition.command,
           script: condition.script,
           params: condition.params,
           captureBytes: condition.captureBytes,
@@ -168,8 +169,7 @@ function task(
 
 function launchPty(input: RunInput | BatchInput): boolean {
   const format = typeof input.output === "string" ? input.output : input.output?.format;
-  const pty = "script" in input ? (input.pty ?? (format ?? "text") === "text") : false;
-  return pty;
+  return "steps" in input ? false : (input.pty ?? (format ?? "text") === "text");
 }
 
 function launchOptions(input: RunInput | BatchInput) {
@@ -182,13 +182,13 @@ function launchOptions(input: RunInput | BatchInput) {
 function launchTerminal(input: RunInput | BatchInput) {
   const pty = launchPty(input);
   if (
-    "script" in input &&
+    !("steps" in input) &&
     !pty &&
     (input.columns !== undefined || input.rows !== undefined)
   )
     throw new Error("Terminal dimensions require pty:true");
   const size =
-    pty && "script" in input
+    pty && !("steps" in input)
       ? parseJobTerminalSize({
           columns: input.columns ?? JOB_PTY_COLUMNS,
           rows: input.rows ?? JOB_PTY_ROWS,
@@ -248,7 +248,7 @@ function launchTasks(
   cwd: string,
   pty: boolean,
 ) {
-  if ("script" in input) {
+  if (!("steps" in input)) {
     const rendered = task(target, client, `${name}.work`, input, "work", [], pty);
     return {
       tasks: [rendered.task],
@@ -262,9 +262,10 @@ function launchTasks(
     tasks: batchTasks(target, client, input, name, cwd),
     description: {
       command: JSON.stringify(
-        input.steps.map(({ id, dependsOn, script, params }) => ({
+        input.steps.map(({ id, dependsOn, command, script, params }) => ({
           id,
           dependsOn,
+          command,
           script,
           params,
         })),

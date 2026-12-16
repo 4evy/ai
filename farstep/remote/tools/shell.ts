@@ -1,18 +1,14 @@
 import { isRecord } from "@ai/values/value/value";
 import * as v from "valibot";
 
-export const scriptArguments = {
-  resolveCommand: (args: unknown) =>
-    isRecord(args) && typeof args.script === "string" ? args.script : undefined,
+export const shellArguments = {
+  resolveCommand: (args: unknown) => {
+    if (!isRecord(args)) return undefined;
+    if (typeof args.command === "string") return args.command;
+    return typeof args.script === "string" ? args.script : undefined;
+  },
   resolveCwd: (args: unknown) =>
     isRecord(args) && typeof args.cwd === "string" ? args.cwd : undefined,
-};
-
-// Privileged sudo requests have a separate shell transport and credential frame
-export const shellArguments = {
-  ...scriptArguments,
-  resolveCommand: (args: unknown) =>
-    isRecord(args) && typeof args.command === "string" ? args.command : undefined,
 };
 
 export function commandFields() {

@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { createWorkflowSchemas } from "#farstep/protocol/workflow/schemas";
-import { scriptFields } from "../../../protocol/script/script";
+import { executionFields, withExecution } from "../../../protocol/script/script";
 import { textSchema } from "../shell/values";
 
 const { workflowOutputPolicySchema, workflowReadySchema, workflowRequestIdSchema } =
@@ -41,12 +41,14 @@ export const readinessInputSchema = v.union([
       ...v.omit(fileReady, ["timeoutMs", "pollMs"]).entries,
       state: v.optional(v.unwrap(fileReady.entries.state)),
     }),
-    v.strictObject({
-      ...polling,
-      kind: v.literal("command"),
-      ...scriptFields,
-      cwd: v.optional(v.pipe(textSchema, v.minLength(1))),
-    }),
+    withExecution(
+      v.strictObject({
+        ...polling,
+        kind: v.literal("command"),
+        ...executionFields,
+        cwd: v.optional(v.pipe(textSchema, v.minLength(1))),
+      }),
+    ),
   ]),
 ]);
 export type ReadinessInput = v.InferOutput<typeof readinessInputSchema>;

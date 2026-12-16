@@ -191,8 +191,8 @@ launch. Names are single-use: if a reply is lost, observe the same name.
 To run a service remotely and inspect its result locally:
 
 1. Send `connect` with an OpenSSH `target` and absolute `cwd`.
-2. Send `launch` with a `name`, TypeScript `script`, and
-   `ready: {"port": 38475, "host": "127.0.0.1"}`. The service must bind its
+2. Send `launch` with a `name`, either a Bash `command` or TypeScript `script`,
+   and `ready: {"port": 38475, "host": "127.0.0.1"}`. The service must bind its
    own loopback listener. The job persists after the CLI disconnects.
 3. Send `observe` with the same `name` from a fresh invocation. Use `reconnect`
    to verify the saved helper identity without starting work.

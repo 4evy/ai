@@ -10,7 +10,7 @@ export const DEFAULT_CAPTURE_BYTES = 1024 * 1024;
 
 const parameters = recordSchema(v.string(), jsonValueSchema);
 
-export const scriptFields = {
+const scriptFields = {
   script: v.pipe(
     v.string(),
     v.minLength(1),
@@ -54,13 +54,57 @@ export const scriptFields = {
 };
 export const scriptInputSchema = v.strictObject(scriptFields);
 
+// Keep the runner's wire payload TypeScript-only. Shell commands use the
+// broker's ordinary application and argv, never a generated script
+export const executionFields = {
+  command: v.optional(
+    v.pipe(
+      v.string(),
+      v.excludes("\0", "NUL is not allowed"),
+      v.check((source) => source.trim().length > 0, "Command must not be blank"),
+      v.check(
+        (source) => Buffer.byteLength(source) <= MAX_SOURCE_BYTES,
+        "Command exceeds 48 KiB",
+      ),
+      v.description(
+        "Run shell source directly (Bash by default), up to 48 KiB. Supply exactly one of command or script.",
+      ),
+    ),
+  ),
+  ...scriptFields,
+  script: v.optional(scriptFields.script),
+};
+
+const executionInput = v.strictObject(executionFields);
+type Execution = v.InferOutput<typeof executionInput>;
+type Source =
+  { command: string; script?: undefined } | { script: string; command?: undefined };
+
+export function withExecution<const S extends v.GenericSchema<unknown, Execution>>(
+  schema: S,
+) {
+  return v.pipe(
+    schema,
+    v.metadata({ jsonSchemaInput: schema }),
+    v.check(
+      (input: v.InferOutput<S>) =>
+        input.command === undefined ||
+        (input.params === undefined && input.captureBytes === undefined),
+      "params and captureBytes require script; pass shell values through env",
+    ),
+    v.guard(
+      (input: v.InferOutput<S>): input is v.InferOutput<S> & Source =>
+        (input.command === undefined) !== (input.script === undefined),
+      "Supply exactly one of command or script",
+    ),
+  );
+}
+
+export const executionInputSchema = withExecution(executionInput);
+
 // Bound nesting before the recursive JSON schema visits external parameters
 export function checkScriptInput(input: unknown): void {
   if (typeof input !== "object" || input === null) return;
-  if ("command" in input)
-    throw new Error(
-      "Use script and params; command inputs have been replaced by TypeScript + zx",
-    );
   if (!("params" in input) || input.params === undefined) return;
   const pending = [{ value: input.params, depth: 0 }];
   const seen = new WeakSet<object>();

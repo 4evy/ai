@@ -63,9 +63,8 @@ The [SSH extension](apps/omp/extensions/remote/) gives the agent tools for doing
 that work, with Farstep handling execution and jobs. And **the same command and
 job interface works locally too**
 
-- **Scripts:** write TypeScript with zx on the selected machine, with ordinary
-  loops, functions, and output parsing. Pass parameters as data and interpolate
-  them into shell commands
+- **Commands:** pass Bash or Zsh directly in `command`. Use TypeScript in
+  `script` instead for literal arguments, loops, and structured output
 - **Batches:** run steps together, say which ones depend on others, and wait for
   a service to actually be ready
 - **Jobs:** check on work later, wait for it, stop it, or keep it running after

@@ -1,6 +1,6 @@
-# Run TypeScript on a local or SSH target
+# Run commands on a local or SSH target
 
-Use {{runTool}} for one script, {{batchTool}} for dependent steps, and
+Use {{runTool}} for one job, {{batchTool}} for dependent steps, and
 {{jobTool}} to observe the returned handle. Commands run on the target; files,
 environment variables, and executable paths belong to that machine.
 
@@ -9,13 +9,24 @@ environment variables, and executable paths belong to that machine.
 1. Omit `target` for local work; for SSH, supply a saved {{connectTool}} ID.
    Set `cwd` to the project directory and use the project's environment and task
    runner.
-2. Pass TypeScript in `script` and external values in `params`. Call `cmd.run`
-   with an array of literal arguments, not a shell string. Await each command.
+2. Pass shell source in `command`. Bash is the default; set `shell:"zsh"`
+   for Zsh. Use `env` for external values and double-quote their expansions.
 3. Use `pty:false` for separate stdout and stderr or parsed output. Set
    `timeout` for the execution deadline; `waitSeconds` (0–{{runWaitMaximum}})
    limits only the initial observation. Save the returned job handle.
 
-For example, search for literal text in a file:
+{{shellCommand}}
+
+The selected shell runs the command directly after environment setup. Output
+streams to the job. Pipelines use `pipefail`; use `&&` between commands that
+depend on success. A failing command does not automatically stop a sequence.
+The shell's exit status is the job's exit status.
+
+### Use TypeScript instead
+
+For literal argument arrays or structured processing, supply `script` instead
+of `command`. Only scripts accept `params` and `captureBytes`. For example,
+search for literal text in a file:
 
 {{literalSearch}}
 
@@ -117,8 +128,9 @@ Only captured channels populate result text and byte fields. Helpers that
 read stdout (`text`, `bytes`, `json`, `lines`, and queries) reject redirection
 before opening files or spawning the command.
 
-For a terminal, set `pty:true` and inherit all three channels with `cmd.run`
-or `await $({ stdio: "inherit" })`. Inherited output goes directly to the
+For a terminal, set `pty:true` and run the program directly with `command`.
+In a script, inherit all three channels with `cmd.run` or
+`await $({ stdio: "inherit" })`. Inherited output goes directly to the
 terminal, not zx capture. Read "interactive" before sending input. The
 deadline, cancellation, and lifetime (`session` or `persist`) cover the
 script and its children. Hard termination may leave the temporary directory.
@@ -283,7 +295,8 @@ independently after `fetch`:
 
 Set `ready` to test the service's actual condition and set a deadline. For
 HTTP, supply the URL and expected status as in {{httpReady}}. For a command,
-use a read-only TypeScript probe as in {{scriptReady}}: it runs repeatedly.
+use a read-only probe as in {{commandReady}}: it runs repeatedly until exit 0.
+A probe takes its own `command` or `script`, independent of the job source.
 On failure inspect the step and cleanup status. Readiness isn't completion.
 
 To parse stdout, set `output:"json"` or `"jsonl"` with `pty:false`. Inspect

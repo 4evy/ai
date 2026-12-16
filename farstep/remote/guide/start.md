@@ -6,7 +6,7 @@ Use {{runTool}} for commands; local and SSH jobs require Farstep. Omit
 Use native file tools locally. For SSH files, use {{readTool}}, {{writeTool}},
 {{editTool}}, or {{deleteTool}}.
 
-- "run": environments, TypeScript scripts, batches
+- "run": shell commands, environments, TypeScript scripts, batches
 - "jobs": output and recovery; "interactive": terminal input
 - "files": remote files; "scratch": temporary work
 - "coordination": shared work; "helper": installation and maintenance

@@ -11,7 +11,7 @@ import {
   MAX_WORKFLOW_STEPS,
 } from "#farstep/protocol/workflow/schemas";
 import { TERMINAL_KEYS } from "../../../client/terminal/keys/keys";
-import { scriptFields } from "../../../protocol/script/script";
+import { executionFields, withExecution } from "../../../protocol/script/script";
 import { JOB_ACTIONS, MAX_SEQUENCE_STEPS } from "../../jobs/actions";
 import {
   environmentSchema,
@@ -38,7 +38,7 @@ export function createJobParameters() {
       v.optional(v.pipe(v.string(), v.minLength(1))),
       v.description("Execution target; local (default) or a saved SSH connection ID"),
     ),
-    ...scriptFields,
+    ...executionFields,
     name: v.pipe(
       v.optional(v.string()),
       v.description("Readable suffix; handle remains unique"),
@@ -65,7 +65,7 @@ export function createJobParameters() {
     rows: v.pipe(rowsParameter, v.description("PTY rows; default 40")),
     ready: v.pipe(
       v.optional(readinessInputSchema),
-      v.description("Log, TCP, HTTP, file or TypeScript command readiness"),
+      v.description("Log, TCP, HTTP, file, shell or TypeScript readiness probe"),
     ),
     lifetime: lifetimeParameter,
     shell: v.pipe(
@@ -121,6 +121,7 @@ export function createJobParameters() {
   });
   const batchParameters = v.strictObject({
     ...v.omit(runParameters, [
+      "command",
       "script",
       "params",
       "captureBytes",
@@ -132,7 +133,7 @@ export function createJobParameters() {
       "removes",
     ]).entries,
     steps: v.pipe(
-      v.array(batchStepParameters),
+      v.array(withExecution(batchStepParameters)),
       v.minLength(1),
       v.maxLength(MAX_WORKFLOW_STEPS),
     ),
@@ -145,7 +146,11 @@ export function createJobParameters() {
     ),
   });
   const jobParameters = createJobControlParameters();
-  return { runParameters, batchParameters, jobParameters };
+  return {
+    runParameters: withExecution(runParameters),
+    batchParameters,
+    jobParameters,
+  };
 }
 
 function createJobControlParameters() {

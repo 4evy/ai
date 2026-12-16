@@ -6,12 +6,13 @@ import {
   resolveExecutionCwd,
 } from "#farstep/client/execution/execution";
 import type { ScriptRunner } from "#farstep/protocol/jobs/gateway";
-import { checkScriptInput, scriptInputSchema } from "../../../protocol/script/script";
+import { executionInputSchema } from "../../../protocol/script/script";
 import type { createJobParameters } from "../../tools/schemas/jobs";
 import { compileEnvironment } from "./bindings";
 
 type RunInput = Pick<
   v.InferInput<ReturnType<typeof createJobParameters>["runParameters"]>,
+  | "command"
   | "script"
   | "params"
   | "captureBytes"
@@ -35,12 +36,21 @@ export function scriptShell(
       `${connection.backend === "local" ? "Local" : "Remote"} ${shell} is unavailable; refresh target shell facts`,
     );
   const setup = shellEnvironment(connection, input, shell);
-  checkScriptInput(input);
-  const parsed = v.parse(scriptInputSchema, {
+  const flags = shellFlags(shell, input.login);
+  const parsed = v.parse(executionInputSchema, {
+    command: input.command,
     script: input.script,
     params: input.params,
     captureBytes: input.captureBytes,
   });
+  if (parsed.script === undefined) {
+    setup.push("set -o pipefail", parsed.command);
+    return {
+      application,
+      command: parsed.command,
+      args: [...flags, "-c", setup.join("\n"), "farstep-command"],
+    };
+  }
   const payload = JSON.stringify(parsed);
   // Leave headroom below Linux's per-argument limit after JSON escaping
   if (Buffer.byteLength(payload) > 96 * 1024)
@@ -48,10 +58,9 @@ export function scriptShell(
   // Pass the payload as a positional argument so the shell never parses source
   setup.push('exec "$1" --no-install "$2" --script "$3" "$4" "$5"');
   const command = setup.join("\n");
-  const flags = shellFlags(shell, input.login);
   return {
     application,
-    command: input.script,
+    command: parsed.script,
     args: [
       ...flags,
       "-c",

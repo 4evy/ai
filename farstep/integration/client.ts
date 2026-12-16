@@ -8,7 +8,7 @@ import * as v from "valibot";
 import type { Gateway } from "../client/jobs/gateway";
 import { JobRoutes, type JobScope, recoverJob } from "../client/jobs/recovery";
 import { type JobSpec, jobSpecSchema } from "../protocol/jobs/protocol";
-import { scriptFields } from "../protocol/script/script";
+import { executionFields, withExecution } from "../protocol/script/script";
 import { scriptShell } from "../remote/jobs/shell/shell";
 import {
   connectionInputSchema,
@@ -18,9 +18,9 @@ import {
 
 const name = v.pipe(v.string(), v.regex(/^[A-Za-z0-9._-]{1,128}$/u));
 const sha256 = v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/u));
-export const launchInputSchema = v.strictObject({
+const launchFields = {
   name,
-  ...scriptFields,
+  ...executionFields,
   pty: v.optional(v.boolean(), false),
   environment: v.optional(v.picklist(["shared", "inherit"]), "shared"),
   ready: v.optional(
@@ -36,11 +36,12 @@ export const launchInputSchema = v.strictObject({
       ),
     }),
   ),
-});
+};
+export const launchInputSchema = withExecution(v.strictObject(launchFields));
 export const toolRequestSchema = v.variant("action", [
   v.strictObject({ action: v.literal("connect"), ...connectionInputSchema.entries }),
   v.strictObject({ action: v.literal("reconnect") }),
-  v.strictObject({ action: v.literal("launch"), ...launchInputSchema.entries }),
+  withExecution(v.strictObject({ action: v.literal("launch"), ...launchFields })),
   v.strictObject({ action: v.literal("observe"), name }),
   v.strictObject({ action: v.literal("stop"), name }),
   v.strictObject({

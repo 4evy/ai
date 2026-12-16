@@ -114,6 +114,11 @@
     }
   },
   "run": {
+    "shellCommand": {
+      "command": "printf '%s\\n' \"$LABEL\" && uname -s",
+      "env": { "LABEL": "Target OS" },
+      "pty": false
+    },
     "environmentPaths": {
       "cwd": "trials",
       "envFiles": ["trials/first.env", "trials/second.env"]
@@ -243,29 +248,26 @@
       "steps": [
         {
           "id": "fetch",
-          "script": "await $({ verbose: true })`just fetch`;"
+          "command": "just fetch"
         },
         {
           "id": "check",
           "dependsOn": ["fetch"],
-          "script": "await $({ verbose: true })`just check`;"
+          "command": "just check"
         },
         {
           "id": "build",
           "dependsOn": ["fetch"],
-          "script": "await $({ verbose: true })`just build`;"
+          "command": "just build"
         }
       ],
       "concurrency": 2,
       "onFailure": "drain"
     },
-    "scriptReady": {
+    "commandReady": {
       "ready": {
         "kind": "command",
-        "script": "await $`test -r ${params.path}`;",
-        "params": {
-          "path": "./ready"
-        }
+        "command": "test -r ./ready"
       }
     },
     "httpReady": {
@@ -315,7 +317,7 @@
   },
   "interactive": {
     "terminalLaunch": {
-      "script": "await $({ stdio: \"inherit\" })`bash --noprofile --norc`;",
+      "command": "exec bash --noprofile --norc",
       "pty": true,
       "waitSeconds": 0
     },

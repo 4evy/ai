@@ -5,6 +5,7 @@ Use discover for the validated JSON action schema and approval metadata.
 Connect once with target (local or OpenSSH destination) and absolute cwd.
 The private state directory pins helper installation, scope, owner, and native job identities.
 Keep it for observe, reconnect, retrieve, forward, and stop from another invocation.
+Launch with a name and either a Bash command or a TypeScript script, not both.
 Launch names are single-use. A lost launch reply must be observed, never replayed.
 Remote targets require OpenSSH batch authentication, Bash, and activated Farstep.
 Local targets require Bun, Bash, and activated Farstep. No installation is performed.

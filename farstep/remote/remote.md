@@ -37,15 +37,16 @@ Farstep generates omitted UUIDs and never replays writes automatically.
 
 ## run
 
-Run TypeScript locally without SSH or on a saved SSH target. Both support
-explicit environments, bundled zx, Bash/Zsh, readiness checks, deadlines,
-interactive job handles, and completion notifications.
+Run a shell `command` or TypeScript `script` locally or on a saved SSH target.
+Both support explicit environments, readiness checks, deadlines, interactive
+job handles, and completion notifications.
 
 ## batch
 
-Run dependent steps locally or over SSH with concurrency limits, readiness
-checks, guards, per-step results, and output artifacts. Batches persist by
-default. Failure policies never retry steps.
+Run dependent steps locally or over SSH. Supply one shell `command` or
+TypeScript `script` per step. Supports concurrency limits, readiness checks,
+guards, per-step results, and output artifacts. Batches persist by default.
+Failure policies never retry steps.
 
 ## job
 

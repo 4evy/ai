@@ -1,7 +1,7 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 import { isRecord } from "@oh-my-pi/pi-utils/type-guards";
 import { remoteDefinitions } from "farstep/remote/remote";
-import { scriptArguments } from "farstep/remote/tools/shell";
+import { shellArguments } from "farstep/remote/tools/shell";
 import { compileTool, registerCompiledTool } from "#apps/omp/lib/schema/tool";
 import type { Connections } from "../connections/state";
 import type { RemoteJobs } from "../jobs/jobs";
@@ -24,26 +24,16 @@ function batchPreview(input: unknown): string | undefined {
   if (!isRecord(input) || !Array.isArray(input.steps)) return undefined;
   const concurrency = typeof input.concurrency === "number" ? input.concurrency : 1;
   const onFailure = typeof input.onFailure === "string" ? input.onFailure : "drain";
-  const rootEnv = isRecord(input.env) ? input.env : {};
-  const rootShell = "shell" in input ? input.shell : undefined;
   return [
-    "# Batch plan: separate scripts managed as dependency steps",
+    "# Batch plan: separate jobs managed as dependency steps",
     `# concurrency: ${concurrency}; onFailure: ${onFailure}`,
     ...input.steps.flatMap((step, index) => {
       if (!isRecord(step)) return [`# Step ${index + 1}`];
       const id = "id" in step ? JSON.stringify(step.id) : String(index + 1);
       const dependencies = "dependsOn" in step ? JSON.stringify(step.dependsOn) : "[]";
-      const stepEnv = isRecord(step.env) ? step.env : {};
-      const shell =
-        "shell" in step && step.shell !== undefined ? step.shell : rootShell;
       return [
         `# Step ${id}; dependsOn ${dependencies}`,
-        scriptArguments.resolveCommand({
-          ...input,
-          ...step,
-          shell,
-          env: { ...rootEnv, ...stepEnv },
-        }) ?? "(script pending)",
+        shellArguments.resolveCommand(step) ?? "(command pending)",
       ];
     }),
   ].join("\n");
@@ -58,7 +48,7 @@ export function registerJobTools(
     api,
     compileTool({
       ...remoteDefinitions.run,
-      // Avoid a device JSON-string envelope around TypeScript source
+      // Avoid a device JSON-string envelope around command source
       loadMode: "essential",
       async execute(args, { signal, update: onUpdate, context: ctx }): Promise<Result> {
         const target = await execution(args.target ?? "local", ctx.cwd);
@@ -67,8 +57,8 @@ export function registerJobTools(
     }),
     jobPresentation({
       header: true,
-      command: scriptArguments.resolveCommand,
-      cwd: scriptArguments.resolveCwd,
+      command: shellArguments.resolveCommand,
+      cwd: shellArguments.resolveCwd,
       title: (args) => operationTitle(args, "Run"),
     }),
     presentJobResult,
@@ -86,7 +76,7 @@ export function registerJobTools(
     jobPresentation({
       header: true,
       command: batchPreview,
-      cwd: scriptArguments.resolveCwd,
+      cwd: shellArguments.resolveCwd,
       title: (args) => operationTitle(args, "Batch plan"),
     }),
     presentJobResult,

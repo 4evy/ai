@@ -14,6 +14,7 @@ import inputs from "./data/examples.json";
 const { workflowOutputSchema } = createWorkflowSchemas(v.unknown());
 
 const { runParameters, batchParameters, jobParameters } = createJobParameters();
+const runFields = runParameters.pipe[0];
 const { connectParameters } = createConnectionParameters();
 const { desktopParameters, screenshotParameters, inputParameters } =
   createDesktopParameters();
@@ -41,7 +42,7 @@ function example(
 }
 
 export function localRunContext(cwd: string): string {
-  return example(v.pick(runParameters, ["cwd"]), { cwd });
+  return example(v.pick(runFields, ["cwd"]), { cwd });
 }
 
 export const EXAMPLES = {
@@ -85,9 +86,10 @@ export const EXAMPLES = {
   },
   run: {
     environmentPaths: example(
-      v.pick(runParameters, ["cwd", "envFiles"]),
+      v.pick(runFields, ["cwd", "envFiles"]),
       inputs.run.environmentPaths,
     ),
+    shellCommand: example(runParameters, inputs.run.shellCommand, true),
     environmentConfig: example(runParameters, inputs.run.environmentConfig, true),
     literalSearch: example(runParameters, inputs.run.literalSearch, true),
     argumentVector: example(runParameters, inputs.run.argumentVector, true),
@@ -100,8 +102,8 @@ export const EXAMPLES = {
     effectQueries: example(runParameters, inputs.run.effectQueries, true),
     liveQuery: example(runParameters, inputs.run.liveQuery, true),
     dependentBatch: example(batchParameters, inputs.run.dependentBatch, true),
-    scriptReady: example(v.pick(runParameters, ["ready"]), inputs.run.scriptReady),
-    httpReady: example(v.pick(runParameters, ["ready"]), inputs.run.httpReady),
+    commandReady: example(v.pick(runFields, ["ready"]), inputs.run.commandReady),
+    httpReady: example(v.pick(runFields, ["ready"]), inputs.run.httpReady),
     parsedOutput: example(workflowOutputSchema, inputs.run.parsedOutput, true),
   },
   jobs: {
