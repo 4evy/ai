@@ -1,7 +1,7 @@
 use clap::{Parser, Subcommand};
 use process_wrap::tokio::{CommandWrap, KillOnDrop};
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio_util::sync::CancellationToken;
 
@@ -55,17 +55,39 @@ enum Request {
     },
 }
 
-async fn output(mut stream: impl tokio::io::AsyncRead + Unpin) -> Result<(String, bool)> {
+#[derive(Serialize)]
+#[serde(untagged, rename_all_fields = "camelCase")]
+enum Output {
+    Status(Value),
+    Exec {
+        budget_seconds: u64,
+        exit_code: Option<i32>,
+        stderr: String,
+        stderr_truncated: bool,
+        stdout: String,
+        stdout_truncated: bool,
+    },
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Reply {
+    Result(Output),
+    Error(String),
+}
+
+async fn output(mut stream: impl tokio::io::AsyncRead + Unpin) -> std::io::Result<(String, bool)> {
     let mut bytes = Vec::new();
     (&mut stream)
         .take(MAX_OUTPUT_BYTES)
         .read_to_end(&mut bytes)
         .await?;
-    let truncated = tokio::io::copy(&mut stream, &mut tokio::io::sink()).await? != 0;
+    let truncated = bytes.len() as u64 == MAX_OUTPUT_BYTES
+        && tokio::io::copy(&mut stream, &mut tokio::io::sink()).await? != 0;
     Ok((String::from_utf8_lossy_owned(bytes), truncated))
 }
 
-async fn execute(command: String, cwd: String, timeout: u64) -> Result<Value> {
+async fn execute(command: String, cwd: String, timeout: u64) -> Result<Output> {
     if command.is_empty()
         || command.len() > MAX_COMMAND_BYTES
         || command.contains('\0')
@@ -94,20 +116,16 @@ async fn execute(command: String, cwd: String, timeout: u64) -> Result<Value> {
     let stderr = child.stderr().take().ok_or("Child stderr missing")?;
     let work = async {
         tokio::try_join!(
-            async {
+            async move {
                 stdin.write_all(command.as_bytes()).await?;
-                stdin.shutdown().await?;
-                drop(stdin);
-                Ok::<_, Box<dyn std::error::Error + Send + Sync>>(())
+                stdin.shutdown().await
             },
             output(stdout),
             output(stderr),
             async move {
                 // Wait for the shell rather than the wrapper's whole tree, then
                 // kill descendants before draining their inherited output pipes
-                let status = child.inner_mut().wait().await?;
-                drop(child);
-                Ok::<_, Box<dyn std::error::Error + Send + Sync>>(status)
+                child.inner_mut().wait().await
             },
         )
     };
@@ -115,19 +133,22 @@ async fn execute(command: String, cwd: String, timeout: u64) -> Result<Value> {
         tokio::time::timeout(std::time::Duration::from_secs(timeout), work)
             .await
             .map_err(|_| "System command exceeded its budget; process tree terminated")??;
-    Ok(json!({
-        "exitCode": status.code(), "stdout": stdout, "stderr": stderr,
-        "stdoutTruncated": stdout_truncated, "stderrTruncated": stderr_truncated,
-        "budgetSeconds": timeout,
-    }))
+    Ok(Output::Exec {
+        budget_seconds: timeout,
+        exit_code: status.code(),
+        stderr,
+        stderr_truncated,
+        stdout,
+        stdout_truncated,
+    })
 }
 
 async fn connection<T>(stream: T, owner: String, stop: CancellationToken)
 where
     T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
 {
-    let (read, mut write) = tokio::io::split(stream);
-    let mut read = BufReader::new(read).take(MAX_REQUEST_BYTES as u64 + 1);
+    let mut stream = BufReader::new(stream);
+    let mut read = (&mut stream).take(MAX_REQUEST_BYTES as u64 + 1);
     let mut frame = Vec::new();
     let request = tokio::select! {
         _ = stop.cancelled() => return,
@@ -136,9 +157,11 @@ where
     if !matches!(request, Ok(Ok(_))) || frame.len() > MAX_REQUEST_BYTES || !frame.ends_with(b"\n") {
         return;
     }
-    let reply = async {
-        match serde_json::from_slice::<Request>(&frame)? {
-            Request::Status => platform::status(&owner),
+    let reply = async move {
+        let request = serde_json::from_slice::<Request>(&frame)?;
+        drop(frame);
+        match request {
+            Request::Status => platform::status(&owner).map(Output::Status),
             Request::Exec {
                 command,
                 cwd,
@@ -146,19 +169,18 @@ where
             } => execute(command, cwd, timeout).await,
         }
     };
-    let result: Result<Value> = tokio::select! {
+    let reply = tokio::select! {
         _ = stop.cancelled() => return,
         // Exactly one request per connection; EOF or extra input cancels work
         _ = read.read_u8() => return,
-        result = reply => result,
+        result = reply => match result {
+            Ok(output) => Reply::Result(output),
+            Err(error) => Reply::Error(error.to_string()),
+        },
     };
-    let value = match result {
-        Ok(value) => json!({"result": value}),
-        Err(error) => json!({"error": error.to_string()}),
-    };
-    if let Ok(mut bytes) = serde_json::to_vec(&value) {
+    if let Ok(mut bytes) = serde_json::to_vec(&reply) {
         bytes.push(b'\n');
-        let _ = tokio::time::timeout(IO_TIMEOUT, write.write_all(&bytes)).await;
+        let _ = tokio::time::timeout(IO_TIMEOUT, stream.write_all(&bytes)).await;
     }
 }
 

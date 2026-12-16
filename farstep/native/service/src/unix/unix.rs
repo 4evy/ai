@@ -2,11 +2,10 @@ mod installation;
 mod manager;
 mod storage;
 
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::fs::{MetadataExt, PermissionsExt, chown};
 use std::path::{Path, PathBuf};
 
 pub use installation::{install, uninstall};
-use rustix::process::Uid;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
@@ -112,11 +111,11 @@ async fn serve(owner: String) -> Result<()> {
         std::fs::remove_file(&path)?;
     }
     let listener = tokio::net::UnixListener::bind(&path)?;
-    let _cleanup = scopeguard::guard(path.clone(), |path| {
-        let _ = std::fs::remove_file(path);
-    });
+    scopeguard::defer! {
+        let _ = std::fs::remove_file(&path);
+    }
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
-    rustix::fs::chown(&path, Some(Uid::from_raw(uid)), None)?;
+    chown(&path, Some(uid), None)?;
     let stop = CancellationToken::new();
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     let mut tasks = tokio::task::JoinSet::new();
@@ -128,7 +127,7 @@ async fn serve(owner: String) -> Result<()> {
                 let (stream, _) = accepted?;
                 let peer = stream.peer_cred()?.uid();
                 if peer == uid || peer == 0 {
-                    tasks.spawn(crate::connection(stream, owner.clone(), stop.child_token()));
+                    tasks.spawn(crate::connection(stream, owner.clone(), stop.clone()));
                 }
             },
             Some(_) = tasks.join_next(), if !tasks.is_empty() => {},

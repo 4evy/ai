@@ -39,7 +39,7 @@ scopeguard = { workspace = true, features = ["use_std"] }
 [target.'cfg(unix)'.dependencies]
 process-wrap = { workspace = true, features = ["process-group"] }
 backon = { workspace = true, features = ["std", "tokio-sleep"] }
-rustix = { workspace = true, features = ["fs", "process"] }
+rustix = { workspace = true, features = ["process"] }
 tempfile.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]

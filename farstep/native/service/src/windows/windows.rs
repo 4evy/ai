@@ -263,7 +263,7 @@ async fn serve(owner: String, handle: ServiceStatusHandle, stop: CancellationTok
                 connected?;
                 let next = create(false)?;
                 let stream = std::mem::replace(&mut listener, next);
-                tasks.spawn(crate::connection(stream, owner.clone(), stop.child_token()));
+                tasks.spawn(crate::connection(stream, owner.clone(), stop.clone()));
             },
             Some(_) = tasks.join_next(), if !tasks.is_empty() => {},
         }
