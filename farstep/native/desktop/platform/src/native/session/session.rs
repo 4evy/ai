@@ -31,7 +31,13 @@ impl Session {
                 })
             })
             .transpose()
-            .map_err(failure)?;
+            .map_err(|error| {
+                #[cfg(target_os = "macos")]
+                if error == enigo::NewConError::NoPermission {
+                    return os::input_denied();
+                }
+                failure(error)
+            })?;
         Ok(Self {
             id: uuid::Uuid::new_v4().to_string(),
             stream: uuid::Uuid::new_v4().to_string(),
@@ -45,6 +51,49 @@ impl Session {
             receipt: None,
             stopped: CancellationToken::new(),
         })
+    }
+
+    #[cfg(target_os = "macos")]
+    fn preflight(&self) -> Result<()> {
+        if self.stopped.is_cancelled() {
+            return Err(Failure::new("closed-session", "Desktop session ended"));
+        }
+        let error = if !os::capture_granted() {
+            os::capture_denied()
+        } else if self.input.is_some() && !os::input_granted() {
+            os::input_denied()
+        } else {
+            return Ok(());
+        };
+        // Release the lease on revocation, even if capture alone still works
+        self.stopped.cancel();
+        Err(error)
+    }
+
+    async fn check_frame(&mut self) -> Result<()> {
+        #[cfg(target_os = "macos")]
+        self.preflight()?;
+        #[cfg(target_os = "windows")]
+        if !self.live() || (self.input.is_some() && !os::input_granted()) {
+            return Err(Failure::new(
+                "stale-frame",
+                "Permissions or source geometry changed; capture again",
+            ));
+        }
+        let Some((_, bounds)) = &self.latest else {
+            return Ok(());
+        };
+        #[cfg(target_os = "macos")]
+        let current = self.target.bounds().await;
+        #[cfg(target_os = "windows")]
+        let current = self.target.bounds();
+        if current.as_ref().ok() != Some(bounds) {
+            return Err(Failure::new(
+                "stale-frame",
+                "Source geometry changed; capture again",
+            ));
+        }
+        Ok(())
     }
 
     fn release(&mut self) {
@@ -97,17 +146,7 @@ impl DesktopSession for Session {
     }
 
     async fn invalidated(&mut self) -> bool {
-        if !self.live() || (self.input.is_some() && !os::input_granted()) {
-            return true;
-        }
-        let Some((_, bounds)) = &self.latest else {
-            return false;
-        };
-        #[cfg(target_os = "macos")]
-        let current = self.target.bounds().await;
-        #[cfg(target_os = "windows")]
-        let current = self.target.bounds();
-        current.as_ref().ok() != Some(bounds)
+        self.check_frame().await.is_err()
     }
 
     fn receipt(&self) -> Option<Receipt> {
@@ -132,14 +171,17 @@ impl DesktopSession for Session {
 
     async fn capture(&mut self) -> Result<(Frame, Vec<u8>)> {
         #[cfg(target_os = "macos")]
-        let image = self.target.capture().await;
+        let image = match self.preflight() {
+            Ok(()) => self.target.capture().await,
+            Err(error) => Err(error),
+        };
         #[cfg(target_os = "windows")]
         let image = {
             let target = self.target;
             tokio::task::spawn_blocking(move || target.capture())
                 .await
                 .map_err(failure)
-                .and_then(std::convert::identity)
+                .flatten()
         };
         let (bounds, png) = match image {
             Ok(image) => image,
@@ -190,21 +232,18 @@ impl DesktopSession for Session {
                 "Session identity does not match",
             ));
         }
-        if self.invalidated().await {
+        if let Err(error) = self.check_frame().await {
             self.invalidate().await;
-            return Err(Failure::new(
-                "stale-frame",
-                "Permissions or source geometry changed; capture again",
-            ));
+            return Err(error);
         }
         if request.action.pointer()
-            && !request.frame.as_ref().is_some_and(|f| {
-                f.stream_id == self.stream
-                    && self
-                        .latest
-                        .as_ref()
-                        .is_some_and(|(id, _)| f.frame_id == *id)
-            })
+            && request
+                .frame
+                .as_ref()
+                .zip(self.latest.as_ref())
+                .is_none_or(|(frame, (id, _))| {
+                    frame.stream_id != self.stream || frame.frame_id != *id
+                })
         {
             self.release();
             return Err(Failure::new(
@@ -212,10 +251,8 @@ impl DesktopSession for Session {
                 "Pointer input requires the latest frame from this session",
             ));
         }
-        let result = self.action(request.action).await;
-        if result.is_err() {
-            self.release();
-        }
-        result
+        self.action(request.action)
+            .await
+            .inspect_err(|_| self.release())
     }
 }

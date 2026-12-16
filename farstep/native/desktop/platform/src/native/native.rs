@@ -63,59 +63,43 @@ impl Backend for Native {
     }
 
     async fn inspect(&self, session: Option<SessionInfo>) -> Result<Inspection> {
-        let capture = os::capture_granted();
-        let input = os::input_granted();
         #[cfg(target_os = "macos")]
-        let open = os::workspace::available();
+        let (capture, input, open) = (
+            (!os::capture_granted()).then(|| os::capture_denied().message),
+            (!os::input_granted()).then(|| os::input_denied().message),
+            os::workspace::available().err().map(|error| error.message),
+        );
         #[cfg(target_os = "windows")]
-        let open = false;
+        let (capture, input, open) = (
+            (!os::capture_granted()).then(|| "An interactive desktop is required".to_owned()),
+            (!os::input_granted()).then(|| "An interactive desktop is required".to_owned()),
+            Some("Isolated workspace launches are unavailable on Windows".to_owned()),
+        );
+        let operation = |operation, requestable, reason: Option<String>| OperationAvailability {
+            operation,
+            available: reason.is_none() || requestable,
+            requestable,
+            granted: reason.is_none(),
+            backend: Some(os::BACKEND.to_owned()),
+            reason,
+        };
         Ok(Inspection {
             status: "ok",
-            operations: [
-                (
-                    "capture",
-                    capture,
-                    os::PERMISSION_PROMPTS,
-                    "Screen recording permission or an interactive desktop is required",
-                ),
-                (
-                    "keyboard",
-                    input,
-                    os::PERMISSION_PROMPTS,
-                    "Accessibility permission or an interactive desktop is required",
-                ),
-                (
-                    "pointer",
-                    input,
-                    os::PERMISSION_PROMPTS,
-                    "Accessibility permission or an interactive desktop is required",
-                ),
-                (
+            operations: vec![
+                operation("capture", os::PERMISSION_PROMPTS, capture),
+                operation("keyboard", os::PERMISSION_PROMPTS, input.clone()),
+                operation("pointer", os::PERMISSION_PROMPTS, input),
+                operation(
                     "clipboard",
                     false,
-                    false,
-                    "Text is submitted using native Unicode events without replacing the clipboard",
+                    Some(
+                        "Text is submitted using native Unicode events without replacing the \
+                         clipboard"
+                            .to_owned(),
+                    ),
                 ),
-                (
-                    "open",
-                    open,
-                    false,
-                    "An interactive desktop with a Space adapter and Accessibility access is \
-                     required for owned isolated launches",
-                ),
-            ]
-            .into_iter()
-            .map(
-                |(operation, granted, requestable, reason)| OperationAvailability {
-                    operation,
-                    available: granted || requestable,
-                    requestable,
-                    granted,
-                    backend: Some(os::BACKEND.to_owned()),
-                    reason: (!granted).then(|| reason.to_owned()),
-                },
-            )
-            .collect(),
+                operation("open", false, open),
+            ],
             sources: vec![Source::Monitor, Source::Window],
             session_id: session.map(|s| s.id),
         })

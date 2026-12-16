@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use apple_cf::cg::Display as CGDisplay;
-use axuielement::ax_ui_element::AXUIElement;
+use axuielement::{AXError, AXUIElement};
 use backon::BlockingRetryable;
 use farstep_protocol::Result;
 use objc2_app_kit::NSRunningApplication;
@@ -12,32 +12,35 @@ use super::super::prerequisite;
 use super::SPACE_WAIT;
 use super::api::{empty, topology};
 use super::model::{CreatedSpace, Display, OwnedSpace, Removal};
+use crate::macos::authorization::mission as access;
 
 const WINDOW_MANAGER_MAJOR_VERSION: isize = 27;
 const MISSION_ROOT_DEPTH: usize = 2;
 const SPACE_CONTROL_DEPTH: usize = 3;
 const MISSION_CONTROL_ANIMATION: Duration = Duration::from_millis(500);
 
-fn children(element: &AXUIElement) -> Vec<AXUIElement> {
-    element.children().unwrap_or_default()
+// Missing attributes are normal while Mission Control animates. A denied AX
+// request is final, even when the most recent trust check succeeded
+fn attribute<T: Default>(value: std::result::Result<T, AXError>) -> Result<T> {
+    match value {
+        Ok(value) => Ok(value),
+        Err(AXError::APIDisabled) => Err(access::denied()),
+        Err(_) => Ok(T::default()),
+    }
 }
 
-fn find(element: &AXUIElement, identifier: &str, depth: usize) -> Option<AXUIElement> {
-    if element
-        .string_attribute("AXIdentifier")
-        .ok()
-        .flatten()
-        .as_deref()
-        == Some(identifier)
-    {
-        return Some(element.clone());
+fn find(element: &AXUIElement, identifier: &str, depth: usize) -> Result<Option<AXUIElement>> {
+    if attribute(element.string_attribute("AXIdentifier"))?.as_deref() == Some(identifier) {
+        return Ok(Some(element.clone()));
     }
-    if depth == 0 {
-        return None;
+    if depth > 0 {
+        for child in attribute(element.children())? {
+            if let Some(found) = find(&child, identifier, depth - 1)? {
+                return Ok(Some(found));
+            }
+        }
     }
-    children(element)
-        .iter()
-        .find_map(|child| find(child, identifier, depth - 1))
+    Ok(None)
 }
 
 fn new_mission_control() -> bool {
@@ -49,7 +52,7 @@ fn new_mission_control() -> bool {
 
 fn application() -> Result<AXUIElement> {
     let bundle = if new_mission_control() {
-        "com.apple.WindowManager"
+        access::WINDOW_MANAGER
     } else {
         "com.apple.dock"
     };
@@ -62,9 +65,9 @@ fn application() -> Result<AXUIElement> {
         .ok_or_else(|| prerequisite("Cannot inspect Mission Control through Accessibility"))
 }
 
-fn mission_root(application: &AXUIElement) -> Option<AXUIElement> {
+fn mission_root(application: &AXUIElement) -> Result<Option<AXUIElement>> {
     if new_mission_control() {
-        find(application, "mc.display", MISSION_ROOT_DEPTH).map(|_| application.clone())
+        Ok(find(application, "mc.display", MISSION_ROOT_DEPTH)?.map(|_| application.clone()))
     } else {
         find(application, "mc", MISSION_ROOT_DEPTH)
     }
@@ -92,8 +95,9 @@ struct MissionControl {
 
 impl MissionControl {
     fn open() -> Result<(Self, AXUIElement)> {
+        access::check()?;
         let application = application()?;
-        if mission_root(&application).is_some() {
+        if mission_root(&application)?.is_some() {
             return Err(prerequisite(
                 "Close Mission Control before launching an isolated workspace",
             ));
@@ -105,21 +109,25 @@ impl MissionControl {
             ));
         }
         let root = wait_for(|| {
-            Ok(mission_root(&guard.application)
-                .filter(|root| find(root, "mc.spaces", SPACE_CONTROL_DEPTH).is_some()))
+            let Some(root) = mission_root(&guard.application)? else {
+                return Ok(None);
+            };
+            Ok(find(&root, "mc.spaces", SPACE_CONTROL_DEPTH)?.map(|_| root))
         })?
         .ok_or_else(|| prerequisite("Cannot open Mission Control through Accessibility"))?;
         Ok((guard, root))
     }
 
     fn close(&self) -> bool {
-        if mission_root(&self.application).is_none() {
-            return true;
+        match mission_root(&self.application) {
+            Ok(None) => return true,
+            Err(_) => return false,
+            Ok(Some(_)) => {}
         }
         if !toggle() {
             return false;
         }
-        wait_for(|| Ok(mission_root(&self.application).is_none().then_some(())))
+        wait_for(|| Ok(mission_root(&self.application)?.is_none().then_some(())))
             .is_ok_and(|ready| ready.is_some())
     }
 }
@@ -130,26 +138,16 @@ impl Drop for MissionControl {
     }
 }
 
-fn display_element(root: &AXUIElement, identifier: &str) -> Option<AXUIElement> {
-    for element in children(root) {
-        if element
-            .string_attribute("AXIdentifier")
-            .ok()
-            .flatten()
-            .as_deref()
-            != Some("mc.display")
-        {
+fn display_element(root: &AXUIElement, identifier: &str) -> Result<AXUIElement> {
+    for element in attribute(root.children())? {
+        if attribute(element.string_attribute("AXIdentifier"))?.as_deref() != Some("mc.display") {
             continue;
         }
-        let mut display = element
-            .i64_attribute("AXDisplayID")
-            .ok()
-            .flatten()
-            .unwrap_or(0) as u32;
+        let mut display = attribute(element.i64_attribute("AXDisplayID"))?.unwrap_or(0) as u32;
         if display == 0 {
             let (Some(origin), Some(dimensions)) = (
-                element.point_attribute("AXPosition").ok().flatten(),
-                element.size_attribute("AXSize").ok().flatten(),
+                attribute(element.point_attribute("AXPosition"))?,
+                attribute(element.size_attribute("AXSize"))?,
             ) else {
                 continue;
             };
@@ -173,10 +171,10 @@ fn display_element(root: &AXUIElement, identifier: &str) -> Option<AXUIElement> 
                 .encode_upper(&mut uuid::Uuid::encode_buffer())
                 == identifier
         {
-            return Some(element);
+            return Ok(element);
         }
     }
-    None
+    Err(prerequisite("Cannot find the Mission Control display"))
 }
 
 pub(super) fn create() -> Result<CreatedSpace> {
@@ -190,12 +188,15 @@ pub(super) fn create() -> Result<CreatedSpace> {
         .map(|space| space.id)
         .collect();
     let (mission, root) = MissionControl::open()?;
-    let button = display_element(&root, &display.identifier)
-        .and_then(|screen| find(&screen, "mc.spaces.add", SPACE_CONTROL_DEPTH))
+    let screen = display_element(&root, &display.identifier)?;
+    let button = find(&screen, "mc.spaces.add", SPACE_CONTROL_DEPTH)?
         .ok_or_else(|| prerequisite("Cannot find the add Space control"))?;
-    if button.perform_action("AXPress").is_err() {
-        return Err(prerequisite("Cannot create a Space through Accessibility"));
-    }
+    button
+        .perform_action("AXPress")
+        .map_err(|error| match error {
+            AXError::APIDisabled => access::denied(),
+            _ => prerequisite("Cannot create a Space through Accessibility"),
+        })?;
     let space = wait_for(|| {
         let latest = topology()?;
         let mut added = latest.iter().flat_map(|display| {
@@ -246,15 +247,16 @@ pub(super) fn remove(owned: &OwnedSpace) -> Result<Removal> {
     }
     let (mission, root) = match MissionControl::open() {
         Ok(opened) => opened,
+        Err(error) if error.code == "permission-denied" => return Err(error),
         Err(_) => return Ok(Removal::Unavailable),
     };
-    let list = display_element(&root, &owned.display)
-        .and_then(|screen| find(&screen, "mc.spaces.list", SPACE_CONTROL_DEPTH))
+    let screen = display_element(&root, &owned.display)?;
+    let list = find(&screen, "mc.spaces.list", SPACE_CONTROL_DEPTH)?
         .ok_or_else(|| prerequisite("Cannot find the owned Space thumbnail"))?;
     // Thumbnail actions become available after the Mission Control animation,
     // even though the AX controls are already present
     std::thread::sleep(MISSION_CONTROL_ANIMATION);
-    let buttons = children(&list);
+    let buttons = attribute(list.children())?;
     let Some((latest, latest_index)) = locate(owned)? else {
         return Ok(Removal::Removed);
     };
@@ -267,9 +269,14 @@ pub(super) fn remove(owned: &OwnedSpace) -> Result<Removal> {
     if latest_index != index {
         return Ok(Removal::Unavailable);
     }
-    let removed = buttons
+    let removed = match buttons
         .get(index)
-        .is_some_and(|button| button.perform_action("AXRemoveDesktop").is_ok());
+        .map(|button| button.perform_action("AXRemoveDesktop"))
+    {
+        Some(Ok(())) => true,
+        Some(Err(AXError::APIDisabled)) => return Err(access::denied()),
+        _ => false,
+    };
     mission.close();
     let removed = removed && wait_for(|| Ok(locate(owned)?.is_none().then_some(())))?.is_some();
     Ok(if removed {

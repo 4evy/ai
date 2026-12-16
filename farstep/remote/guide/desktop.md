@@ -7,8 +7,9 @@ capabilities, obtain consent, and capture the selected monitor or window.
    available, which you can request, and which the user has granted.
 2. Request control with {{authorizeDesktop}}. On Linux, the user selects a
    source and consents. On macOS, capture requires screen recording; control
-   also requires accessibility trust. Windows uses the installed interactive
-   desktop task and cannot access locked or secure desktops.
+   also needs Accessibility trust and permission to post input events. Windows
+   uses the installed interactive desktop task and cannot access locked or
+   secure desktops.
 3. Read "screenshots" and "input" before acting. Capture alone never grants
    input. Authorization replaces this channel's capture session: use the new
    session ID and capture again before pointer input. To change between a
@@ -49,10 +50,16 @@ steps below. You can skip any step. **Review Settings Only** goes straight to
 the manual instructions without requesting anything. Cancel at the first
 screen leaves privacy grants unchanged.
 
-- **Requested by Farstep:** Screen & System Audio Recording for screen images;
-  accessibility trust and event posting for control; Input Monitoring for
-  listening to input. macOS may send you to Settings instead of showing an
-  Allow button. Skip monitoring if you only need to send input.
+- **Screen recording:** Allow Screen & System Audio Recording for screenshots
+  and control sessions. Capture alone doesn't need app control.
+- **App control:** Farstep checks both Accessibility API trust and event
+  posting. Neither guarantees delivery to the intended app. If macOS asks,
+  approve that app on the Mac. After revocation, authorize a new session.
+- **Spaces:** On macOS 27.3 or later, Farstep checks access to WindowManager
+  (`com.apple.WindowManager`) separately. Allow it to manage isolated
+  workspaces through Mission Control. Skip it for ordinary input.
+- **Input Monitoring:** Listening is optional. Skip it for capture, clicks,
+  typing and workspace management.
 - **Files & Folders:** Farstep offers to check read access to Desktop,
   Documents, Downloads, and mounted network or removable volumes. Choose the
   locations your jobs will use. Accessing one can trigger a Files & Folders
@@ -68,16 +75,17 @@ screen leaves privacy grants unchanged.
   network access for the app, not just that server. A timeout or refusal does
   not prove denial. Review **Privacy & Security → Local Network**. Allowing
   incoming traffic in the firewall does not grant this permission.
-- **Chosen in Settings:** In **Privacy & Security**, select Farstep in **Full
-  Disk Access** for protected data. For control, look for **System & App
-  Protection Override** on 27.3, **Device Control and Data Access** on 27.2,
-  or **Accessibility** on older systems. On macOS 27, another developer's app
-  containers can be denied without a prompt; review **Files & Folders** for
-  the specific container. App Management is for updating or deleting apps,
-  not reading their data. Developer Tools is for running software that does
-  not meet system security policy; neither is required for desktop control.
+- **Chosen in Settings:** In **Privacy & Security**, select Farstep in
+  **Full Disk Access** for protected data. For control, look for
+  **System & App Protection Override** on 27.3 or later,
+  **Device Control and Data Access** on 27.0–27.2, or **Accessibility** on older
+  systems. On macOS 27, another developer's app containers can be denied without
+  a prompt; review **Files & Folders** for the specific container. App
+  Management is for updating or deleting apps, not reading their data. Developer
+  Tools is for running software that does not meet system security policy;
+  neither is required for desktop control.
 
-[Apple's 27.3 beta 2 release notes][notes] describe new grants, not a universal
+[Apple's 27.3 release notes][notes] describe new grants, not a universal
 permission. Existing grants remain. Accessibility is separate from System &
 App Protection Override. In each applicable pane, select Farstep from the
 list. Prefer **Choose Folder** or **Choose Apps**; for each app select **Ask

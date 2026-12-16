@@ -4,7 +4,6 @@ mod model;
 
 use std::time::Duration;
 
-use axuielement::{process_trust, system_wide};
 use backon::ConstantBuilder;
 use farstep_protocol::Result;
 pub(super) use model::{CreatedSpace, Handler, OwnedSpace, Removal, Snapshot};
@@ -13,14 +12,7 @@ use objc2_app_kit::NSWorkspace;
 use objc2_foundation::{NSBundle, NSString, NSURL};
 
 use super::prerequisite;
-
-fn focused_pid() -> Option<i32> {
-    system_wide::system_wide()?
-        .focused_application()
-        .ok()??
-        .pid()
-        .ok()
-}
+use crate::macos::authorization;
 
 pub(super) const SPACE_WAIT: ConstantBuilder = ConstantBuilder::new()
     .with_delay(Duration::from_millis(25))
@@ -30,13 +22,21 @@ pub(super) fn snapshot() -> Result<Snapshot> {
     autoreleasepool(|_| {
         Ok(Snapshot {
             displays: api::topology()?,
-            frontmost_pid: focused_pid(),
+            frontmost_pid: NSWorkspace::sharedWorkspace()
+                .frontmostApplication()
+                .map(|app| app.processIdentifier()),
         })
     })
 }
 
-pub(super) fn available() -> Result<bool> {
-    autoreleasepool(|_| Ok(process_trust::is_process_trusted() && !api::topology()?.is_empty()))
+pub fn available() -> Result<()> {
+    autoreleasepool(|_| {
+        authorization::mission::check()?;
+        if api::topology()?.is_empty() {
+            return Err(prerequisite("No managed display is available"));
+        }
+        Ok(())
+    })
 }
 
 pub(super) fn handler(uri: &str) -> Result<Handler> {

@@ -86,13 +86,26 @@ impl Browser {
         if let Some(profile) = self.profile.take() {
             profile.close().map_err(failure)?;
         }
-        if let Some(space) = self.space.take()
-            && let Some(reason) = mutate(|| spaces::remove(&space))?.retained_reason()
-        {
-            return Err(Failure::new(
-                "workspace-retained",
-                format!("The owned browser stopped. Its Space was retained because {reason}"),
-            ));
+        if let Some(space) = self.space.take() {
+            let removal = mutate(|| spaces::remove(&space)).map_err(|error| {
+                if error.code == "permission-denied" {
+                    Failure::new(
+                        "workspace-retained",
+                        format!(
+                            "The owned browser stopped. Its Space was retained. {}",
+                            error.message
+                        ),
+                    )
+                } else {
+                    error
+                }
+            })?;
+            if let Some(reason) = removal.retained_reason() {
+                return Err(Failure::new(
+                    "workspace-retained",
+                    format!("The owned browser stopped. Its Space was retained because {reason}"),
+                ));
+            }
         }
         Ok(())
     }
@@ -105,11 +118,7 @@ impl Drop for Browser {
 }
 
 pub(super) async fn prepare(uri: &str, browser: &mut Browser) -> Result<()> {
-    if !available() {
-        return Err(prerequisite(
-            "Grant Farstep Accessibility access in an unlocked macOS desktop to create Spaces",
-        ));
-    }
+    available()?;
     let handler = spaces::handler(uri)?;
     let bundle = handler.bundle.as_str();
     if !CHROMIUM_HANDLERS.contains(&bundle) {

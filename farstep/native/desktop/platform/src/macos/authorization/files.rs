@@ -22,8 +22,9 @@ fn open_directory(mtm: MainThreadMarker, path: &Path) {
             mtm,
             "Farstep could not read this directory",
             &format!(
-                "macOS reported: {error}. If you denied access, you can review Files & Folders in \
-                 Privacy & Security. Setup will continue."
+                "macOS reported: {error}. If access was denied, review Farstep in Privacy & \
+                 Security → Files & Folders for this location. For protected data, choose only \
+                 the needed folder in Full Disk Access if offered. Setup will continue."
             ),
             &["Continue"],
         );

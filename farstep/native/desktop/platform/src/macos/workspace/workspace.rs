@@ -27,9 +27,7 @@ fn prerequisite(error: impl ToString) -> Failure {
     Failure::new("prerequisite", error)
 }
 
-pub fn available() -> bool {
-    spaces::available().unwrap_or(false)
-}
+pub use spaces::available;
 
 pub fn inspect() -> Result<()> {
     println!(
@@ -168,6 +166,8 @@ impl Lease {
             return Err(Failure::new(
                 if value["code"] == "workspace-retained" {
                     "workspace-retained"
+                } else if value["code"] == "permission-denied" {
+                    "permission-denied"
                 } else if value["code"] == "unsupported-operation" {
                     "unsupported-operation"
                 } else {

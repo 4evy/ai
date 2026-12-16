@@ -1,5 +1,6 @@
 mod automation;
 mod files;
+pub(crate) mod mission;
 mod network;
 
 use axuielement::process_trust;
@@ -23,33 +24,48 @@ pub fn capture_granted() -> bool {
     ScreenCaptureAccess.preflight()
 }
 
+// Enigo checks AX trust on startup, then posts Quartz HID events. Neither
+// process-wide check establishes delivery to a particular app
+fn input_access(prompt: bool) -> bool {
+    (CGPreflightPostEventAccess() || (prompt && CGRequestPostEventAccess()))
+        && (process_trust::is_process_trusted()
+            || (prompt && process_trust::is_process_trusted_with_prompt()))
+}
+
 pub fn input_granted() -> bool {
-    process_trust::is_process_trusted()
+    input_access(false)
 }
 
-fn request_input() -> bool {
-    process_trust::is_process_trusted_with_prompt()
+pub fn capture_denied() -> Failure {
+    Failure::new(
+        "permission-denied",
+        "Allow Farstep in Privacy & Security > Screen & System Audio Recording, then retry",
+    )
 }
 
-fn request_capture() -> bool {
-    ScreenCaptureAccess.request()
+pub fn input_denied() -> Failure {
+    let setting = control_setting();
+    let scope = if setting == PROTECTION_OVERRIDE {
+        " Select Farstep and choose the intended app. Respond to any Ask First prompt on the Mac. \
+         Accessibility is a separate setting."
+    } else {
+        ""
+    };
+    Failure::new(
+        "permission-denied",
+        format!(
+            "Input needs accessibility API trust and event posting. Review Farstep in Privacy & \
+             Security > {setting}.{scope} Authorize a new control session before sending input."
+        ),
+    )
 }
 
 pub fn authorize(control: bool) -> Result<()> {
-    if !(capture_granted() || request_capture()) {
-        return Err(Failure::new(
-            "permission-denied",
-            "Allow Farstep in Privacy & Security > Screen & System Audio Recording, then retry",
-        ));
+    if !(capture_granted() || ScreenCaptureAccess.request()) {
+        return Err(capture_denied());
     }
-    if control && !(input_granted() || request_input()) {
-        return Err(Failure::new(
-            "permission-denied",
-            format!(
-                "Review Farstep in Privacy & Security > {}, then retry",
-                control_setting()
-            ),
-        ));
+    if control && !input_access(true) {
+        return Err(input_denied());
     }
     Ok(())
 }
@@ -94,6 +110,54 @@ fn choice(mtm: MainThreadMarker, title: &str, text: &str, buttons: &[&str]) -> N
     alert(mtm, title, text, buttons).runModal()
 }
 
+fn request_desktop(mtm: MainThreadMarker) {
+    if !capture_granted()
+        && choice(
+            mtm,
+            "Request screen recording?",
+            "Farstep needs screen images for screenshots and control sessions. This can expose \
+             private information in visible windows. It does not grant input.",
+            &["Skip", "Request Screen Recording"],
+        ) == NSAlertSecondButtonReturn
+    {
+        ScreenCaptureAccess.request();
+    }
+    if !input_granted()
+        && choice(
+            mtm,
+            "Request app control?",
+            &format!(
+                "Farstep needs accessibility API trust and event posting to send clicks and \
+                 keystrokes. macOS may direct you to Privacy & Security → {}. Choose only the \
+                 apps you need if offered. Input Monitoring is not required.",
+                control_setting()
+            ),
+            &["Skip", "Request App Control"],
+        ) == NSAlertSecondButtonReturn
+    {
+        input_access(true);
+    }
+    if let Err(error) = mission::request(mtm) {
+        choice(
+            mtm,
+            "Cannot check Space access",
+            &error.message,
+            &["Continue"],
+        );
+    }
+    if !CGPreflightListenEventAccess()
+        && choice(
+            mtm,
+            "Request optional Input Monitoring?",
+            "This lets Farstep observe keyboard and pointer events, including sensitive input in \
+             other apps. Skip this for screenshots, clicks, typing and isolated workspaces.",
+            &["Skip", "Request Input Monitoring"],
+        ) == NSAlertSecondButtonReturn
+    {
+        CGRequestListenEventAccess();
+    }
+}
+
 pub fn permissions() -> Result<()> {
     let mtm =
         MainThreadMarker::new().ok_or_else(|| failure("Permission setup needs the GUI thread"))?;
@@ -113,29 +177,18 @@ pub fn permissions() -> Result<()> {
     if !request && response != NSAlertSecondButtonReturn {
         return Ok(());
     }
-    let desktop = request
-        && choice(
-            mtm,
-            "Request desktop permissions?",
-            "Screen recording lets Farstep see windows. Accessibility and event posting let it \
-             send clicks and keystrokes. Input Monitoring lets it observe keyboard and pointer \
-             events. macOS manages each decision; it may open Settings instead of asking again.",
-            &["Request Desktop Permissions", "Skip"],
-        ) == NSAlertFirstButtonReturn;
-    let capture = capture_granted() || (desktop && request_capture());
-    let input = input_granted() || (desktop && request_input());
-    let monitoring = CGPreflightListenEventAccess() || (desktop && CGRequestListenEventAccess());
-    let posting = CGPreflightPostEventAccess() || (desktop && CGRequestPostEventAccess());
     if request {
+        request_desktop(mtm);
         files::request(mtm);
         automation::request(mtm);
         network::request(mtm);
     }
     let control = control_setting();
     let scope = if control == PROTECTION_OVERRIDE {
-        "Choose Folder or Choose Apps limits access. For each app, choose Ask First or At Any \
-         Time. For unrestricted access to either category, macOS may offer Bypass System \
-         Protections. Review each warning and authenticate in Settings only if you intend this."
+        "Accessibility is a separate setting. Choose Folder or Choose Apps limits access. For each \
+         app, choose Ask First or At Any Time. Approve requests on the Mac as needed. Include \
+         WindowManager only to manage Spaces. Existing grants remain in effect. A successful \
+         preflight does not confirm access to every app or folder."
     } else {
         "Enable only the categories you need. If Farstep is missing, use the add button to select \
          Farstep.app in your home Applications folder."
@@ -153,30 +206,26 @@ pub fn permissions() -> Result<()> {
     println!(
         "{}",
         serde_json::json!({
-            "screenRecording": capture,
-            "accessibility": input,
-            "inputMonitoring": monitoring,
-            "eventPosting": posting,
+            "screenRecording": capture_granted(),
+            "accessibility": process_trust::is_process_trusted(),
+            "inputMonitoring": CGPreflightListenEventAccess(),
+            "eventPosting": CGPreflightPostEventAccess(),
             "fullDiskAccess": "Review manually in Privacy & Security > Full Disk Access",
             "appControl": control,
             "automation": "macOS can ask separately for each Apple event target on first use"
         })
     );
-    let response = choice(
+    if choice(
         mtm,
         "Review optional access",
         &guidance,
-        &["Open Full Disk Access", "Open Privacy & Security", "Done"],
-    );
-    let url = if response == NSAlertFirstButtonReturn {
-        "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
-    } else if response == NSAlertSecondButtonReturn {
-        "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
-    } else {
+        &["Open Privacy & Security", "Done"],
+    ) != NSAlertFirstButtonReturn
+    {
         return Ok(());
-    };
+    }
     let opened = std::process::Command::new("/usr/bin/open")
-        .arg(url)
+        .arg("x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension")
         .status();
     if !opened.is_ok_and(|status| status.success()) {
         choice(mtm, "Open System Settings manually", &guidance, &["Done"]);
