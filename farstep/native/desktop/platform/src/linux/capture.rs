@@ -173,14 +173,18 @@ impl Capture {
         }
     }
 
-    pub fn new(fd: OwnedFd, node: u32) -> Result<Self> {
+    pub fn new(fd: OwnedFd, stream: &ashpd::desktop::screencast::Stream) -> Result<Self> {
         gst::init().map_err(|e| Failure::new("prerequisite", e))?;
+        // ScreenCast v6 serials stay unique even when PipeWire reuses a node ID
+        let (property, target) = match stream.pipewire_serial() {
+            Some(serial) => ("target-object", serial),
+            None => ("path", u64::from(stream.pipe_wire_node_id())),
+        };
         let pipeline = gst::parse::launch(&format!(
-            "pipewiresrc fd={} path={} do-timestamp=true ! videoconvert ! videoflip \
+            "pipewiresrc fd={} {property}={target} do-timestamp=true ! videoconvert ! videoflip \
              video-direction=auto ! video/x-raw,format=RGBA ! appsink name=frames max-buffers=1 \
              drop=true sync=false",
-            fd.as_raw_fd(),
-            node
+            fd.as_raw_fd()
         ))
         .map_err(|e| Failure::new("prerequisite", e))?
         .downcast::<gst::Pipeline>()

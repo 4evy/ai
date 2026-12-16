@@ -83,48 +83,21 @@ impl Portal {
                 backend,
                 clipboard: None,
                 clipboard_denied: false,
-                data_control: direct::discover()?.clipboard,
+                data_control: control && direct::discover()?.clipboard,
                 live: Arc::new(AtomicBool::new(true)),
                 _monitors: tokio::task::JoinSet::new(),
             });
         }
         let token_path = token_path(state, &source, control)?;
-        let token = match std::fs::read_to_string(&token_path) {
-            Ok(token) => {
-                std::fs::remove_file(&token_path).map_err(|e| Failure::new("prerequisite", e))?;
-                Some(token)
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-            Err(e) => return Err(Failure::new("prerequisite", e)),
-        };
-        match Self::attempt(
-            source.clone(),
-            control,
-            output_name,
-            token.as_deref(),
-            &token_path,
-        )
-        .await
-        {
-            Err(e) if e.code == "invalid-restore-token" && token.is_some() => {
-                Self::attempt(source, control, output_name, None, &token_path).await
-            }
-            result => result,
-        }
-    }
-
-    async fn attempt(
-        source: Source,
-        control: bool,
-        output_name: Option<&str>,
-        token: Option<&str>,
-        token_path: &Path,
-    ) -> Result<Self> {
         let setup = CastSetup::connect(source).await?;
-        setup
-            .select(control, output_name, token)
-            .await?
-            .finish(setup.source_type, token_path, setup.bus)
+        let selected = match setup.select(control, output_name, Some(&token_path)).await {
+            Err(e) if e.code == "invalid-restore-token" => {
+                setup.select(control, output_name, None).await?
+            }
+            result => result?,
+        };
+        selected
+            .finish(setup.source_type, &token_path, setup.bus)
             .await
     }
 }

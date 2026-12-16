@@ -1,6 +1,6 @@
 use clap::Parser;
 #[cfg(feature = "desktop")]
-use farstep_desktop_platform::{clipboard_worker, daemon, workspace};
+use farstep_desktop_platform::{clipboard_worker, daemon, inspect, workspace};
 use farstep_protocol::Result;
 #[cfg(feature = "systemd")]
 use farstep_systemd as systemd;
@@ -13,6 +13,10 @@ enum Cli {
     #[cfg(feature = "desktop")]
     /// Serve desktop tools over the private Unix socket
     Daemon,
+    #[cfg(feature = "desktop")]
+    /// Inspect Wayland capabilities without starting a session or requesting
+    /// access
+    Inspect,
     #[cfg(feature = "desktop")]
     /// Clipboard ownership helpers
     #[command(subcommand)]
@@ -64,35 +68,24 @@ pub(crate) async fn run() -> Result<i32> {
         #[cfg(feature = "desktop")]
         Cli::Daemon => daemon().await.map(|()| 0).map_err(Into::into),
         #[cfg(feature = "desktop")]
-        Cli::Clipboard(Clipboard::Worker) => clipboard_worker().map(|()| 0).map_err(Into::into),
-        #[cfg(feature = "desktop")]
-        Cli::Workspace(Workspace::Run { arguments }) => {
-            workspace::run(&arguments).await.map_err(Into::into)
+        Cli::Inspect => {
+            println!("{}", inspect().await?);
+            Ok(0)
         }
         #[cfg(feature = "desktop")]
-        Cli::Workspace(Workspace::Inspect) => workspace::inspect()
-            .await
-            .map(|inspection| {
-                println!("{inspection}");
-                0
-            })
-            .map_err(Into::into),
+        Cli::Clipboard(Clipboard::Worker) => clipboard_worker().map(|()| 0).map_err(Into::into),
         #[cfg(feature = "desktop")]
-        Cli::Workspace(Workspace::Busy) => workspace::busy()
-            .await
-            .map(|count| {
-                println!("{count}");
-                0
-            })
-            .map_err(Into::into),
-        #[cfg(feature = "desktop")]
-        Cli::Workspace(Workspace::Child { id, arguments }) => workspace::child(&id, &arguments)
-            .await
-            .map(|()| 0)
-            .map_err(Into::into),
-        #[cfg(feature = "desktop")]
-        Cli::Workspace(Workspace::App { arguments }) => {
-            workspace::app(&arguments).map(|()| 0).map_err(Into::into)
+        Cli::Workspace(command) => {
+            match command {
+                Workspace::Run { arguments } => {
+                    return workspace::run(&arguments).await.map_err(Into::into);
+                }
+                Workspace::Inspect => println!("{}", workspace::inspect().await?),
+                Workspace::Busy => println!("{}", workspace::busy().await?),
+                Workspace::Child { id, arguments } => workspace::child(&id, &arguments).await?,
+                Workspace::App { arguments } => workspace::app(&arguments)?,
+            }
+            Ok(0)
         }
     }
 }

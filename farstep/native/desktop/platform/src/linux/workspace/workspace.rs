@@ -4,7 +4,7 @@ mod lease;
 mod proxy;
 mod scope;
 
-pub use bus::{available, backend, busy, inspect};
+pub use bus::{backend, busy, inspect};
 pub use launch::{app, child, run};
 
 use super::protocol::Failure;

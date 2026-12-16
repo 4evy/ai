@@ -23,8 +23,7 @@ const ABSOLUTE_EXTENT: u32 = 1_000_000;
 
 #[derive(Clone, Default)]
 pub struct Capabilities {
-    pub keyboard: bool,
-    pub pointer: bool,
+    pub control: bool,
     pub clipboard: bool,
 }
 
@@ -32,19 +31,27 @@ pub fn discover() -> Result<Capabilities> {
     let connection = Connection::connect_to_env().map_err(|e| Failure::new("prerequisite", e))?;
     let (globals, _) =
         registry_queue_init::<State>(&connection).map_err(|e| Failure::new("disconnected", e))?;
-    Ok(globals.contents().with_list(|list| Capabilities {
-        keyboard: list
-            .iter()
-            .any(|g| g.interface == "zwp_virtual_keyboard_manager_v1"),
-        pointer: list.iter().any(|g| {
-            g.interface == "zwlr_virtual_pointer_manager_v1" && g.version >= POINTER_VERSION
-        }),
-        clipboard: list.iter().any(|g| {
-            matches!(
-                g.interface.as_str(),
-                "ext_data_control_manager_v1" | "zwlr_data_control_manager_v1"
-            )
-        }),
+    Ok(globals.contents().with_list(|list| {
+        let mut seats = list.iter().filter(|g| g.interface == "wl_seat");
+        let seat = seats
+            .next()
+            .is_some_and(|s| s.version >= KEYBOARD_SEAT_VERSION)
+            && seats.next().is_none();
+        Capabilities {
+            control: seat
+                && list
+                    .iter()
+                    .any(|g| g.interface == "zwp_virtual_keyboard_manager_v1")
+                && list.iter().any(|g| {
+                    g.interface == "zwlr_virtual_pointer_manager_v1" && g.version >= POINTER_VERSION
+                }),
+            clipboard: list.iter().any(|g| {
+                matches!(
+                    g.interface.as_str(),
+                    "ext_data_control_manager_v1" | "zwlr_data_control_manager_v1"
+                )
+            }),
+        }
     }))
 }
 

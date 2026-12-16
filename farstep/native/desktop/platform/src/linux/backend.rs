@@ -7,6 +7,11 @@ use tokio_util::sync::CancellationToken;
 
 use super::{portal, session, workspace};
 
+pub async fn inspect() -> Result<String> {
+    serde_json::to_string(&Linux.inspect(None).await?)
+        .map_err(|error| Failure::new("backend-error", error))
+}
+
 pub struct Linux;
 #[async_trait::async_trait]
 impl Backend for Linux {
@@ -21,83 +26,43 @@ impl Backend for Linux {
     }
 
     async fn inspect(&self, session: Option<SessionInfo>) -> Result<Inspection> {
-        let discovery = portal::discover().await.map_err(Failure::from)?;
-        let workspace_backend = match zbus::Connection::session().await {
-            Ok(bus) => workspace::backend(&bus).await,
-            Err(_) => None,
-        };
-        let controlled = session.as_ref().is_some_and(|s| s.control);
-        let remote_backend = if discovery.remote {
-            "portal-remote-desktop"
+        let (discovery, workspace) = tokio::join!(portal::discover(), workspace::backend());
+        let discovery = discovery.map_err(Failure::from)?;
+        let capture = if discovery.private {
+            Ok("private-screencopy")
+        } else if discovery.sources.is_empty() {
+            Err(super::protocol::Failure::new(
+                "missing-protocol",
+                "ScreenCast portal/source unavailable",
+            ))
         } else {
-            "compositor-socket"
+            Ok("portal-screencast")
         };
+        let control = capture.as_ref().and(discovery.control.as_ref());
+        let clipboard = control.and(discovery.clipboard.as_ref());
+        let controlled = session.as_ref().is_some_and(|s| s.control);
         Ok(Inspection {
             status: "ok",
             operations: [
-                (
-                    "capture",
-                    discovery.capture,
-                    discovery.capture
-                        && std::env::var("FARSTEP_NESTED_DESKTOP").as_deref() != Ok("cosmic"),
-                    session.is_some(),
-                    if std::env::var("FARSTEP_NESTED_DESKTOP").as_deref() == Ok("cosmic") {
-                        "private-screencopy"
-                    } else {
-                        "portal-screencast"
-                    },
-                    "ScreenCast portal/source unavailable",
-                ),
-                (
-                    "keyboard",
-                    discovery.remote || discovery.direct.keyboard,
-                    discovery.remote,
-                    controlled,
-                    remote_backend,
-                    "RemoteDesktop and virtual keyboard unavailable",
-                ),
-                (
-                    "pointer",
-                    discovery.remote || discovery.direct.pointer,
-                    discovery.remote,
-                    controlled,
-                    remote_backend,
-                    "RemoteDesktop and output-bound virtual pointer unavailable",
-                ),
+                ("capture", capture.as_ref(), session.is_some()),
+                ("keyboard", control, controlled),
+                ("pointer", control, controlled),
                 (
                     "clipboard",
-                    discovery.clipboard || discovery.direct.clipboard,
-                    discovery.clipboard,
+                    clipboard,
                     session.as_ref().is_some_and(|s| s.clipboard),
-                    if discovery.clipboard {
-                        "portal-clipboard"
-                    } else {
-                        "data-control"
-                    },
-                    "Clipboard interfaces unavailable",
                 ),
-                (
-                    "open",
-                    discovery.open,
-                    false,
-                    discovery.open,
-                    workspace_backend.unwrap_or("workspace"),
-                    "Farstep workspace adapter unavailable",
-                ),
+                ("open", workspace.as_ref(), workspace.is_ok()),
             ]
             .into_iter()
-            .map(
-                |(operation, available, requestable, granted, backend, reason)| {
-                    OperationAvailability {
-                        operation,
-                        available,
-                        requestable,
-                        granted,
-                        backend: available.then(|| backend.to_owned()),
-                        reason: (!available).then(|| reason.to_owned()),
-                    }
-                },
-            )
+            .map(|(operation, result, granted)| OperationAvailability {
+                operation,
+                available: result.is_ok(),
+                requestable: result.is_ok_and(|backend| backend.starts_with("portal-")),
+                granted,
+                backend: result.ok().map(|name| (*name).to_owned()),
+                reason: result.err().map(|error| error.message.clone()),
+            })
             .collect(),
             sources: discovery.sources,
             session_id: session.map(|s| s.id),
@@ -144,8 +109,8 @@ impl DesktopSession for session::Session {
         SessionInfo {
             id: self.id.clone(),
             control: self.control(),
-            clipboard: self.portal.clipboard.is_some()
-                || (!self.portal.clipboard_denied && self.portal.data_control),
+            clipboard: self.control()
+                && (self.portal.clipboard.is_some() || self.portal.data_control),
         }
     }
 

@@ -24,6 +24,6 @@ mod macos;
 mod windows;
 
 #[cfg(target_os = "linux")]
-pub use linux::{clipboard_worker, daemon, workspace};
+pub use linux::{clipboard_worker, daemon, inspect, workspace};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub use native::run;

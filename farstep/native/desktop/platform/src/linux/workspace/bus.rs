@@ -100,10 +100,16 @@ pub(super) async fn adapter(bus: &zbus::Connection) -> zbus::Result<WorkspacesPr
         .await
 }
 
-pub async fn backend(bus: &zbus::Connection) -> Option<&'static str> {
-    let inspect = adapter(bus).await.ok()?.inspect().await.ok()?;
-    let inspect: serde_json::Value = serde_json::from_str(&inspect).ok()?;
-    let backend = inspect.get("backend")?.as_str()?;
+pub async fn backend() -> Result<&'static str> {
+    let bus = zbus::Connection::session().await.map_err(prerequisite)?;
+    let inspect = adapter(&bus)
+        .await
+        .map_err(prerequisite)?
+        .inspect()
+        .await
+        .map_err(prerequisite)?;
+    let inspect: serde_json::Value = serde_json::from_str(&inspect).map_err(prerequisite)?;
+    let backend = inspect["backend"].as_str();
     [
         "kde-kwin-workspace",
         "gnome-mutter-workspace",
@@ -113,14 +119,8 @@ pub async fn backend(bus: &zbus::Connection) -> Option<&'static str> {
         "cosmic-nested-sway-workspace",
     ]
     .into_iter()
-    .find(|name| *name == backend)
-}
-
-pub async fn available(bus: &zbus::Connection) -> bool {
-    let Ok(proxy) = adapter(bus).await else {
-        return false;
-    };
-    proxy.inspect().await.is_ok()
+    .find(|name| Some(*name) == backend)
+    .ok_or_else(|| prerequisite("Unrecognized workspace backend"))
 }
 
 pub async fn inspect() -> Result<String> {

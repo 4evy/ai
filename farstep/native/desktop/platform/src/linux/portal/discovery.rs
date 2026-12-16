@@ -1,5 +1,5 @@
 use ashpd::desktop::clipboard::Clipboard;
-use ashpd::desktop::remote_desktop::RemoteDesktop;
+use ashpd::desktop::remote_desktop::{DeviceType, RemoteDesktop};
 use ashpd::desktop::screencast::{Screencast, SourceType};
 use ashpd::zbus;
 
@@ -41,27 +41,63 @@ pub fn missing(error: &ashpd::Error) -> bool {
     )
 }
 
+pub(super) fn devices() -> DeviceType {
+    DeviceType::KEYBOARD | DeviceType::POINTER
+}
+
+// A partial device mask cannot serve Farstep's combined control session
+// Never switch to compositor input after a portal denial
+pub(super) async fn remote(bus: &zbus::Connection) -> Result<Option<RemoteDesktop>> {
+    let proxy = match RemoteDesktop::with_connection(bus.clone()).await {
+        Ok(proxy) => proxy,
+        Err(e) if missing(&e) => return Ok(None),
+        Err(e) => return Err(e.into()),
+    };
+    if !proxy.available_device_types().await?.contains(devices()) {
+        return Err(Failure::new(
+            "missing-protocol",
+            "RemoteDesktop must offer both keyboard and pointer devices",
+        ));
+    }
+    Ok(Some(proxy))
+}
+
 pub struct Discovery {
     pub sources: Vec<Source>,
-    pub capture: bool,
-    pub remote: bool,
-    pub clipboard: bool,
-    pub open: bool,
-    pub direct: direct::Capabilities,
+    pub private: bool,
+    pub control: Result<&'static str>,
+    pub clipboard: Result<&'static str>,
+}
+
+fn direct_control(capabilities: &direct::Capabilities) -> Result<&'static str> {
+    if !capabilities.control {
+        return Err(Failure::new(
+            "missing-protocol",
+            "Direct control requires one Wayland seat, a virtual keyboard and an output-bound \
+             virtual pointer",
+        ));
+    }
+    Ok("compositor-socket")
+}
+
+fn data_control(capabilities: &direct::Capabilities) -> Result<&'static str> {
+    if !capabilities.clipboard {
+        return Err(Failure::new(
+            "missing-protocol",
+            "Clipboard interfaces unavailable",
+        ));
+    }
+    Ok("data-control")
 }
 
 pub async fn discover() -> Result<Discovery> {
     if std::env::var("FARSTEP_NESTED_DESKTOP").as_deref() == Ok("cosmic") {
-        let bus = ::zbus::Connection::session()
-            .await
-            .map_err(|error| Failure::new("prerequisite", error))?;
+        let direct = direct::discover()?;
         return Ok(Discovery {
             sources: vec![Source::Monitor],
-            capture: true,
-            remote: false,
-            clipboard: false,
-            open: super::super::workspace::available(&bus).await,
-            direct: direct::discover()?,
+            private: true,
+            control: direct_control(&direct),
+            clipboard: data_control(&direct),
         });
     }
     let bus = connection().await?;
@@ -80,27 +116,37 @@ pub async fn discover() -> Result<Discovery> {
         Err(e) if missing(e) => Vec::new(),
         Err(e) => return Err(Failure::new("backend-error", e)),
     };
-    let remote = match RemoteDesktop::with_connection(bus.clone()).await {
-        Ok(_) => true,
-        Err(e) if missing(&e) => false,
-        Err(e) => return Err(e.into()),
+    let (control, clipboard) = match remote(&bus).await {
+        Ok(Some(proxy)) => {
+            let clipboard = if proxy.version() >= 2 {
+                match Clipboard::with_connection(bus).await {
+                    Ok(_) => Ok("portal-clipboard"),
+                    Err(e) if missing(&e) => direct::discover().and_then(|d| data_control(&d)),
+                    Err(e) => Err(e.into()),
+                }
+            } else {
+                direct::discover().and_then(|d| data_control(&d))
+            };
+            (Ok("portal-remote-desktop"), clipboard)
+        }
+        Ok(None) if sources.contains(&Source::Monitor) => match direct::discover() {
+            Ok(direct) => (direct_control(&direct), data_control(&direct)),
+            Err(e) => (Err(e.clone()), Err(e)),
+        },
+        Ok(None) => {
+            let error = Failure::new(
+                "missing-protocol",
+                "Direct control requires monitor capture",
+            );
+            (Err(error.clone()), Err(error))
+        }
+        Err(e) => (Err(e.clone()), Err(e)),
     };
-    let clipboard = match Clipboard::with_connection(bus.clone()).await {
-        Ok(_) => true,
-        Err(e) if missing(&e) => false,
-        Err(e) => return Err(e.into()),
-    };
-    let workspace_bus = ::zbus::Connection::session()
-        .await
-        .map_err(|error| Failure::new("prerequisite", error))?;
-    let open = super::super::workspace::available(&workspace_bus).await;
     Ok(Discovery {
-        capture: !sources.is_empty(),
         sources,
-        remote,
+        private: false,
+        control,
         clipboard,
-        open,
-        direct: direct::discover()?,
     })
 }
 

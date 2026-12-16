@@ -46,6 +46,21 @@ pub(super) fn token_path(state: &Path, source: &Source, control: bool) -> Result
     )))
 }
 
+// Consume single-use grants only when the portal is ready to receive them
+pub(super) fn take_token(path: Option<&Path>) -> Result<Option<String>> {
+    let Some(path) = path else {
+        return Ok(None);
+    };
+    match std::fs::read_to_string(path) {
+        Ok(token) => {
+            std::fs::remove_file(path).map_err(|e| Failure::new("prerequisite", e))?;
+            Ok(Some(token))
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(Failure::new("prerequisite", e)),
+    }
+}
+
 pub(super) fn write_token(path: &Path, token: &str) -> Result<()> {
     use std::io::Write;
     // Persist beside the target so replacement stays atomic on one filesystem

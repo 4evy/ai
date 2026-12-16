@@ -4,7 +4,7 @@ use std::sync::atomic::AtomicBool;
 
 use ashpd::desktop::PersistMode;
 use ashpd::desktop::clipboard::Clipboard;
-use ashpd::desktop::remote_desktop::{DeviceType, RemoteDesktop, SelectDevicesOptions};
+use ashpd::desktop::remote_desktop::{RemoteDesktop, SelectDevicesOptions};
 use ashpd::desktop::screencast::{
     CursorMode, Screencast, SelectSourcesOptions, SourceType, Stream,
 };
@@ -13,9 +13,9 @@ use ashpd::zbus;
 use super::super::eis::Eis;
 use super::super::protocol::{Failure, Result, Source};
 use super::super::{capture, direct};
-use super::discovery::require_wayland;
+use super::discovery::{devices, remote, require_wayland};
 use super::handle::monitor;
-use super::tokens::{restore_error, write_token};
+use super::tokens::{restore_error, take_token, write_token};
 use super::{APP_ID, Handle, InputBackend, Portal, missing};
 
 static REGISTERED_OWNER: tokio::sync::Mutex<Option<String>> = tokio::sync::Mutex::const_new(None);
@@ -24,7 +24,7 @@ pub(super) struct CastSetup {
     cast: Screencast,
     pub(super) bus: zbus::Connection,
     pub(super) source_type: SourceType,
-    cursor: CursorMode,
+    cursor: Option<CursorMode>,
 }
 
 impl CastSetup {
@@ -61,14 +61,17 @@ impl CastSetup {
                 "Requested portal source type is unavailable",
             ));
         }
-        let cursor = if cast
-            .available_cursor_modes()
-            .await?
-            .contains(CursorMode::EMBEDDED)
-        {
-            CursorMode::EMBEDDED
+        let cursor = if cast.version() >= 2 {
+            let modes = cast.available_cursor_modes().await?;
+            [
+                CursorMode::EMBEDDED,
+                CursorMode::HIDDEN,
+                CursorMode::METADATA,
+            ]
+            .into_iter()
+            .find(|mode| modes.contains(*mode))
         } else {
-            CursorMode::HIDDEN
+            None
         };
         Ok(Self {
             cast,
@@ -89,46 +92,34 @@ impl CastSetup {
         &self,
         control: bool,
         output_name: Option<&str>,
-        token: Option<&str>,
+        token_path: Option<&Path>,
     ) -> Result<SelectedSession> {
-        let remote = if control {
-            match RemoteDesktop::with_connection(self.bus.clone()).await {
-                Ok(proxy) => Some(Arc::new(proxy)),
-                Err(e) if missing(&e) => None,
-                Err(e) => return Err(e.into()),
-            }
+        if control && let Some(proxy) = remote(&self.bus).await? {
+            self.remote(Arc::new(proxy), token_path).await
         } else {
-            None
-        };
-        if let Some(remote) = remote {
-            self.remote(remote, token).await
-        } else {
-            self.capture(control, output_name, token).await
+            self.capture(control, output_name, token_path).await
         }
     }
 
     async fn remote(
         &self,
         remote: Arc<RemoteDesktop>,
-        token: Option<&str>,
+        token_path: Option<&Path>,
     ) -> Result<SelectedSession> {
         let mut clipboard = None;
         let mut clipboard_denied = false;
         let session = Arc::new(remote.create_session(Default::default()).await?);
         let handle = Handle::Remote(session.clone(), Arc::new(AtomicBool::new(false)));
-        let devices = DeviceType::KEYBOARD | DeviceType::POINTER;
-        if !remote.available_device_types().await?.contains(devices) {
-            return Err(Failure::new(
-                "missing-protocol",
-                "Portal lacks requested keyboard/pointer device types",
-            ));
-        }
+        let devices = devices();
+        let persist = remote.version() >= 2;
+        let token = take_token(token_path.filter(|_| persist))?;
+        let token = token.as_deref();
         remote
             .select_devices(
                 &session,
                 SelectDevicesOptions::default()
                     .set_devices(devices)
-                    .set_persist_mode(PersistMode::ExplicitlyRevoked)
+                    .set_persist_mode(persist.then_some(PersistMode::ExplicitlyRevoked))
                     .set_restore_token(token),
             )
             .await
@@ -138,13 +129,15 @@ impl CastSetup {
             .select_sources(&session, self.source_options())
             .await?
             .response()?;
-        match Clipboard::with_connection(self.bus.clone()).await {
-            Ok(proxy) => {
-                proxy.request(&session, Default::default()).await?;
-                clipboard = Some(Arc::new(proxy));
+        if remote.version() >= 2 {
+            match Clipboard::with_connection(self.bus.clone()).await {
+                Ok(proxy) => {
+                    proxy.request(&session, Default::default()).await?;
+                    clipboard = Some(Arc::new(proxy));
+                }
+                Err(e) if missing(&e) => {}
+                Err(e) => return Err(e.into()),
             }
-            Err(e) if missing(&e) => {}
-            Err(e) => return Err(e.into()),
         }
         let response = remote
             .start(&session, None, Default::default())
@@ -189,7 +182,7 @@ impl CastSetup {
         &self,
         control: bool,
         output_name: Option<&str>,
-        token: Option<&str>,
+        token_path: Option<&Path>,
     ) -> Result<SelectedSession> {
         if control && self.source_type == SourceType::WINDOW {
             return Err(Failure::new(
@@ -209,11 +202,14 @@ impl CastSetup {
         };
         let session = Arc::new(self.cast.create_session(Default::default()).await?);
         let handle = Handle::Cast(session.clone(), Arc::new(AtomicBool::new(false)));
+        let persist = self.cast.version() >= 4;
+        let token = take_token(token_path.filter(|_| persist))?;
+        let token = token.as_deref();
         self.cast
             .select_sources(
                 &session,
                 self.source_options()
-                    .set_persist_mode(PersistMode::ExplicitlyRevoked)
+                    .set_persist_mode(persist.then_some(PersistMode::ExplicitlyRevoked))
                     .set_restore_token(token),
             )
             .await
@@ -288,12 +284,16 @@ impl SelectedSession {
         if let Some(token) = restore {
             write_token(token_path, &token)?;
         }
-        let capture = capture::Capture::new(fd, stream.pipe_wire_node_id())?;
+        let capture = capture::Capture::new(fd, &stream)?;
         // Restored streams may not expose EI regions until PipeWire starts
         // consuming
         if let InputBackend::Eis(eis) = &backend {
             eis.wait_ready().await?;
         }
+        let data_control = !matches!(backend, InputBackend::None)
+            && clipboard.is_none()
+            && !clipboard_denied
+            && direct::discover().is_ok_and(|d| d.clipboard);
         let live = Arc::new(AtomicBool::new(true));
         let monitors = monitor(&handle, bus, live.clone());
         Ok(Portal {
@@ -303,7 +303,7 @@ impl SelectedSession {
             backend,
             clipboard,
             clipboard_denied,
-            data_control: direct::discover()?.clipboard,
+            data_control,
             live,
             _monitors: monitors,
         })

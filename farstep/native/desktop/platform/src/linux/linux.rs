@@ -24,6 +24,7 @@ use std::os::unix::fs::{DirBuilderExt, FileTypeExt, MetadataExt, OpenOptionsExt,
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub use backend::inspect;
 pub use clipboard::worker as clipboard_worker;
 use farstep_desktop_runtime::server::{Channel, Shared};
 use protocol::{Failure, Result};

@@ -19,6 +19,20 @@ capabilities, obtain consent, and capture the selected monitor or window.
 5. Call `release` to close control and release held input. Workspace leases
    remain active.
 
+## Check Wayland support
+
+Check `sources` and each operation's `reason` before requesting access. Run
+`farstep-desktop inspect` in the graphical session for a local check without
+opening a session or prompting.
+ScreenCast alone can capture without input. RemoteDesktop must offer both a
+keyboard and a pointer. A compositor-socket backend needs a monitor and the
+user's exact `outputName`, not a window. The private COSMIC desktop uses only
+`HEADLESS-1`. Clipboard support is separate; capture never grants paste access.
+
+Workspace availability comes from the compositor adapter, not the capture
+portal. If `open` is unavailable, check its reported prerequisite rather than
+repeating the portal prompt.
+
 ## Open and release a managed workspace
 
 Use `open` only if inspection reports support. It opens a URI without
