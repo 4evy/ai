@@ -142,7 +142,12 @@ function renderedOutput(
   return newOutput;
 }
 
-function jobContext(snapshot: JobSnapshot, logs: Logs, options: JobResultOptions) {
+function jobContext(
+  job: JobRecord,
+  snapshot: JobSnapshot,
+  logs: Logs,
+  options: JobResultOptions,
+) {
   const terminationStatus = options.terminationStatus ?? logs.terminationStatus;
   const size = terminalSize(snapshot);
   const view = outputView(snapshot, logs, options);
@@ -159,6 +164,7 @@ function jobContext(snapshot: JobSnapshot, logs: Logs, options: JobResultOptions
     deadline,
     receipt,
     workflow: logs.workflow,
+    recovery: outputRecovery(job, logs),
     notices: jobNotices(
       size,
       view.showScreen,
@@ -282,7 +288,7 @@ function jobHeader(
           : logs.outputRange?.retentionGap
             ? "gap"
             : "available",
-      recovery: outputRecovery(job, logs),
+      recovery: context.recovery,
       nextCursor:
         logs.replay && logs.cursor < (logs.outputRange?.availableEnd ?? logs.cursor)
           ? logs.cursor
@@ -433,7 +439,7 @@ function jobDetails(
     unreadCursor: options.unreadCursor ?? logs.cursor,
     executionOutcome: executionOutcome(snapshot, code),
     outputRange: logs.outputRange,
-    outputRecovery: outputRecovery(job, logs),
+    outputRecovery: context.recovery,
     newOutput: context.view.newOutput,
     compact: context.view.compact,
     ...(context.workflow ? { workflow: context.workflow } : {}),
@@ -466,7 +472,7 @@ export function jobResult(
   logs: Logs,
   options: JobResultOptions = {},
 ): Result {
-  const context = jobContext(snapshot, logs, options);
+  const context = jobContext(job, snapshot, logs, options);
   return {
     content: [
       { type: "text", text: jobText(code, job, snapshot, logs, options, context) },

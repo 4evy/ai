@@ -1,3 +1,4 @@
+import { truncateHeadBytes } from "@oh-my-pi/pi-coding-agent/tools/streaming-output";
 import { sanitizeText } from "@oh-my-pi/pi-utils";
 import type { WorkflowResult } from "farstep/protocol/workflow/workflow";
 import { REMOTE_TOOLS } from "farstep/remote/tools/names";
@@ -12,14 +13,10 @@ function inlineReason(
 ): { text: string; limited: boolean } | undefined {
   if (reason === undefined) return undefined;
   const text = sanitizeText(reason);
-  if (Buffer.byteLength(text) <= MAX_INLINE_REASON_BYTES)
-    return { text, limited: false };
-  const bytes = new Uint8Array(MAX_INLINE_REASON_BYTES);
-  const { written } = new TextEncoder().encodeInto(text, bytes);
-  return {
-    text: `${new TextDecoder().decode(bytes.subarray(0, written))}…`,
-    limited: true,
-  };
+  const head = truncateHeadBytes(text, MAX_INLINE_REASON_BYTES).text;
+  if (head === text) return { text, limited: false };
+  // Match TextDecoder's leading BOM removal only on clipped reasons
+  return { text: `${head.replace(/^\uFEFF/u, "")}…`, limited: true };
 }
 
 export function workflowText(
@@ -94,7 +91,8 @@ export function workflowText(
     }),
   });
   let header = JSON.stringify({ workflow: metadata });
-  if (Buffer.byteLength(header) > MAX_WORKFLOW_TEXT_BYTES / 2)
+  let headerBytes = Buffer.byteLength(header);
+  if (headerBytes > MAX_WORKFLOW_TEXT_BYTES / 2) {
     header = JSON.stringify({
       workflow: {
         ...metadata,
@@ -107,9 +105,10 @@ export function workflowText(
         })),
       },
     });
+    headerBytes = Buffer.byteLength(header);
+  }
   const lines = [header];
-  let remaining =
-    MAX_WORKFLOW_TEXT_BYTES - Buffer.byteLength(header) - PREVIEW_NOTICE_RESERVE_BYTES;
+  let remaining = MAX_WORKFLOW_TEXT_BYTES - headerBytes - PREVIEW_NOTICE_RESERVE_BYTES;
   let omittedOutputs = 0;
   for (const step of workflow.steps) {
     if (!step.output) continue;
@@ -120,8 +119,9 @@ export function workflowText(
         : step.output;
     const recover = recovery(step);
     let text = JSON.stringify({ step: step.id, output, recovery: recover });
-    let omitted = false;
-    if (Buffer.byteLength(text) + 1 > remaining) {
+    let bytes = Buffer.byteLength(text) + 1;
+    if (bytes > remaining) {
+      omittedOutputs++;
       text = JSON.stringify({
         step: step.id,
         output: {
@@ -136,15 +136,10 @@ export function workflowText(
         },
         recovery: recover,
       });
-      omitted = true;
-    }
-    const bytes = Buffer.byteLength(text) + 1;
-    if (bytes > remaining) {
-      omittedOutputs++;
-      continue;
+      bytes = Buffer.byteLength(text) + 1;
+      if (bytes > remaining) continue;
     }
     lines.push(text);
-    if (omitted) omittedOutputs++;
     remaining -= bytes;
   }
   if (omittedOutputs)

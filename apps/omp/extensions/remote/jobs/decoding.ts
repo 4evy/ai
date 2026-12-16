@@ -45,19 +45,12 @@ function incompleteUtf8Tail(bytes: Uint8Array): number {
 function replayPrefix(read: OutputRead): OutputRead {
   // Invalid UTF-8 can expand one input byte into three replacement bytes
   const maximum = Math.floor(JOB_OUTPUT_MAX_BYTES / 3);
-  let end = Math.min(read.bytes.length, maximum);
-  let lines = 0;
-  for (let index = 0; index < end; index++) {
-    if (read.bytes[index] === 10 && ++lines === read.lines) {
-      end = index + 1;
-      break;
-    }
-  }
-  return {
-    ...read,
-    bytes: read.bytes.subarray(0, end),
-    cursor: read.startCursor + end,
-  };
+  let bytes = read.bytes.subarray(0, maximum);
+  let newline = bytes.indexOf(10);
+  for (let lines = 1; newline >= 0 && lines !== read.lines; lines++)
+    newline = bytes.indexOf(10, newline + 1);
+  if (newline >= 0) bytes = bytes.subarray(0, newline + 1);
+  return { ...read, bytes, cursor: read.startCursor + bytes.length };
 }
 
 export function decodeOutput(
@@ -71,19 +64,15 @@ export function decodeOutput(
   const cursor = read.replay ? read.requestedCursor : (delivery.outputCursor ?? 0);
   const gap = outputGap(read, cursor);
   const { text, pending } = decodeBytes(delivery, read, snapshot, cursor);
-  const rawTail = read.replay
-    ? text
-    : truncateTail(text, {
-        maxLines: read.lines,
-        maxBytes: JOB_OUTPUT_MAX_BYTES,
-      }).content;
+  const limits = { maxLines: read.lines, maxBytes: JOB_OUTPUT_MAX_BYTES };
+  const rawTail = read.replay ? text : truncateTail(text, limits).content;
   const plain = sanitizeText(text);
-  const plainTail = read.replay
-    ? plain
-    : truncateTail(plain, {
-        maxLines: read.lines,
-        maxBytes: JOB_OUTPUT_MAX_BYTES,
-      }).content;
+  const plainTail =
+    plain === text
+      ? rawTail
+      : read.replay
+        ? plain
+        : truncateTail(plain, limits).content;
   const truncation =
     rawTail !== text || plainTail !== plain
       ? "[Earlier unread output omitted by the response limit]\n"
@@ -147,7 +136,7 @@ function decodeBytes(
   cursor: number,
 ) {
   const offset = Math.max(0, cursor - read.startCursor);
-  let bytes = read.bytes.subarray(offset);
+  let bytes = offset ? read.bytes.subarray(offset) : read.bytes;
   const continuing =
     !read.replay && cursor === delivery.outputCursor && cursor >= read.startCursor;
   if (continuing && delivery.decoderPending && read.cursor >= cursor)
@@ -156,9 +145,7 @@ function decodeBytes(
   const pendingLength = streaming ? incompleteUtf8Tail(bytes) : 0;
   const text = new TextDecoder("utf-8", {
     ignoreBOM: cursor > 0 || read.startCursor > 0,
-  }).decode(bytes.subarray(0, bytes.length - pendingLength));
-  const pending = pendingLength
-    ? bytes.subarray(bytes.length - pendingLength).toBase64()
-    : undefined;
+  }).decode(pendingLength ? bytes.subarray(0, -pendingLength) : bytes);
+  const pending = pendingLength ? bytes.subarray(-pendingLength).toBase64() : undefined;
   return { text, pending };
 }
