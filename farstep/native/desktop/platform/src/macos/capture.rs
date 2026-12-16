@@ -16,7 +16,6 @@ pub struct Target {
 impl Target {
     pub async fn select(source: &Source, name: Option<&str>) -> Result<Self> {
         let content = AsyncSCShareableContent::get().await.map_err(failure)?;
-        let windows = content.windows();
         let identifier = match name {
             Some(name) => name.parse::<u32>().map_err(|_| {
                 Failure::new(
@@ -25,16 +24,18 @@ impl Target {
                 )
             })?,
             None if *source == Source::Monitor => CGDisplay::main().id,
-            None => windows
-                .iter()
-                .find(|w| w.is_on_screen() && w.window_layer() == 0 && w.is_active())
-                .or_else(|| {
-                    windows
-                        .iter()
-                        .find(|w| w.is_on_screen() && w.window_layer() == 0)
-                })
-                .map(SCWindow::window_id)
-                .ok_or_else(|| failure("No on-screen window is available"))?,
+            None => {
+                let windows = content.windows();
+                let mut visible = windows
+                    .iter()
+                    .filter(|w| w.is_on_screen() && w.window_layer() == 0);
+                visible
+                    .clone()
+                    .find(|w| w.is_active())
+                    .or_else(|| visible.next())
+                    .map(SCWindow::window_id)
+                    .ok_or_else(|| failure("No on-screen window is available"))?
+            }
         };
         let target = Self {
             source: source.clone(),
@@ -46,6 +47,19 @@ impl Target {
 
     pub fn id(&self) -> String {
         format!("macos:{:?}:{}", self.source, self.identifier)
+    }
+
+    fn window_filter(&self, content: &SCShareableContent) -> Result<(SCWindow, SCContentFilter)> {
+        let window = content
+            .windows()
+            .into_iter()
+            .find(|w| w.window_id() == self.identifier && w.is_on_screen())
+            .ok_or_else(|| failure("Selected window is no longer on screen"))?;
+        let filter = SCContentFilter::create()
+            .with_window(&window)
+            .build()
+            .map_err(failure)?;
+        Ok((window, filter))
     }
 
     async fn filter(&self) -> Result<SCContentFilter> {
@@ -63,17 +77,7 @@ impl Target {
                     .build()
                     .map_err(failure)
             }
-            Source::Window => {
-                let windows = content.windows();
-                let window = windows
-                    .iter()
-                    .find(|w| w.window_id() == self.identifier && w.is_on_screen())
-                    .ok_or_else(|| failure("Selected window is no longer on screen"))?;
-                SCContentFilter::create()
-                    .with_window(window)
-                    .build()
-                    .map_err(failure)
-            }
+            Source::Window => self.window_filter(&content).map(|(_, filter)| filter),
         }
     }
 
@@ -95,13 +99,9 @@ impl Target {
             }
             Source::Window => {
                 let content = AsyncSCShareableContent::get().await.map_err(failure)?;
-                let windows = content.windows();
-                let window = windows
-                    .iter()
-                    .find(|w| w.window_id() == self.identifier && w.is_on_screen())
-                    .ok_or_else(|| failure("Selected window is no longer on screen"))?;
+                let (window, filter) = self.window_filter(&content)?;
                 let rect = window.frame();
-                let scale = self.filter().await?.point_pixel_scale();
+                let scale = filter.point_pixel_scale();
                 (
                     rect.origin.x,
                     rect.origin.y,
