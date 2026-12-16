@@ -294,11 +294,12 @@ diff --git a/dist/types/ssh/endpoint.d.ts b/dist/types/ssh/endpoint.d.ts
 new file mode 100644
 --- /dev/null
 +++ b/dist/types/ssh/endpoint.d.ts
-@@ -0,0 +1,7 @@
-+import { type SSHConnectionTarget } from "@oh-my-pi/pi-coding-agent/ssh/connection-manager";
+@@ -0,0 +1,8 @@
++import { type SSHConnectionTarget, type SSHHostInfo } from "@oh-my-pi/pi-coding-agent/ssh/connection-manager";
 +/** Inspect the authenticated server's actual endpoint, not its OpenSSH alias */
 +export declare function isSameMachineSSH(target: SSHConnectionTarget, opts?: {
-+    controlPath?: string;
++    /** File transfers already have a verified shell and need clean stdout */
++    shell?: SSHHostInfo["transferShell"];
 +    signal?: AbortSignal | undefined;
 +    timeoutMs?: number;
 +}): Promise<boolean>;
@@ -306,14 +307,16 @@ diff --git a/dist/types/ssh/file-transfer-policy.d.ts b/dist/types/ssh/file-tran
 new file mode 100644
 --- /dev/null
 +++ b/dist/types/ssh/file-transfer-policy.d.ts
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,13 @@
 +import type { SSHConnectionTarget, SSHHostInfo } from "@oh-my-pi/pi-coding-agent/ssh/connection-manager";
 +import type { RemoteFileWriteOptions } from "@oh-my-pi/pi-coding-agent/ssh/file-transfer";
 +import { ptree } from "@oh-my-pi/pi-utils";
 +type SpawnTransfer = <In extends Uint8Array | "pipe">(target: SSHConnectionTarget, command: string, options: RemoteFileWriteOptions, stdin?: In) => Promise<ptree.ChildProcess<In>>;
++/** Leave room for upstream's extra truncation byte before building shell text */
++export declare function transferReadLimit(maxBytes: number): number;
 +/** Keep compression and process lifetimes out of upstream's file operations */
-+export declare function createFileTransfer(target: SSHConnectionTarget, shell: NonNullable<SSHHostInfo["transferShell"]>, opts: RemoteFileWriteOptions, spawnSsh: SpawnTransfer): Promise<{
-+    inputCommand: string;
++export declare function createFileTransfer(target: SSHConnectionTarget, shell: NonNullable<SSHHostInfo["transferShell"]>, signal: AbortSignal | undefined, spawnSsh: SpawnTransfer, checkEdit?: (child: ptree.ChildProcess, stdout: Uint8Array) => Promise<void>): Promise<{
++    stageInput(size: number): string;
 +    read(command: string, limit: number): Promise<Uint8Array>;
 +    write(command: string, content: Uint8Array): Promise<void>;
 +}>;
@@ -2327,65 +2330,79 @@ diff --git a/src/ssh/endpoint.ts b/src/ssh/endpoint.ts
 new file mode 100644
 --- /dev/null
 +++ b/src/ssh/endpoint.ts
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,67 @@
 +import { isIP } from "node:net";
 +import { networkInterfaces } from "node:os";
 +import {
 +  buildRemoteCommand,
 +  ensureConnection,
 +  ensureHostInfo,
++  extractProbePayload,
 +  type SSHConnectionTarget,
++  type SSHHostInfo,
 +} from "@oh-my-pi/pi-coding-agent/ssh/connection-manager";
 +import { wrapInPosixShell } from "@oh-my-pi/pi-coding-agent/ssh/utils";
 +import { ptree } from "@oh-my-pi/pi-utils";
 +import ipaddr from "ipaddr.js";
 +
-+function address(value: string): string {
-+  const bare = (value.replace(/^\[|\]$/g, "").split("%")[0] ?? "").toLowerCase();
-+  return ipaddr.process(bare).toString();
++const CONNECTION_MARKER = "OMP_SSH_CONNECTION=";
++
++function address(value: string) {
++  return ipaddr.process(value.replace(/%.*/, ""));
 +}
 +
 +/** Inspect the authenticated server's actual endpoint, not its OpenSSH alias */
 +export async function isSameMachineSSH(
 +  target: SSHConnectionTarget,
 +  opts: {
-+    controlPath?: string;
++    /** File transfers already have a verified shell and need clean stdout */
++    shell?: SSHHostInfo["transferShell"];
 +    signal?: AbortSignal | undefined;
 +    timeoutMs?: number;
 +  } = {},
 +): Promise<boolean> {
-+  await ensureConnection(target);
-+  const info = await ensureHostInfo(target);
-+  if (!info.transferShell)
-+    throw new Error("SSH transfer requires a verified POSIX shell");
-+  const args = await buildRemoteCommand(
-+    target,
-+    wrapInPosixShell(info.transferShell, 'printf "%s\\n" "$SSH_CONNECTION"'),
-+  );
-+  if (opts.controlPath) args.unshift("-o", `ControlPath=${opts.controlPath}`);
 +  const signal = ptree.combineSignals(opts.signal, opts.timeoutMs ?? 30_000);
-+  using child = ptree.spawn(["ssh", ...args], signal ? { signal } : {});
-+  const connection = (await child.text()).trim().split(/\s+/);
-+  await child.exitedCleanly;
-+  const serverAddress = connection[2];
++  signal?.throwIfAborted();
++  let shell = opts.shell;
++  if (!shell) {
++    await ensureConnection(target);
++    shell = (await ensureHostInfo(target)).transferShell;
++    if (!shell) throw new Error("SSH transfer requires a verified POSIX shell");
++  }
++  const command = `printf "\\n${CONNECTION_MARKER}%s\\n" "$SSH_CONNECTION"`;
++  const args = await buildRemoteCommand(target, wrapInPosixShell(shell, command));
++  signal?.throwIfAborted();
++  const { stdout, stderr } = await ptree.exec(
++    ["ssh", ...args],
++    signal ? { signal } : {},
++  );
++  const payload = extractProbePayload(stdout, stderr, CONNECTION_MARKER);
++  const connection = payload?.split(/\s+/);
++  const serverAddress = connection?.[2];
 +  if (
-+    connection.length !== 4 ||
++    connection?.length !== 4 ||
 +    !serverAddress ||
 +    !isIP(serverAddress.split("%")[0] ?? "")
 +  ) {
 +    throw new Error("SSH server did not report its actual endpoint in SSH_CONNECTION");
 +  }
++  // A probe can tolerate banners, but a file transfer cannot distinguish
++  // stdout from a login script from the bytes of a raw file
++  if (opts.shell && stdout !== `\n${CONNECTION_MARKER}${payload}\n`) {
++    throw new Error("ssh://: unexpected shell output would corrupt file transfers");
++  }
 +  const endpoint = address(serverAddress);
-+  if (ipaddr.parse(endpoint).range() === "loopback") return true;
++  if (endpoint.range() === "loopback") return true;
++  const normalized = endpoint.toString();
 +  return Object.values(networkInterfaces()).some((entries) =>
-+    entries?.some((entry) => address(entry.address) === endpoint),
++    entries?.some((entry) => address(entry.address).toString() === normalized),
 +  );
 +}
 diff --git a/src/ssh/file-transfer-policy.ts b/src/ssh/file-transfer-policy.ts
 new file mode 100644
 --- /dev/null
 +++ b/src/ssh/file-transfer-policy.ts
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,137 @@
 +import type {
 +  SSHConnectionTarget,
 +  SSHHostInfo,
@@ -2393,6 +2410,7 @@ new file mode 100644
 +import type { RemoteFileWriteOptions } from "@oh-my-pi/pi-coding-agent/ssh/file-transfer";
 +import { wrapInPosixShell } from "@oh-my-pi/pi-coding-agent/ssh/utils";
 +import { $which, ptree, readBoundedBody } from "@oh-my-pi/pi-utils";
++import { hasFsCode } from "@oh-my-pi/pi-utils/fs-error";
 +import { isSameMachineSSH } from "./endpoint";
 +
 +type SpawnTransfer = <In extends Uint8Array | "pipe">(
@@ -2401,6 +2419,18 @@ new file mode 100644
 +  options: RemoteFileWriteOptions,
 +  stdin?: In,
 +) => Promise<ptree.ChildProcess<In>>;
++
++/** Leave room for upstream's extra truncation byte before building shell text */
++export function transferReadLimit(maxBytes: number): number {
++  if (
++    !Number.isSafeInteger(maxBytes) ||
++    maxBytes < 0 ||
++    maxBytes >= Number.MAX_SAFE_INTEGER
++  ) {
++    throw new Error("ssh://: maxBytes must be a nonnegative safe byte bound");
++  }
++  return maxBytes + 1;
++}
 +
 +function requireZstd(): void {
 +  if (!$which("zstd"))
@@ -2413,45 +2443,64 @@ new file mode 100644
 +export async function createFileTransfer(
 +  target: SSHConnectionTarget,
 +  shell: NonNullable<SSHHostInfo["transferShell"]>,
-+  opts: RemoteFileWriteOptions,
++  signal: AbortSignal | undefined,
 +  spawnSsh: SpawnTransfer,
++  checkEdit?: (child: ptree.ChildProcess, stdout: Uint8Array) => Promise<void>,
 +) {
-+  const signal = ptree.combineSignals(opts.signal, opts.timeoutMs ?? 30_000);
 +  const options = signal ? { signal } : {};
-+  const compressed = !(await isSameMachineSSH(target, { signal }));
++  const compressed = !(await isSameMachineSSH(target, { shell, signal, timeoutMs: 0 }));
 +  if (compressed) requireZstd();
 +  // The endpoint probe, SSH process and codec share one transfer deadline
 +  const transferOptions = { ...options, timeoutMs: 0 };
 +  const spawn = <In extends Uint8Array | "pipe">(command: string, stdin?: In) =>
 +    spawnSsh(target, wrapInPosixShell(shell, command), transferOptions, stdin);
++  // Edits can return a symlink target instead of file bytes, even on writes
++  const diagnosticLimit = checkEdit ? 8192 : 0;
++  async function output(
++    child: ptree.ChildProcess,
++    stream: ReadableStream<Uint8Array>,
++    limit = 0,
++  ): Promise<Uint8Array> {
++    const body = await readBoundedBody(
++      new Response(stream),
++      Math.max(limit, diagnosticLimit),
++      options,
++    );
++    if (!body || body.truncated)
++      throw new Error("SSH transfer exceeded its byte bound");
++    if (checkEdit) await checkEdit(child, body.bytes);
++    else await child.exitedCleanly;
++    if (body.bytes.length > limit)
++      throw new Error("SSH transfer exceeded its byte bound");
++    return body.bytes;
++  }
++
 +  return {
-+    inputCommand: compressed ? "zstd -q -d -c -M64MB" : "cat",
++    stageInput(size: number): string {
++      const input = compressed ? "zstd -q -d -c -M64MB" : "cat";
++      // A dropped stdin can look like successful EOF to cat
++      return `${input} > "$t" && { [ "$(wc -c < "$t")" -eq ${size} ] || { echo 'ssh://: incomplete write' >&2; exit 1; }; }`;
++    },
 +    async read(command: string, limit: number): Promise<Uint8Array> {
-+      // Group the full producer list so every successful branch is compressed
-+      // Stage the bounded prefix so a producer failure cannot be hidden by a pipe
++      // Isolate upstream's exec/exit in a subshell. Compress even an edit
++      // refusal's link target, then propagate the producer's reserved status
 +      const remote = compressed
 +        ? `command -v zstd >/dev/null 2>&1 || { echo 'ssh://: remote zstd is required' >&2; exit 1; }; ` +
-+          `t=$(mktemp) || exit 1; trap 'rm -f -- "$t"' 0; {\n${command}\n} > "$t" && zstd -q -c -- "$t"`
++          `t=$(mktemp) || exit 1; trap 'rm -f -- "$t"' 0; (\n${command}\n) > "$t"; ` +
++          `s=$?; zstd -q -c -- "$t" || exit 1; exit "$s"`
 +        : command;
 +      using child = await spawn(remote);
-+      if (compressed) {
-+        using decoder = ptree.spawn(["zstd", "-q", "-d", "-c", "-M64MB"], {
-+          stdin: "pipe",
-+          ...options,
-+        });
-+        const [raw] = await Promise.all([
-+          boundedTransferBytes(decoder.stdout, limit),
-+          pipeTransferBytes(child.stdout, decoder.stdin),
-+          child.exitedCleanly,
-+        ]);
-+        // Preserve remote exit codes before an empty decoder stream can fail
-+        await decoder.exitedCleanly;
-+        return raw;
-+      }
++      if (!compressed) return await output(child, child.stdout, limit);
++      using decoder = ptree.spawn(["zstd", "-q", "-d", "-c", "-M64MB"], {
++        stdin: "pipe",
++        ...options,
++      });
 +      const [raw] = await Promise.all([
-+        boundedTransferBytes(child.stdout, limit),
-+        child.exitedCleanly,
++        output(child, decoder.stdout, limit),
++        pipeTransferBytes(child.stdout, decoder),
 +      ]);
++      // A remote failure takes precedence over an empty decoder stream
++      await decoder.exitedCleanly;
 +      return raw;
 +    },
 +    async write(command: string, content: Uint8Array): Promise<void> {
@@ -2462,40 +2511,33 @@ new file mode 100644
 +        });
 +        using child = await spawn(command, "pipe");
 +        await Promise.all([
-+          child.bytes(),
-+          pipeTransferBytes(encoder.stdout, child.stdin),
-+          child.exitedCleanly,
++          output(child, child.stdout),
++          pipeTransferBytes(encoder.stdout, child),
 +          encoder.exitedCleanly,
 +        ]);
 +      } else {
 +        using child = await spawn(command, content);
-+        await child.wait();
++        await output(child, child.stdout);
 +      }
 +    },
 +  };
 +}
 +
-+/** Drain without allowing a remote decoder to exceed the requested byte bound */
-+async function boundedTransferBytes(
-+  stream: ReadableStream<Uint8Array>,
-+  limit: number,
-+): Promise<Uint8Array> {
-+  const body = await readBoundedBody(new Response(stream), limit);
-+  if (!body || body.truncated) throw new Error("SSH transfer exceeded its byte bound");
-+  return body.bytes;
-+}
-+
 +async function pipeTransferBytes(
 +  stream: ReadableStream<Uint8Array>,
-+  sink: Bun.FileSink,
++  consumer: ptree.ChildProcess<"pipe">,
 +): Promise<void> {
++  const sink = consumer.stdin;
 +  try {
 +    for await (const chunk of stream) {
 +      sink.write(chunk);
 +      await sink.flush();
 +    }
-+  } finally {
 +    await sink.end();
++  } catch (error) {
++    // Surface the receiver's diagnostic when it closes stdin early
++    if (hasFsCode(error, "EPIPE")) await consumer.exitedCleanly;
++    throw error;
 +  }
 +}
 diff --git a/src/ssh/file-transfer.ts b/src/ssh/file-transfer.ts
@@ -2505,11 +2547,11 @@ diff --git a/src/ssh/file-transfer.ts b/src/ssh/file-transfer.ts
  import { type ShellFsDirEntry, ShellFsFileType } from "@oh-my-pi/pi-natives";
  import { ConcatSink, ptree } from "@oh-my-pi/pi-utils";
  import { buildRemoteCommand, ensureConnection, ensureHostInfo, type SSHConnectionTarget } from "./connection-manager";
-+import { createFileTransfer } from "./file-transfer-policy";
++import { createFileTransfer, transferReadLimit } from "./file-transfer-policy";
  import { quotePosixArgument } from "../utils/shell-quote";
  import { wrapInPosixShell } from "./utils";
  
-@@ -84,12 +85,12 @@
+@@ -84,13 +85,14 @@
   * Spawn `remoteCommand` on `target` over ssh, piping `stdin` when given, bounded by the caller's signal
   * and timeout (default {@link DEFAULT_TIMEOUT_MS}).
   */
@@ -2523,22 +2565,82 @@ diff --git a/src/ssh/file-transfer.ts b/src/ssh/file-transfer.ts
 +	stdin?: In,
 +): Promise<ptree.ChildProcess<In>> {
  	const args = await buildRemoteCommand(target, remoteCommand, stdin ? { allowStdin: true } : undefined);
++	opts.signal?.throwIfAborted();
  	return ptree.spawn(["ssh", ...args], {
  		...(stdin ? { stdin } : {}),
-@@ -258,18 +259,20 @@
+ 		signal: ptree.combineSignals(opts.signal, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS),
+@@ -194,6 +196,19 @@
+ 	}
+ }
+ 
++async function prepareFileTransfer(target: SSHConnectionTarget, opts: RemoteFileWriteOptions, editPath?: string) {
++	opts.signal?.throwIfAborted();
++	const shell = await ensurePosixRemote(target);
++	const signal = ptree.combineSignals(opts.signal, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
++	return createFileTransfer(
++		target,
++		shell,
++		signal,
++		spawnSshCommand,
++		editPath === undefined ? undefined : (child, out) => awaitEditTransfer(child, out, editPath),
++	);
++}
++
+ /**
+  * Fetch an existing regular file's bytes for an edit, refusing symbolic links,
+  * directories, and special files ({@link RemoteEditPathError}) in the same
+@@ -204,11 +219,10 @@
  	remotePath: string,
  	opts: RemoteFileReadOptions,
  ): Promise<RemoteFileReadResult> {
-+	if (!Number.isSafeInteger(opts.maxBytes) || opts.maxBytes < 0 || opts.maxBytes >= Number.MAX_SAFE_INTEGER) {
-+		throw new Error("ssh://: maxBytes must be a nonnegative safe byte bound");
-+	}
- 	const shell = await ensurePosixRemote(target);
-+	const transfer = await createFileTransfer(target, shell, opts, spawnSshCommand);
+-	const shell = await ensurePosixRemote(target);
+-	const command = `p=${quotePosixArgument(remotePath)}; ${EDIT_REGULAR_FILE_GUARD}exec head -c ${opts.maxBytes + 1} "$p"`;
+-	using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts);
+-	const raw = await child.bytes();
+-	await awaitEditTransfer(child, raw, remotePath);
++	const limit = transferReadLimit(opts.maxBytes);
++	const transfer = await prepareFileTransfer(target, opts, remotePath);
++	const command = `p=${quotePosixArgument(remotePath)}; ${EDIT_REGULAR_FILE_GUARD}exec head -c ${limit} "$p"`;
++	const raw = await transfer.read(command, limit);
+ 	const truncated = raw.length > opts.maxBytes;
+ 	return { bytes: truncated ? raw.subarray(0, opts.maxBytes) : raw, truncated };
+ }
+@@ -230,19 +244,17 @@
+ 	checksum: string,
+ 	opts: RemoteFileWriteOptions,
+ ): Promise<void> {
+-	const shell = await ensurePosixRemote(target);
++	const transfer = await prepareFileTransfer(target, opts, remotePath);
+ 	const tmp = quotePosixArgument(`${remotePath}.omp-tmp.${crypto.randomUUID()}`);
+ 	const command =
+ 		`p=${quotePosixArgument(remotePath)}; t=${tmp}; trap 'rm -f -- "$t"' 0; ` +
+-		`umask 077; cat > "$t" || exit 1; ` +
++		`umask 077; ${transfer.stageInput(content.byteLength)} || exit 1; ` +
+ 		EDIT_REGULAR_FILE_GUARD +
+ 		// `read` splits the fields in every shell; `set -- $c` would not under zsh.
+ 		`c=$(cksum < "$p" | { read -r crc size && printf '%s %s' "$crc" "$size"; }) || exit 1; ` +
+ 		`[ "$c" = ${quotePosixArgument(checksum)} ] || exit ${REMOTE_CHANGED_EXIT}; ` +
+ 		`cat "$t" > "$p"`;
+-	using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts, content);
+-	const out = await child.bytes();
+-	await awaitEditTransfer(child, out, remotePath);
++	await transfer.write(command, content);
+ }
+ 
+ /**
+@@ -258,18 +270,17 @@
+ 	remotePath: string,
+ 	opts: RemoteFileReadOptions,
+ ): Promise<RemoteFileReadResult> {
+-	const shell = await ensurePosixRemote(target);
++	const limit = transferReadLimit(opts.maxBytes);
++	const transfer = await prepareFileTransfer(target, opts);
  	const p = quotePosixArgument(remotePath);
  	// On a failed read, nothing at the path (not even a dangling symlink) exits with the reserved status;
  	// `head`'s own stderr stays the message either way.
  	const command =
- 		`head -c ${opts.maxBytes + 1} ${p} || { s=$?; ` +
+-		`head -c ${opts.maxBytes + 1} ${p} || { s=$?; ` +
++		`head -c ${limit} ${p} || { s=$?; ` +
  		`if [ ! -e ${p} ] && [ ! -L ${p} ]; then exit ${REMOTE_MISSING_EXIT}; fi; exit $s; }`;
 -	using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts);
 -	// Drain stdout before awaiting exit so a full pipe can't deadlock the child.
@@ -2546,24 +2648,28 @@ diff --git a/src/ssh/file-transfer.ts b/src/ssh/file-transfer.ts
 +	let raw: Uint8Array;
  	try {
 -		await child.exitedCleanly;
-+		raw = await transfer.read(command, opts.maxBytes + 1);
++		raw = await transfer.read(command, limit);
  	} catch (error) {
  		if (error instanceof ptree.NonZeroExitError && error.exitCode === REMOTE_MISSING_EXIT) {
  			throw Object.assign(new Error(error.message, { cause: error }), { code: "ENOENT" });
-@@ -314,6 +317,7 @@
+@@ -310,10 +321,10 @@
+ 	content: Uint8Array,
+ 	opts: RemoteFileWriteOptions,
+ ): Promise<void> {
+-	const shell = await ensurePosixRemote(target);
  	if (remotePath.endsWith("/")) {
  		throw new Error("ssh://: destination is a directory path (trailing '/'); ssh:// write requires a file path");
  	}
-+	const transfer = await createFileTransfer(target, shell, opts, spawnSshCommand);
++	const transfer = await prepareFileTransfer(target, opts);
  	const dest = quotePosixArgument(remotePath);
  	const tmp = quotePosixArgument(`${remotePath}.omp-tmp.${crypto.randomUUID()}`);
  	// Stage stdin into the temp first (so the remote never blocks on an unread
-@@ -329,14 +333,13 @@
+@@ -329,14 +340,13 @@
  	const command =
  		`t=${tmp}; trap 'rm -f -- "$t"' 0; ` +
  		`mkdir -p -- "$(dirname "$t")" && ` +
 -		`cat > "$t" && { ` +
-+		`${transfer.inputCommand} > "$t" && { ` +
++		`${transfer.stageInput(content.byteLength)} && { ` +
  		`if [ -d ${dest} ]; then echo 'ssh://: destination is a directory' >&2; exit 1; ` +
  		`elif [ -f ${dest} ] && [ ! -L ${dest} ]; then cat "$t" > ${dest} || exit 1; ` +
  		`elif [ -e ${dest} ] && [ ! -L ${dest} ]; then echo 'ssh://: destination is a special file (not a regular file)' >&2; exit 1; ` +

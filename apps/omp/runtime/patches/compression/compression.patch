@@ -5,11 +5,11 @@ diff --git a/packages/coding-agent/src/ssh/file-transfer.ts b/packages/coding-ag
  import { type ShellFsDirEntry, ShellFsFileType } from "@oh-my-pi/pi-natives";
  import { ConcatSink, ptree } from "@oh-my-pi/pi-utils";
  import { buildRemoteCommand, ensureConnection, ensureHostInfo, type SSHConnectionTarget } from "./connection-manager";
-+import { createFileTransfer } from "./file-transfer-policy";
++import { createFileTransfer, transferReadLimit } from "./file-transfer-policy";
  import { quotePosixArgument } from "../utils/shell-quote";
  import { wrapInPosixShell } from "./utils";
  
-@@ -84,12 +85,12 @@
+@@ -84,13 +85,14 @@
   * Spawn `remoteCommand` on `target` over ssh, piping `stdin` when given, bounded by the caller's signal
   * and timeout (default {@link DEFAULT_TIMEOUT_MS}).
   */
@@ -23,22 +23,82 @@ diff --git a/packages/coding-agent/src/ssh/file-transfer.ts b/packages/coding-ag
 +	stdin?: In,
 +): Promise<ptree.ChildProcess<In>> {
  	const args = await buildRemoteCommand(target, remoteCommand, stdin ? { allowStdin: true } : undefined);
++	opts.signal?.throwIfAborted();
  	return ptree.spawn(["ssh", ...args], {
  		...(stdin ? { stdin } : {}),
-@@ -258,18 +259,20 @@
+ 		signal: ptree.combineSignals(opts.signal, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS),
+@@ -194,6 +196,19 @@
+ 	}
+ }
+ 
++async function prepareFileTransfer(target: SSHConnectionTarget, opts: RemoteFileWriteOptions, editPath?: string) {
++	opts.signal?.throwIfAborted();
++	const shell = await ensurePosixRemote(target);
++	const signal = ptree.combineSignals(opts.signal, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
++	return createFileTransfer(
++		target,
++		shell,
++		signal,
++		spawnSshCommand,
++		editPath === undefined ? undefined : (child, out) => awaitEditTransfer(child, out, editPath),
++	);
++}
++
+ /**
+  * Fetch an existing regular file's bytes for an edit, refusing symbolic links,
+  * directories, and special files ({@link RemoteEditPathError}) in the same
+@@ -204,11 +219,10 @@
  	remotePath: string,
  	opts: RemoteFileReadOptions,
  ): Promise<RemoteFileReadResult> {
-+	if (!Number.isSafeInteger(opts.maxBytes) || opts.maxBytes < 0 || opts.maxBytes >= Number.MAX_SAFE_INTEGER) {
-+		throw new Error("ssh://: maxBytes must be a nonnegative safe byte bound");
-+	}
- 	const shell = await ensurePosixRemote(target);
-+	const transfer = await createFileTransfer(target, shell, opts, spawnSshCommand);
+-	const shell = await ensurePosixRemote(target);
+-	const command = `p=${quotePosixArgument(remotePath)}; ${EDIT_REGULAR_FILE_GUARD}exec head -c ${opts.maxBytes + 1} "$p"`;
+-	using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts);
+-	const raw = await child.bytes();
+-	await awaitEditTransfer(child, raw, remotePath);
++	const limit = transferReadLimit(opts.maxBytes);
++	const transfer = await prepareFileTransfer(target, opts, remotePath);
++	const command = `p=${quotePosixArgument(remotePath)}; ${EDIT_REGULAR_FILE_GUARD}exec head -c ${limit} "$p"`;
++	const raw = await transfer.read(command, limit);
+ 	const truncated = raw.length > opts.maxBytes;
+ 	return { bytes: truncated ? raw.subarray(0, opts.maxBytes) : raw, truncated };
+ }
+@@ -230,19 +244,17 @@
+ 	checksum: string,
+ 	opts: RemoteFileWriteOptions,
+ ): Promise<void> {
+-	const shell = await ensurePosixRemote(target);
++	const transfer = await prepareFileTransfer(target, opts, remotePath);
+ 	const tmp = quotePosixArgument(`${remotePath}.omp-tmp.${crypto.randomUUID()}`);
+ 	const command =
+ 		`p=${quotePosixArgument(remotePath)}; t=${tmp}; trap 'rm -f -- "$t"' 0; ` +
+-		`umask 077; cat > "$t" || exit 1; ` +
++		`umask 077; ${transfer.stageInput(content.byteLength)} || exit 1; ` +
+ 		EDIT_REGULAR_FILE_GUARD +
+ 		// `read` splits the fields in every shell; `set -- $c` would not under zsh.
+ 		`c=$(cksum < "$p" | { read -r crc size && printf '%s %s' "$crc" "$size"; }) || exit 1; ` +
+ 		`[ "$c" = ${quotePosixArgument(checksum)} ] || exit ${REMOTE_CHANGED_EXIT}; ` +
+ 		`cat "$t" > "$p"`;
+-	using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts, content);
+-	const out = await child.bytes();
+-	await awaitEditTransfer(child, out, remotePath);
++	await transfer.write(command, content);
+ }
+ 
+ /**
+@@ -258,18 +270,17 @@
+ 	remotePath: string,
+ 	opts: RemoteFileReadOptions,
+ ): Promise<RemoteFileReadResult> {
+-	const shell = await ensurePosixRemote(target);
++	const limit = transferReadLimit(opts.maxBytes);
++	const transfer = await prepareFileTransfer(target, opts);
  	const p = quotePosixArgument(remotePath);
  	// On a failed read, nothing at the path (not even a dangling symlink) exits with the reserved status;
  	// `head`'s own stderr stays the message either way.
  	const command =
- 		`head -c ${opts.maxBytes + 1} ${p} || { s=$?; ` +
+-		`head -c ${opts.maxBytes + 1} ${p} || { s=$?; ` +
++		`head -c ${limit} ${p} || { s=$?; ` +
  		`if [ ! -e ${p} ] && [ ! -L ${p} ]; then exit ${REMOTE_MISSING_EXIT}; fi; exit $s; }`;
 -	using child = await spawnSshCommand(target, wrapInPosixShell(shell, command), opts);
 -	// Drain stdout before awaiting exit so a full pipe can't deadlock the child.
@@ -46,24 +106,28 @@ diff --git a/packages/coding-agent/src/ssh/file-transfer.ts b/packages/coding-ag
 +	let raw: Uint8Array;
  	try {
 -		await child.exitedCleanly;
-+		raw = await transfer.read(command, opts.maxBytes + 1);
++		raw = await transfer.read(command, limit);
  	} catch (error) {
  		if (error instanceof ptree.NonZeroExitError && error.exitCode === REMOTE_MISSING_EXIT) {
  			throw Object.assign(new Error(error.message, { cause: error }), { code: "ENOENT" });
-@@ -314,6 +317,7 @@
+@@ -310,10 +321,10 @@
+ 	content: Uint8Array,
+ 	opts: RemoteFileWriteOptions,
+ ): Promise<void> {
+-	const shell = await ensurePosixRemote(target);
  	if (remotePath.endsWith("/")) {
  		throw new Error("ssh://: destination is a directory path (trailing '/'); ssh:// write requires a file path");
  	}
-+	const transfer = await createFileTransfer(target, shell, opts, spawnSshCommand);
++	const transfer = await prepareFileTransfer(target, opts);
  	const dest = quotePosixArgument(remotePath);
  	const tmp = quotePosixArgument(`${remotePath}.omp-tmp.${crypto.randomUUID()}`);
  	// Stage stdin into the temp first (so the remote never blocks on an unread
-@@ -329,14 +333,13 @@
+@@ -329,14 +340,13 @@
  	const command =
  		`t=${tmp}; trap 'rm -f -- "$t"' 0; ` +
  		`mkdir -p -- "$(dirname "$t")" && ` +
 -		`cat > "$t" && { ` +
-+		`${transfer.inputCommand} > "$t" && { ` +
++		`${transfer.stageInput(content.byteLength)} && { ` +
  		`if [ -d ${dest} ]; then echo 'ssh://: destination is a directory' >&2; exit 1; ` +
  		`elif [ -f ${dest} ] && [ ! -L ${dest} ]; then cat "$t" > ${dest} || exit 1; ` +
  		`elif [ -e ${dest} ] && [ ! -L ${dest} ]; then echo 'ssh://: destination is a special file (not a regular file)' >&2; exit 1; ` +
