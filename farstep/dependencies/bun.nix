@@ -10,9 +10,9 @@
   ...
 }:
 {
-  "@hono/node-server@2.1.11" = fetchurl {
-    url = "https://registry.npmjs.org/@hono/node-server/-/node-server-2.1.11.tgz";
-    hash = "sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==";
+  "@hono/node-server@2.1.13" = fetchurl {
+    url = "https://registry.npmjs.org/@hono/node-server/-/node-server-2.1.13.tgz";
+    hash = "sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==";
   };
   "@logtape/file@2.4.3" = fetchurl {
     url = "https://registry.npmjs.org/@logtape/file/-/file-2.4.3.tgz";
@@ -326,9 +326,9 @@
     url = "https://registry.npmjs.org/hasown/-/hasown-2.0.4.tgz";
     hash = "sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==";
   };
-  "hono@4.13.26" = fetchurl {
-    url = "https://registry.npmjs.org/hono/-/hono-4.13.26.tgz";
-    hash = "sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==";
+  "hono@4.13.27" = fetchurl {
+    url = "https://registry.npmjs.org/hono/-/hono-4.13.27.tgz";
+    hash = "sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==";
   };
   "http-errors@2.0.1" = fetchurl {
     url = "https://registry.npmjs.org/http-errors/-/http-errors-2.0.1.tgz";
@@ -530,9 +530,9 @@
     url = "https://registry.npmjs.org/pkce-challenge/-/pkce-challenge-5.0.2.tgz";
     hash = "sha512-vCc54+qyIfKC5e2UN28AZKElwqjLINgiIV3RKI8pDu93TjaAJoB3QrgMzEBouy8yOKsXVXdAinO1QArJf9x5WA==";
   };
-  "plist@5.1.3" = fetchurl {
-    url = "https://registry.npmjs.org/plist/-/plist-5.1.3.tgz";
-    hash = "sha512-MEgwxko0aHB/YSdtfYBbQAmffQffAVOWcNTc0t9Rc4GyO5/0R6kzOkNDmSq2pflY5cdTCSzhc4xTEhmlpq+0sA==";
+  "plist@5.2.2" = fetchurl {
+    url = "https://registry.npmjs.org/plist/-/plist-5.2.2.tgz";
+    hash = "sha512-RbXXDtOw7DlOUi2yDP0b9TBF67AV1LHDp6uR6hCLxJ08WI4TKCt7PqcFNKtOWNG9t3la1CEZ6cn0GMcnYXFBaA==";
   };
   "proxy-addr@2.0.8" = fetchurl {
     url = "https://registry.npmjs.org/proxy-addr/-/proxy-addr-2.0.8.tgz";
