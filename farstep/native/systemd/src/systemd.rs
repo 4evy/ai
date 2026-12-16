@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use farstep_protocol::{Failure, Result};
 use futures_util::{StreamExt, TryStreamExt, stream};
-use serde_json::json;
+use serde_json::{Value, json};
 use zbus_systemd::{login1, systemd1, zbus};
 
 const INACTIVE_EXIT_CODE: i32 = 3;
@@ -105,17 +105,15 @@ impl Command {
     ) -> zbus::Result<Option<i32>> {
         let status = match &self.action {
             Action::Show(Show::Environment) => {
-                let values: BTreeMap<_, _> = manager
-                    .environment()
-                    .await?
-                    .into_iter()
-                    .filter_map(|entry| {
-                        entry
-                            .split_once('=')
-                            .map(|(key, value)| (key.to_owned(), value.to_owned()))
-                    })
+                let environment = manager.environment().await?;
+                let values: BTreeMap<_, _> = environment
+                    .iter()
+                    .filter_map(|entry| entry.split_once('='))
                     .collect();
-                println!("{}", json!(values));
+                println!(
+                    "{}",
+                    serde_json::to_string(&values).map_err(std::io::Error::from)?
+                );
                 0
             }
             Action::Is(Is::Active { unit }) => {
@@ -179,7 +177,7 @@ async fn sessions(bus: &zbus::Connection) -> zbus::Result<i32> {
         })
         .try_collect()
         .await?;
-    println!("{}", json!(sessions));
+    println!("{}", Value::Array(sessions));
     Ok(0)
 }
 
