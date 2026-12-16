@@ -28,11 +28,15 @@ fn validate_owned_session(
 }
 
 impl Channel {
-    pub(super) async fn release(&self, session: &mut Option<Box<dyn DesktopSession>>) {
+    async fn close_session(&self, session: &mut Option<Box<dyn DesktopSession>>) {
         if let Some(mut previous) = session.take() {
             previous.close().await;
             self.shared.sessions.fetch_sub(1, Ordering::AcqRel);
         }
+    }
+
+    pub(super) async fn release(&self, session: &mut Option<Box<dyn DesktopSession>>) {
+        self.close_session(session).await;
         self.control.lock().await.take();
     }
 }
@@ -71,10 +75,7 @@ impl SessionOperations {
                     })?,
             );
         }
-        if let Some(mut previous) = session.take() {
-            previous.close().await;
-            self.channel.shared.sessions.fetch_sub(1, Ordering::AcqRel);
-        }
+        self.channel.close_session(&mut session).await;
         let _profile = self.channel.shared.profiles.lock().await;
         let next = self
             .channel

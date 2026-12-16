@@ -80,9 +80,9 @@ impl Channel {
 
 fn tool_error(error: rmcp::ErrorData) -> CallToolResponse {
     let message = if error.code == ErrorCode::INVALID_PARAMS {
-        error.message.into_owned()
+        error.message.as_ref()
     } else {
-        "Unknown desktop tool".to_owned()
+        "Unknown desktop tool"
     };
     CallToolResult::structured_error(Failure::new("invalid-request", message).value()).into()
 }
