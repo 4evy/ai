@@ -5,7 +5,7 @@ diff --git a/packages/ai/src/utils/schema/typescript.ts b/packages/ai/src/utils/
   * literal enums/consts, and descriptions survive.
   */
  
-+import { parseLocalRefPointer } from "@oh-my-pi/omptype";
++import { resolveLocalRef } from "./json-schema-validator";
  import { isJsonObject } from "./types";
  
  export interface JsonSchemaToTsOptions {
@@ -28,7 +28,7 @@ diff --git a/packages/ai/src/utils/schema/typescript.ts b/packages/ai/src/utils/
  	readonly seen: Set<unknown>;
 +	readonly definitions: Map<string, string> | undefined;
 +	readonly referencePrefix: string;
-+	readonly references: Map<string, string>;
++	readonly references: Map<object, string>;
  }
  
  const SAFE_KEY = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
@@ -36,7 +36,7 @@ diff --git a/packages/ai/src/utils/schema/typescript.ts b/packages/ai/src/utils/
  /** Inline an array item as `T[]` only while it stays a short single token. */
  const INLINE_ARRAY_LIMIT = 40;
  
-@@ -72,9 +79,16 @@
+@@ -72,15 +79,22 @@
  }
  
  function convertArray(node: Record<string, unknown>, ctx: Ctx, pad: string): string {
@@ -56,27 +56,44 @@ diff --git a/packages/ai/src/utils/schema/typescript.ts b/packages/ai/src/utils/
  	}
  	const items = node.items;
  	if (items === undefined || items === true) return "unknown[]";
-@@ -154,15 +168,27 @@
+ 	if (items === false) return "never[]";
+ 	const inner = convert(items, ctx, pad);
+-	if (inner.includes("\n") || inner.includes(" | ") || inner.length > INLINE_ARRAY_LIMIT) {
++	if (inner.includes("\n") || inner.includes(" | ") || inner.includes(" & ") || inner.length > INLINE_ARRAY_LIMIT) {
+ 		return `Array<${inner}>`;
+ 	}
+ 	return `${inner}[]`;
+@@ -154,15 +168,36 @@
  
  	const ref = node.$ref;
  	if (typeof ref === "string") {
 -		const match = LOCAL_REF.exec(ref);
 -		const resolved = match && ctx.defs ? ctx.defs[match[1]] : undefined;
-+		const pointer = parseLocalRefPointer(ref);
-+		const key = pointer?.length === 2 ? pointer[1] : undefined;
-+		const defs =
-+			pointer && (pointer[0] === "$defs" || pointer[0] === "definitions") ? ctx.root?.[pointer[0]] : undefined;
-+		const resolved = key !== undefined && isJsonObject(defs) && Object.hasOwn(defs, key) ? defs[key] : undefined;
-+		if (resolved !== undefined && ctx.definitions) {
-+			const existing = ctx.references.get(ref);
+-		if (isJsonObject(resolved) && !ctx.seen.has(resolved)) {
++		let resolved = resolveLocalRef(ctx.root, ref);
++		// Collapse indirections before naming a type: a ref-only cycle has no shape
++		let chain: Set<object> | undefined;
++		while (isJsonObject(resolved) && typeof resolved.$ref === "string") {
++			chain ??= new Set();
++			if (chain.has(resolved)) return "unknown";
++			chain.add(resolved);
++			resolved = resolveLocalRef(ctx.root, resolved.$ref);
++		}
++		if (!isJsonObject(resolved)) return resolved === false ? "never" : "unknown";
++		if (ctx.definitions) {
++			// Equivalent URI spellings share one alias, even for recursive schemas
++			const existing = ctx.references.get(resolved);
 +			if (existing) return existing;
-+			const name = `${ctx.referencePrefix}Schema${ctx.references.size}`;
-+			ctx.references.set(ref, name);
++			let index = ctx.references.size;
++			let name: string;
++			do name = `${ctx.referencePrefix}Schema${index++}`;
++			while (ctx.definitions.has(name));
++			ctx.references.set(resolved, name);
 +			ctx.definitions.set(name, "unknown");
 +			ctx.definitions.set(name, convert(resolved, ctx, ""));
 +			return name;
 +		}
- 		if (isJsonObject(resolved) && !ctx.seen.has(resolved)) {
++		if (!ctx.seen.has(resolved)) {
  			ctx.seen.add(resolved);
  			const out = convert(resolved, ctx, pad);
  			ctx.seen.delete(resolved);
@@ -87,7 +104,27 @@ diff --git a/packages/ai/src/utils/schema/typescript.ts b/packages/ai/src/utils/
  	}
  
  	if ("const" in node) return literal(node.const);
-@@ -190,23 +216,16 @@
+@@ -175,7 +210,10 @@
+ 	if (union) return joinUnion(union.map(variant => convert(variant, ctx, pad)));
+ 
+ 	if (Array.isArray(node.allOf)) {
+-		return node.allOf.map(variant => convert(variant, ctx, pad)).join(" & ");
++		return node.allOf.map(variant => {
++			const part = convert(variant, ctx, pad);
++			return part.includes(" | ") ? `(${part})` : part;
++		}).join(" & ") || "unknown";
+ 	}
+ 
+ 	const type = node.type;
+@@ -183,6 +221,7 @@
+ 		return joinUnion(type.map(entry => convertType(String(entry), node, ctx, pad)));
+ 	}
+ 	if (typeof type === "string") return convertType(type, node, ctx, pad);
++	if (isJsonObject(node.properties)) return convertObject(node, ctx, pad);
+ 
+ 	return "unknown";
+ }
+@@ -190,23 +229,16 @@
  /** Convert a JSON Schema object into a simplified TypeScript type string. */
  export function jsonSchemaToTypeScript(schema: unknown, options?: JsonSchemaToTsOptions): string {
  	const root = isJsonObject(schema) ? schema : undefined;
@@ -118,47 +155,78 @@ diff --git a/packages/ai/src/utils/schema/typescript.ts b/packages/ai/src/utils/
 diff --git a/packages/ai/src/dialect/inventory.ts b/packages/ai/src/dialect/inventory.ts
 --- a/packages/ai/src/dialect/inventory.ts
 +++ b/packages/ai/src/dialect/inventory.ts
-@@ -12,7 +12,12 @@
+@@ -11,9 +11,15 @@
+  */
  export function renderToolInventory(tools: readonly InbandTool[]): string {
  	if (tools.length === 0) return "";
- 	const declarations = tools.map(tool => {
+-	const declarations = tools.map(tool => {
 -		const params = jsonSchemaToTypeScript(toolWireSchema(tool), { style: "harmony" });
++	const declarations = tools.map((tool, index) => {
 +		const definitions = new Map<string, string>();
 +		const params = jsonSchemaToTypeScript(toolWireSchema(tool), {
 +			style: "harmony",
 +			definitions,
-+			referencePrefix: tool.name,
++			referencePrefix: `$${index}`,
 +		});
  		const lines: string[] = [];
++		for (const [name, value] of definitions) lines.push(`type ${name} = ${value};`);
  		const description = tool.description ?? "";
  		if (description) {
-@@ -23,6 +28,7 @@
- 			if (description) lines.push("//");
- 			for (const line of examples.split("\n")) lines.push(`// ${line}`.trimEnd());
- 		}
-+		for (const [name, value] of definitions) lines.push(`type ${name} = ${value};`);
- 		lines.push(params === "{}" ? `type ${tool.name} = ();` : `type ${tool.name} = (_: ${params});`);
- 		return lines.join("\n");
- 	});
+ 			for (const line of description.split("\n")) lines.push(`// ${line}`.trimEnd());
 diff --git a/packages/coding-agent/src/exec/tool-cli.ts b/packages/coding-agent/src/exec/tool-cli.ts
 --- a/packages/coding-agent/src/exec/tool-cli.ts
 +++ b/packages/coding-agent/src/exec/tool-cli.ts
-@@ -1,6 +1,7 @@
+@@ -1,5 +1,6 @@
  import * as fs from "node:fs";
  import * as path from "node:path";
++import { jsonSchemaToTypeScript, resolveLocalRef } from "@oh-my-pi/pi-ai/utils/schema";
  import { isRecord } from "@oh-my-pi/pi-utils";
-+import { jsonSchemaToTypeScript } from "@oh-my-pi/pi-ai/utils/schema";
  
  /** One invocation of a tool command in the embedded shell. */
- export interface ToolCliRequest {
-@@ -507,7 +508,13 @@
+@@ -135,21 +136,11 @@
+ 	return schema.properties.i.description === "Short present-participle intent for this call.";
+ }
+ 
+-function resolvePointer(root: unknown, reference: string): unknown {
+-	if (reference === "#") return root;
+-	if (!reference.startsWith("#/")) return undefined;
+-	let value = root;
+-	for (const encoded of reference.slice(2).split("/")) {
+-		const key = encoded.replaceAll("~1", "/").replaceAll("~0", "~");
+-		if (isRecord(value)) {
+-			if (!Object.hasOwn(value, key)) return undefined;
+-			value = value[key];
+-		} else if (Array.isArray(value)) {
+-			if (!/^(?:0|[1-9]\d*)$/.test(key)) return undefined;
+-			value = value[Number(key)];
+-		} else return undefined;
+-	}
+-	return value;
++/** Preserve unions and references for JSON help, but omit harness-owned flags */
++function argumentSchema(schema: unknown): unknown {
++	if (!hasProtocolIntent(schema) || !isRecord(schema) || !isRecord(schema.properties)) return schema;
++	const { i: _intent, notrunc: _notrunc, ...properties } = schema.properties;
++	return { ...schema, properties };
+ }
+ 
+ function uniqueValues(values: unknown[]): unknown[] {
+@@ -247,7 +238,7 @@
+ 	if (!isRecord(schema)) return schema;
+ 	const result = createJsonObject();
+ 	if (typeof schema.$ref === "string" && !resolving.has(schema.$ref)) {
+-		const target = resolvePointer(root, schema.$ref);
++		const target = resolveLocalRef(root, schema.$ref);
+ 		if (target !== undefined) {
+ 			resolving.add(schema.$ref);
+ 			const normalized = normalizeNode(root, target, resolving);
+@@ -507,7 +498,13 @@
  	if (cli.ambiguousFields.length > 0) {
  		rendered += `\nAmbiguous schema fields:\n  ${cli.ambiguousFields.join(", ")}  Set through -j/--json; their derived flag names collide.\n`;
  	}
 -	return `${rendered}  -j, --json <JSON>  Merge one raw JSON object.\n  @FILE             Merge a JSON object from FILE, or bind its text to the next argument.\n  -                 Same as @FILE, read from stdin.\n  -h, --help        Show this help.\n`;
 +	rendered += "  -j, --json <JSON>  Merge one raw JSON object.\n  @FILE             Merge a JSON object from FILE, or bind its text to the next argument.\n  -                 Same as @FILE, read from stdin.\n  -h, --help        Show this help.\n";
 +	const definitions = new Map<string, string>();
-+	const schema = jsonSchemaToTypeScript(definition.schema, { definitions });
++	const schema = jsonSchemaToTypeScript(argumentSchema(definition.schema), { definitions });
 +	rendered += "\nJSON argument schema (TypeScript):\n";
 +	for (const [name, value] of definitions) rendered += `type ${name} = ${value};\n`;
 +	rendered += `type Args = ${schema};\n`;
@@ -166,3 +234,25 @@ diff --git a/packages/coding-agent/src/exec/tool-cli.ts b/packages/coding-agent/
  }
  
  function valueAt(root: JsonObject, propertyPath: string[]): unknown {
+diff --git a/packages/ai/src/utils/schema/json-schema-validator.ts b/packages/ai/src/utils/schema/json-schema-validator.ts
+--- a/packages/ai/src/utils/schema/json-schema-validator.ts
++++ b/packages/ai/src/utils/schema/json-schema-validator.ts
+@@ -166,14 +166,15 @@
+ 	return types;
+ }
+ 
+-/** Extract the effective `type` list from a schema, treating `nullable: true` as adding `"null"`. */
+-
+-function resolveLocalRef(root: unknown, ref: string): unknown | undefined {
++/** Resolve a local JSON Pointer through the document's own members only */
++export function resolveLocalRef(root: unknown, ref: string): unknown | undefined {
+ 	const pointer = parseLocalRefPointer(ref);
+ 	if (pointer === undefined) return undefined;
+ 	let current: unknown = root;
+ 	for (const token of pointer) {
+ 		if (!isRecord(current) && !Array.isArray(current)) return undefined;
++		if (Array.isArray(current) && !/^(?:0|[1-9]\d*)$/.test(token)) return undefined;
++		if (!Object.hasOwn(current, token)) return undefined;
+ 		current = (current as Record<string, unknown>)[token];
+ 	}
+ 	return current;
