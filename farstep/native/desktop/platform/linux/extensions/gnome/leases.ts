@@ -44,11 +44,6 @@ export class WorkspaceLeases {
       throw new Error("Farstep isolation requires static GNOME workspaces");
     if (this.settings.get_boolean("workspaces-only-on-primary"))
       throw new Error("Farstep isolation requires workspaces on every monitor");
-    if (
-      !GLib.find_program_in_path("setsid") ||
-      !GLib.find_program_in_path("dbus-run-session")
-    )
-      throw new Error("setsid and dbus-run-session must be available to GNOME Shell");
   }
 
   inspect() {

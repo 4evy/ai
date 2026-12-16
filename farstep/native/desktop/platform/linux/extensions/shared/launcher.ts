@@ -35,11 +35,27 @@ export function prepareLaunch(
   const launcher = new Gio.SubprocessLauncher({ flags: Gio.SubprocessFlags.NONE });
   try {
     configure(launcher, environment, cwd);
+    checkIsolationTools(launcher, cwd);
     transferDescriptors(launcher, invocation, fds);
     return { launcher, arguments: [helper, "workspace", "child", id, "--", ...argv] };
   } catch (error) {
     launcher.close();
     throw error;
+  }
+}
+
+function checkIsolationTools(launcher: Gio.SubprocessLauncher, cwd: string): void {
+  // The Rust child runs both tools with the helper's packaged PATH, not the
+  // compositor's. Match Linux execvp's default only when PATH is unset
+  const directories = (launcher.getenv("PATH") ?? "/bin:/usr/bin").split(":");
+  for (const program of ["setsid", "dbus-run-session"]) {
+    const found = directories.some((directory) => {
+      const base = GLib.path_is_absolute(directory)
+        ? directory
+        : GLib.build_filenamev([cwd || GLib.get_current_dir(), directory]);
+      return GLib.find_program_in_path(`${base}/${program}`);
+    });
+    if (!found) throw new Error(`${program} is required on the workspace helper PATH`);
   }
 }
 

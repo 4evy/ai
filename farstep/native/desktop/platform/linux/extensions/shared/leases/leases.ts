@@ -67,11 +67,6 @@ export class ManagedLeases {
     invocation: Gio.DBusMethodInvocation,
     fds: number[] = [],
   ) {
-    if (
-      !GLib.find_program_in_path("setsid") ||
-      !GLib.find_program_in_path("dbus-run-session")
-    )
-      throw new Error("setsid and dbus-run-session are required");
     const prepared = prepareLaunch(
       id,
       this.leases.has(id),
