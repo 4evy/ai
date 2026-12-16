@@ -181,13 +181,17 @@ pub struct Release {
     pub session_id: Option<String>,
 }
 
+fn valid_id_length(id: &str) -> bool {
+    (1..=MAX_ID_BYTES).contains(&id.len())
+}
+
 pub fn validate_id(id: &str) -> Result<()> {
-    if id.is_empty() || id.len() > MAX_ID_BYTES {
+    if valid_id_length(id) {
+        Ok(())
+    } else {
         Err(Failure::new(
             "invalid-request",
-            format!("Identifier must contain 1–{MAX_ID_BYTES} bytes"),
+            format_args!("Identifier must contain 1–{MAX_ID_BYTES} bytes"),
         ))
-    } else {
-        Ok(())
     }
 }

@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use super::{Failure, FrameRef, Point, Result, validate_id};
+use super::{Failure, FrameRef, Point, Result, valid_id_length};
 
 pub const MILLIS_PER_SECOND: f64 = 1000.0;
 
@@ -202,8 +202,8 @@ impl Action {
                 Self::TypeText(a) => !a.text.contains('\0'),
                 Self::Scroll(a) => a.x.is_some() == a.y.is_some() && valid_duration(a.pixels),
                 Self::Drag(a) => a.path.len() >= 2,
-                Self::DragStart(a) | Self::DragMove(a) => validate_id(&a.handle_id).is_ok(),
-                Self::DragEnd(a) => validate_id(&a.handle_id).is_ok(),
+                Self::DragStart(a) | Self::DragMove(a) => valid_id_length(&a.handle_id),
+                Self::DragEnd(a) => valid_id_length(&a.handle_id),
             };
         if valid {
             Ok(())
