@@ -98,6 +98,7 @@ export function registerJobTools(
       async execute(input, { signal, context: ctx }): Promise<Result> {
         return presentJobResult(
           await jobs.control(input, ctx, signal),
+          ctx,
           input.step !== undefined,
         );
       },

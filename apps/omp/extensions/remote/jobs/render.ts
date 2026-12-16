@@ -1,3 +1,4 @@
+import type { ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { outputLine } from "@oh-my-pi/pi-coding-agent/ui/styles/tools/code-cell";
 import {
   expandHint,
@@ -270,9 +271,13 @@ function jobView(
 }
 
 // Project after control receipts and input sequences have been attached
-export function presentJobResult(result: Result, inspectStep = false): Result {
+export function presentJobResult(
+  result: Result,
+  ctx: ExtensionContext,
+  inspectStep = false,
+): Result {
   const { details } = result;
-  if (!superChat || !details?.job) return result;
+  if (!details?.job || !superChat(ctx)) return result;
   const noun = details.workflow?.kind === "batch" ? "Batch" : "Job";
   const view = jobView(
     result,

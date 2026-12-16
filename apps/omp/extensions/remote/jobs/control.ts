@@ -29,6 +29,7 @@ const WORKFLOW_STEP_ACTIONS = new Set<JobInput["action"]>(["status", "logs", "ca
 async function listJobs(
   session: JobSession,
   scope: Scope,
+  ctx: ExtensionContext,
   signal?: AbortSignal,
 ): Promise<Result> {
   const jobs = [];
@@ -54,7 +55,7 @@ async function listJobs(
   }
   return {
     content: [{ type: "text", text: JSON.stringify({ jobs }) }],
-    details: superChat
+    details: superChat(ctx)
       ? {
           rpcDisplay: jobs.length
             ? jobs
@@ -197,7 +198,7 @@ export async function controlJob(
   signal?.throwIfAborted();
   if (input.step !== undefined && !WORKFLOW_STEP_ACTIONS.has(input.action))
     throw new Error("step is supported only for workflow status, logs or cancel");
-  if (input.action === "list") return listJobs(session, scope, signal);
+  if (input.action === "list") return listJobs(session, scope, ctx, signal);
   if (!input.job) throw new Error(`${input.action} requires job`);
   const name = input.job;
   const record = scope.branch.get(name);

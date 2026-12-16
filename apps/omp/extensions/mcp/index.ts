@@ -44,7 +44,7 @@ export default function mcp(api: ExtensionAPI) {
       );
       return {
         content: [{ type: "text", text: JSON.stringify({ servers }) }],
-        details: superChat
+        details: superChat(context)
           ? {
               servers,
               rpcDisplay: servers.length

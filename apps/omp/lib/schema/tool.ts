@@ -32,7 +32,7 @@ export function registerCompiledTool<R extends ToolResult, D>(
         tool: CompiledTool<ExtensionContext, R>,
         presentation: ToolPresentation<D>,
         mapping:
-          | ((result: R) => AgentToolResult<D>)
+          | ((result: R, context: ExtensionContext) => AgentToolResult<D>)
           | {
               // The underlying tool does not emit partial results
               complete(
@@ -51,14 +51,14 @@ export function registerCompiledTool<R extends ToolResult, D>(
       (id, input, signal, onUpdate, context) => {
         const update =
           typeof mapping === "function" && onUpdate
-            ? (result: R) => onUpdate(mapping(result))
+            ? (result: R) => onUpdate(mapping(result, context))
             : undefined;
         return tool
           .execute(input, { id, signal, context, update })
-          .then(
+          .then((result) =>
             typeof mapping === "function"
-              ? mapping
-              : (result) => mapping.complete(result, context),
+              ? mapping(result, context)
+              : mapping.complete(result, context),
           );
       },
     );

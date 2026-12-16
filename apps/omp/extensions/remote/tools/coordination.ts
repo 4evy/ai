@@ -45,7 +45,7 @@ export function registerCoordinationTool(
         return {
           content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
           details:
-            superChat && input.request.action === "inbox"
+            input.request.action === "inbox" && superChat(ctx)
               ? { ...result, rpcDisplay: inboxDisplay(result) }
               : result,
         };

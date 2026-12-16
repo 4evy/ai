@@ -1,19 +1,21 @@
 diff --git a/packages/coding-agent/src/modes/rpc/rpc-messages.ts b/packages/coding-agent/src/modes/rpc/rpc-messages.ts
 --- a/packages/coding-agent/src/modes/rpc/rpc-messages.ts
 +++ b/packages/coding-agent/src/modes/rpc/rpc-messages.ts
-@@ -1,5 +1,6 @@
- import type { AgentMessage } from "@oh-my-pi/pi-agent-core";
- import { isRecord, stringifyJsonLine } from "@oh-my-pi/pi-utils";
-+import { presentRpcMessage } from "./rpc-message-display";
- 
- const DEFAULT_RPC_MESSAGE_PAGE_LIMIT = 100;
- const MAX_RPC_MESSAGE_PAGE_LIMIT = 256;
-@@ -111,7 +112,7 @@
+@@ -94,6 +94,7 @@
+ 	messages: readonly AgentMessage[],
+ 	snapshot: RpcMessageSnapshot,
+ 	options: RpcMessagesPageOptions = {},
++	present?: (message: AgentMessage) => AgentMessage,
+ ): RpcMessagesPage {
+ 	if (snapshot.messageCount !== messages.length)
+ 		throw new Error("RPC message snapshot does not match current messages");
+@@ -111,7 +112,8 @@
  	const page: AgentMessage[] = [];
  	let pageBytes = 2;
  	while (offset + page.length < messages.length && page.length < limit) {
 -		const message = messages[offset + page.length];
-+		const message = presentRpcMessage(messages[offset + page.length]);
++		const source = messages[offset + page.length];
++		const message = present ? present(source) : source;
  		const messageBytes = Buffer.byteLength(stringifyJsonLine(message), "utf8") + (page.length === 0 ? 0 : 1);
  		if (page.length > 0 && pageBytes + messageBytes > MAX_RPC_MESSAGE_PAGE_BYTES) break;
  		page.push(message);
@@ -24,11 +26,22 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  import { defaultLoadModeForToolName } from "../../tools/essential-tools";
  import type { EventBus } from "../../utils/event-bus";
  import { selectRpcEntries } from "./rpc-compat";
-+import { presentRpcMessage } from "./rpc-message-display";
++import { RpcThoughtDisplay } from "./rpc-message-display";
  import { calculateTokensPerSecond } from "../../utils/token-rate";
  import {
  	formatPersistenceDurabilityFailure,
-@@ -2787,15 +2788,16 @@
+@@ -1808,7 +1809,9 @@
+ 		sessionSettled: () => settleWatcher.isSettled(),
+ 		settledWithoutRun: () => void settleWatcher.check(),
+ 	});
+-	const sessionEvents = new RpcSessionEventForwarder(output);
++	const display =
++		setToolUIContext && process.env.SUPER_ENGINEERING_MANAGED_AGENT === "1" ? new RpcThoughtDisplay() : undefined;
++	const sessionEvents = new RpcSessionEventForwarder(output, display);
+ 
+ 	const pendingExtensionRequests = new RpcPendingExtensionRequests();
+ 	const hostToolBridge = new RpcHostToolBridge(output);
+@@ -2787,15 +2790,18 @@
  
  			case "get_entries": {
  				try {
@@ -45,23 +58,34 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
 +						session.sessionManager.getLeafId(),
 +						command.since,
  					);
-+					// The selector owns this array; project it without copying the page again
-+					for (let i = 0; i < page.entries.length; i++) {
-+						page.entries[i] = presentRpcMessage(page.entries[i]!);
++					if (display) {
++						// The selector owns this array, not the underlying entries
++						for (let i = 0; i < page.entries.length; i++) {
++							page.entries[i] = display.message(page.entries[i]!);
++						}
 +					}
 +					return success(id, "get_entries", page);
  				} catch (err) {
  					return error(id, "get_entries", err instanceof Error ? err.message : String(err), "unknown_since");
  				}
-@@ -3162,7 +3164,7 @@
+@@ -3162,7 +3168,8 @@
  			// =================================================================
  
  			case "get_messages": {
 -				return success(id, "get_messages", { messages: session.messages });
-+				return success(id, "get_messages", { messages: session.messages.map(presentRpcMessage) });
++				const messages = session.messages;
++				return success(id, "get_messages", { messages: display ? messages.map(display.message) : messages });
  			}
  
  			case "get_messages_page": {
+@@ -3181,6 +3188,7 @@
+ 								messageCount: messages.length,
+ 							},
+ 							{ cursor: command.cursor, limit: command.limit },
++							display?.message,
+ 						),
+ 					);
+ 				} catch (pageError) {
 diff --git a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts b/packages/coding-agent/src/modes/rpc/rpc-session-events.ts
 --- a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts
 +++ b/packages/coding-agent/src/modes/rpc/rpc-session-events.ts
@@ -69,7 +93,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts b/package
  import type { AssistantMessage, AssistantMessageEvent } from "@oh-my-pi/pi-ai";
  import type { AgentSessionEvent } from "../../session/agent-session";
  import { toWireEvent, type WireSessionEvent } from "../../session/loop-end-wire";
-+import { RpcThoughtDisplay } from "./rpc-message-display";
++import type { RpcThoughtDisplay } from "./rpc-message-display";
  import type {
  	RpcAgentSessionEventFrame,
  	RpcDeltaAssistantMessageEvent,
@@ -77,22 +101,34 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts b/package
   * splits one message across two ids.
   */
  export class RpcSessionEventForwarder {
-+	readonly #display = new RpcThoughtDisplay();
++	readonly #display?: RpcThoughtDisplay;
  	#filter: Set<string> | undefined;
  	#messageUpdates: RpcMessageUpdates = "full";
  	#messageCount = 0;
-@@ -101,6 +103,10 @@
+@@ -88,8 +90,9 @@
+ 	#openMessageIds: string[] = [];
+ 	readonly #output: (frame: RpcProjectedSessionEventFrame) => void;
+ 
+-	constructor(output: (frame: RpcProjectedSessionEventFrame) => void) {
++	constructor(output: (frame: RpcProjectedSessionEventFrame) => void, display?: RpcThoughtDisplay) {
+ 		this.#output = output;
++		this.#display = display;
+ 	}
+ 
+ 	/** Forward only the listed event types; `null` forwards everything. Returns the active selection. */
+@@ -101,6 +104,11 @@
  
  	forward(event: AgentSessionEvent): void {
  		const frame = this.#stamp(toWireEvent(event));
-+		this.#display.forward(frame, this.#send);
++		if (this.#display) this.#display.forward(frame, this.#send, this.#messageUpdates === "delta");
++		else this.#send(frame);
 +	}
 +
 +	readonly #send = (frame: RpcAgentSessionEventFrame): void => {
  		if (this.#filter && !this.#filter.has(frame.type)) return;
  		if (frame.type === "message_update" && this.#messageUpdates === "delta") {
  			this.#output({
-@@ -111,7 +117,7 @@
+@@ -111,7 +119,7 @@
  			return;
  		}
  		this.#output(frame);
@@ -104,7 +140,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts b/package
 diff --git a/packages/ai/src/providers/openai-shared.ts b/packages/ai/src/providers/openai-shared.ts
 --- a/packages/ai/src/providers/openai-shared.ts
 +++ b/packages/ai/src/providers/openai-shared.ts
-@@ -3850,6 +3850,7 @@
+@@ -3862,6 +3862,7 @@
  	if (!block.thinking) delta = delta.replace(/^\n+/, "");
  	if (!delta) return;
  	block.thinking += delta;
