@@ -1,13 +1,17 @@
+import { isDeepStrictEqual } from "node:util";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import {
   isLocalExecutionDraft,
   SKILL_TOKEN_RE,
 } from "@oh-my-pi/pi-coding-agent/extensibility/skill-tokens";
+import type { EphemeralTurnResult } from "@oh-my-pi/pi-coding-agent/session/agent-session-types";
 import {
   MODEL_MENTION_RE,
   MODEL_MENTION_TAG_RE,
 } from "@oh-my-pi/pi-coding-agent/session/model-mention-syntax";
 import { BorderedLoader } from "@oh-my-pi/pi-coding-agent/ui/overlays/panels/bordered-loader.tsx";
+import { toError } from "@oh-my-pi/pi-utils/type-guards";
+import { onSessionChange } from "#apps/omp/lib/session/session";
 import { requestRewrite } from "./request";
 
 const DEFAULT_REWRITE_MODEL = "openai-codex/gpt-6-luna";
@@ -35,6 +39,10 @@ function preservesReferences(
   improved: string,
   editorTokens: readonly string[],
 ): boolean {
+  const command = draft.trimStart().match(/^\/\S+/)?.[0];
+  if (command !== undefined && improved.trimStart().match(/^\/\S+/)?.[0] !== command)
+    return false;
+
   // Use the composer's own grammar so hidden attachment payloads and model/skill
   // chip expansions remain attached to the same tokens after replacing the text
   const pattern = new RegExp(
@@ -54,10 +62,12 @@ function preservesReferences(
   const before = Array.from(draft.matchAll(pattern), (match) => match[0].trim()).sort();
   const after = Array.from(improved.matchAll(pattern), (match) => {
     const reference = match[0].trim();
-    if (before.includes(reference)) return reference;
     // Preserve the complete original link, but allow newly adjacent prose
     // punctuation without treating it as part of the destination
-    if (/^(?:https?|file|attachment):\/\//.test(reference)) {
+    if (
+      /^(?:https?|file|attachment):\/\//.test(reference) &&
+      !before.includes(reference)
+    ) {
       const original = before.find(
         (token) =>
           reference.startsWith(token) &&
@@ -67,12 +77,7 @@ function preservesReferences(
     }
     return reference;
   }).sort();
-  const command = draft.trimStart().match(/^\/\S+/)?.[0];
-  return (
-    (command === undefined || improved.trimStart().match(/^\/\S+/)?.[0] === command) &&
-    before.length === after.length &&
-    before.every((reference, index) => reference === after[index])
-  );
+  return isDeepStrictEqual(before, after);
 }
 
 export default function improve(api: ExtensionAPI) {
@@ -88,11 +93,7 @@ export default function improve(api: ExtensionAPI) {
   });
   let active: AbortController | undefined;
 
-  const cancel = () => active?.abort();
-  api.on("session_switch", cancel);
-  api.on("session_branch", cancel);
-  api.on("session_tree", cancel);
-  api.on("session_shutdown", cancel);
+  onSessionChange(api, () => active?.abort());
 
   async function run(ctx: ExtensionContext, supplied?: string): Promise<void> {
     if (ctx.mode !== "tui") {
@@ -135,55 +136,34 @@ export default function improve(api: ExtensionAPI) {
       const fast = api.getFlag("improve-fast") === true;
       const editorTokens = ctx.ui.getEditorTokens?.() ?? [];
 
-      const result = await ctx.ui.custom<
-        { text: string } | { error: unknown } | undefined
-      >(
+      const result = await ctx.ui.custom<EphemeralTurnResult | Error>(
         (_ui, _theme, _keys, done) => {
-          const loader = new AbortController();
           void requestRewrite(api, ctx, {
             model,
             promptText: INSTRUCTIONS + JSON.stringify(draft),
             fast,
-            signal: AbortSignal.any([signal, loader.signal]),
-          }).then(
-            ({ replyText, assistantMessage }) => {
-              if (signal.aborted || loader.signal.aborted) return;
-              if (assistantMessage.stopReason !== "stop" || !replyText.trim()) {
-                done({
-                  error: new Error(
-                    "The model did not return a complete improved prompt",
-                  ),
-                });
-              } else if (!preservesReferences(draft, replyText, editorTokens)) {
-                done({
-                  error: new Error(
-                    "The model changed a mention, link, attachment, or command. Original draft kept",
-                  ),
-                });
-              } else {
-                done({ text: replyText });
-              }
-            },
-            (error: unknown) => {
-              if (!signal.aborted && !loader.signal.aborted) done({ error });
-            },
-          );
+            signal,
+          }).then(done, (error: unknown) => done(toError(error)));
           return BorderedLoader({
             message: `Improving prompt · ${model.name} · ${fast ? "Fast" : "Standard"}…`,
-            onAbort() {
-              loader.abort();
-              done(undefined);
-            },
+            onAbort: () => controller.abort(),
           });
         },
         { signal },
       );
-      if (!result || signal.aborted) return;
-      if ("error" in result) throw result.error;
+      if (signal.aborted) return;
+      if (result instanceof Error) throw result;
+      const { replyText, assistantMessage } = result;
+      if (assistantMessage.stopReason !== "stop" || !replyText.trim())
+        throw new Error("The model did not return a complete improved prompt");
+      if (!preservesReferences(draft, replyText, editorTokens))
+        throw new Error(
+          "The model changed a mention, link, attachment, or command. Original draft kept",
+        );
 
       const revised = await ctx.ui.editor(
         "Improved prompt · save to use, Esc to keep original",
-        result.text,
+        replyText,
         { signal },
       );
       if (revised === undefined || signal.aborted) return;
@@ -197,10 +177,7 @@ export default function improve(api: ExtensionAPI) {
       ctx.ui.setEditorText(revised);
     } catch (error) {
       if (!signal.aborted) {
-        ctx.ui.notify(
-          `Prompt improvement failed: ${error instanceof Error ? error.message : String(error)}`,
-          "error",
-        );
+        ctx.ui.notify(`Prompt improvement failed: ${toError(error).message}`, "error");
       }
     } finally {
       controller.abort();

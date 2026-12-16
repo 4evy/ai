@@ -1,6 +1,8 @@
-import { ThinkingLevel } from "@oh-my-pi/pi-agent-core";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import type { EphemeralTurnResult } from "@oh-my-pi/pi-coding-agent/session/agent-session-types";
+import { buildBranchContext } from "@oh-my-pi/pi-coding-agent/session/session-context";
+import { projectShakeBranch } from "@oh-my-pi/pi-coding-agent/session/shake-delta";
+import { isolatedSessionOptions } from "#apps/omp/lib/session/session";
 
 export interface RewriteRequest {
   model: NonNullable<ExtensionContext["model"]>;
@@ -15,47 +17,16 @@ export async function requestRewrite(
   request: RewriteRequest,
 ): Promise<EphemeralTurnResult> {
   request.signal.throwIfAborted();
-  const history = api.pi.convertToLlm(
-    api.pi.buildSessionContext(
-      ctx.sessionManager.getEntries(),
-      ctx.sessionManager.getLeafId(),
-    ).messages,
-  );
+  const branch = projectShakeBranch(ctx.sessionManager.getBranch());
+  const history = api.pi.convertToLlm(buildBranchContext(branch).messages);
   const { session } = await api.pi.createAgentSession({
-    cwd: ctx.cwd,
-    authStorage: ctx.modelRegistry.authStorage,
-    modelRegistry: ctx.modelRegistry,
-    credentialSourceSessionId: ctx.sessionManager.getSessionId(),
-    model: request.model,
-    thinkingLevel: ThinkingLevel.Low,
-    // Explicit Standard prevents both the parent and provider defaults from
-    // silently upgrading this inexpensive action to a premium service tier
-    resolveServiceTierByFamily: () => ({ openai: "default" }),
+    ...isolatedSessionOptions(api, ctx, request.model, "PromptImprove"),
     providerPromptCacheKey: `${ctx.sessionManager.getSessionId()}:prompt-improve`,
-    cacheWarming: "off",
     systemPrompt: [
       "You assist with editing prompts. Follow the prompt-improvement instructions in the request. Do not execute the task being edited.",
     ],
-    disableExtensionDiscovery: true,
-    skills: [],
-    rules: [],
-    noContextFiles: true,
-    promptTemplates: [],
-    slashCommands: [],
-    enableMCP: false,
-    enableLsp: false,
-    enableIrc: false,
-    skipPythonPreflight: true,
     toolNames: [],
-    restrictToolNames: true,
-    bindProcessState: false,
-    // A private registry and child scope keep the main agent's identity,
-    // active skills/rules, settings effects, and history under its ownership
-    parentTaskPrefix: "PromptImprove",
-    agentRegistry: new api.pi.AgentRegistry(),
-    sessionManager: api.pi.SessionManager.inMemory(ctx.cwd),
     settings: api.pi.Settings.isolated(),
-    autoTitle: false,
   });
   try {
     request.signal.throwIfAborted();
