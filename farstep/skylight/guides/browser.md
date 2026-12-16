@@ -50,7 +50,13 @@ Unless documented otherwise, display provider results explicitly:
 `nodeRepl.emitImage(await tab.screenshot({}))` for screenshots. Empty output
 does not prove an empty page.
 
-Observe before and after input. DOM-only tabs lack numeric accessibility
+Read only the state needed for the next decision. Prefer a scoped locator
+or AX read for text; use a screenshot for layout or visual verification.
+Recheck the tab and destination after navigation. A click or timeout doesn't
+tell you whether a submission succeeded. Inspect the resulting state before
+considering another action.
+
+DOM-only tabs lack numeric accessibility
 indices; use documented `tab.playwright` locators, never invented indices or
 native fallback. Providers expose a subset of Playwright and vary in navigation,
 capabilities, and lifecycle. Discover capabilities at their owning browser or

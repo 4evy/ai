@@ -14,8 +14,8 @@ inspect before switching methods: the field may have changed. Never loop over
 cached indices.
 
 Every app observation, including initial `getApp()` state, replaces the previous
-tree. Its `Observation:` header contains `kind: "full"`, a unique `snapshotId`
-, and `baseline: null`. Discard old indices: full reads can renumber controls.
+tree. Its `Observation:` header contains `kind: "full"`, a unique `snapshotId`,
+and `baseline: null`. Discard old indices: full reads can renumber controls.
 Farstep ignores `disableDiffing: false` because upstream lacks reliable diff and
 baseline metadata. Browser observations follow a separate contract.
 

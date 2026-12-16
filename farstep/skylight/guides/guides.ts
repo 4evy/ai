@@ -21,19 +21,16 @@ function guidePlatform(platform: string, skyBackend?: SkyBackend): string {
     : "macos";
 }
 
-const platform = guidePlatform(process.platform);
-
-export const INSTRUCTIONS =
-  readText(new URL("./guides.md", import.meta.url), "target", {
+export const INSTRUCTIONS = readText(
+  new URL("./guides.md", import.meta.url),
+  "target",
+  {
     GUIDE_TOOL: SKYLIGHT_TOOLS.guide,
     SYNC_TOOL: SKYLIGHT_TOOLS.sync,
-  }) +
-  "\n\n" +
-  readGuide(
-    new URL(`./${platform}/instructions.md`, import.meta.url),
-    SKYLIGHT_EXAMPLES,
-    SKYLIGHT_TOOLS,
-  );
+    START: SKYLIGHT_EXAMPLES.startGuide,
+    BROWSER: SKYLIGHT_EXAMPLES.browserGuide,
+  },
+);
 
 export function readBrowserGuide() {
   return readGuide(
