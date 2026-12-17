@@ -10,6 +10,7 @@ const task = choice("TASK", [
   "evaluate",
   "tooling",
   "format",
+  "native",
   "native-lint",
   "native-tests",
   "packages",
@@ -61,12 +62,20 @@ switch (task) {
       `.#checks.${system}.treefmt`,
     ]);
     break;
+  case "native":
   case "native-lint":
-    await run([process.execPath, "install", "--frozen-lockfile", "--ignore-scripts"]);
-    await run([...develop, "just", "check", "rust"]);
-    break;
   case "native-tests":
-    await run([...develop, "bun", "--no-install", ".github/scripts/native/native.ts"]);
+    if (task !== "native-tests") {
+      await run([process.execPath, "install", "--frozen-lockfile", "--ignore-scripts"]);
+      await run([...develop, "just", "check", "rust"]);
+    }
+    if (task !== "native-lint")
+      await run([
+        ...develop,
+        "bun",
+        "--no-install",
+        ".github/scripts/native/native.ts",
+      ]);
     break;
   case "packages": {
     const temporary = process.env.RUNNER_TEMP;

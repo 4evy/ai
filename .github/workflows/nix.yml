@@ -6,10 +6,6 @@ on:
         description: Nix check to run
         required: true
         type: string
-      runner:
-        description: GitHub-hosted runner
-        default: ubuntu-26.04
-        type: string
       system:
         description: Flake system matching the runner
         default: x86_64-linux
@@ -22,7 +18,7 @@ permissions: {}
 jobs:
   check:
     name: ${{ inputs.task }} (${{ inputs.system }})
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ inputs.system == 'aarch64-darwin' && 'macos-26' || inputs.system == 'aarch64-linux' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
     timeout-minutes: ${{ inputs.task == 'packages' && 180 || 90 }}
     permissions:
       contents: read
@@ -31,6 +27,11 @@ jobs:
         shell: bash
     steps:
       - uses: $/.github/actions/setup-bun
+      - name: Run macOS process tests
+        if: inputs.task == 'native'
+        run: |
+          bun install --filter '@ai/runtime' --production --frozen-lockfile --ignore-scripts
+          bun run test
       - name: Install Nix
         uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
@@ -40,7 +41,7 @@ jobs:
             extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
       - name: Cache Nix build outputs
         if: >-
-          inputs.task == 'packages' || inputs.task == 'format' || inputs.task == 'native-lint' || inputs.task == 'native-tests'
+          inputs.task == 'packages' || inputs.task == 'format' || startsWith(inputs.task, 'native')
         uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
         continue-on-error: true
         with:
@@ -48,7 +49,7 @@ jobs:
           use-flakehub: disabled
           diagnostic-endpoint: ""
       - name: Cache native Cargo dependencies
-        if: inputs.task == 'native-lint' || inputs.task == 'native-tests'
+        if: startsWith(inputs.task, 'native')
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cmd-format: nix develop .#native --no-update-lock-file --ignore-environment --keep HOME --keep CI --command {0}

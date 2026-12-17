@@ -14,7 +14,6 @@ jobs:
     permissions:
       contents: read
     with:
-      task: packages
       release: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
   release:
     name: Publish latest HEAD

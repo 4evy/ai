@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 permissions: {}
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   bun:
@@ -29,11 +29,17 @@ jobs:
       fail-fast: false
       matrix:
         task: [native-lint, native-tests]
-    uses: $/.github/workflows/platform.yml
+        system: [x86_64-linux, aarch64-linux]
+        # Share one scarce hosted Mac across process, lint and native tests
+        include:
+          - task: native
+            system: aarch64-darwin
+    uses: $/.github/workflows/nix.yml
     permissions:
       contents: read
     with:
       task: ${{ matrix.task }}
+      system: ${{ matrix.system }}
   windows:
     uses: $/.github/workflows/windows.yml
     permissions:
