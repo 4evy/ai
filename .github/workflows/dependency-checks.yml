@@ -3,8 +3,9 @@ on:
   workflow_dispatch:
 permissions: {}
 concurrency:
-  group: dependency-checks-${{ github.ref }}
-  cancel-in-progress: true
+  # Renovate dispatches all changed branches together. Keep each revision queued
+  group: dependency-checks
+  queue: max
 jobs:
   ci:
     uses: $/.github/workflows/ci.yml
@@ -13,8 +14,6 @@ jobs:
   packages:
     # GitHub checks nested permissions even for skipped release jobs
     uses: $/.github/workflows/platform.yml
-    with:
-      task: packages
     permissions:
       contents: read
   security:
