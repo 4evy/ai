@@ -54,7 +54,7 @@ png = "=0.18.1"
 procfs = { version = "=0.18.0", default-features = false }
 process-wrap = { version = "=11.1.0", default-features = false }
 reis = "=0.7.1"
-rmcp = { version = "=3.15.0", default-features = false }
+rmcp = { version = "=3.16.0", default-features = false }
 rustix = "=1.1.6"
 schemars = "=1.2.3"
 scopeguard = { version = "=1.2.0", default-features = false }
