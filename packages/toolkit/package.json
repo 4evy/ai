@@ -16,7 +16,7 @@
     "effect": "4.2.1",
     "valibot": "1.6.0",
     "@valibot/to-json-schema": "1.8.1",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "mdast-util-from-markdown": "2.1.0"
   },
   "scripts": {
