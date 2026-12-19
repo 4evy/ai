@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "@types/bun": "catalog:",
-    "puppeteer-core": "26.2.0",
+    "puppeteer-core": "26.3.0",
     "typescript": "catalog:",
     "vite": "catalog:"
   },
