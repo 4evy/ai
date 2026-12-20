@@ -1,7 +1,7 @@
 diff --git a/packages/coding-agent/src/session/model-controls.ts b/packages/coding-agent/src/session/model-controls.ts
 --- a/packages/coding-agent/src/session/model-controls.ts
 +++ b/packages/coding-agent/src/session/model-controls.ts
-@@ -321,7 +321,7 @@
+@@ -324,7 +324,7 @@
  	async setModelTemporary(
  		model: Model,
  		thinkingLevel?: ConfiguredThinkingLevel,
@@ -10,7 +10,7 @@ diff --git a/packages/coding-agent/src/session/model-controls.ts b/packages/codi
  		selection: "explicit" | "automatic" = "explicit",
  		isCurrent?: () => boolean,
  	): Promise<boolean> {
-@@ -350,7 +350,10 @@
+@@ -353,7 +353,10 @@
  						? EPHEMERAL_MODEL_CHANGE_ROLE
  						: TEMPORARY_MODEL_CHANGE_ROLE,
  			);
@@ -25,7 +25,7 @@ diff --git a/packages/coding-agent/src/session/model-controls.ts b/packages/codi
 diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/coding-agent/src/session/agent-session.ts
 --- a/packages/coding-agent/src/session/agent-session.ts
 +++ b/packages/coding-agent/src/session/agent-session.ts
-@@ -15488,6 +15488,22 @@
+@@ -15872,6 +15872,22 @@
  		await this.#models.setModelTemporary(model, thinkingLevel, options);
  	}
  
@@ -136,7 +136,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/loader.ts b/pack
 diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packages/coding-agent/src/extensibility/extensions/types.ts
 --- a/packages/coding-agent/src/extensibility/extensions/types.ts
 +++ b/packages/coding-agent/src/extensibility/extensions/types.ts
-@@ -2539,8 +2539,11 @@
+@@ -2546,8 +2546,11 @@
  	/** Get available slash commands in the current session. */
  	getCommands(): SlashCommandInfo[];
  
@@ -150,7 +150,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
  
  	/**
  	 * Get current thinking level.
-@@ -2800,7 +2803,7 @@
+@@ -2807,7 +2810,7 @@
  
  export type SetActiveToolsHandler = (toolNames: string[]) => Promise<void>;
  
@@ -162,7 +162,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
 diff --git a/packages/coding-agent/src/modes/acp/acp-agent.ts b/packages/coding-agent/src/modes/acp/acp-agent.ts
 --- a/packages/coding-agent/src/modes/acp/acp-agent.ts
 +++ b/packages/coding-agent/src/modes/acp/acp-agent.ts
-@@ -59,7 +59,7 @@
+@@ -68,7 +68,7 @@
  	getExtensionUISelectOptionLabel,
  	timedOutAskDialogResult,
  } from "../../extensibility/extensions";
@@ -171,7 +171,7 @@ diff --git a/packages/coding-agent/src/modes/acp/acp-agent.ts b/packages/coding-
  import { getSessionSlashCommands } from "../../extensibility/extensions/get-commands-handler";
  import { parseSkillInvocation } from "../../extensibility/skills";
  import { PYTHON_KERNEL_CANCEL_BUDGET_MS } from "../../eval/py/kernel";
-@@ -3622,14 +3622,7 @@
+@@ -3639,14 +3639,7 @@
  				getAllTools: () => record.session.getAllToolInfos(),
  				setActiveTools: toolNames => record.session.setActiveToolsByName(toolNames),
  				getCommands: () => getSessionSlashCommands(record.session),
@@ -190,7 +190,7 @@ diff --git a/packages/coding-agent/src/modes/acp/acp-agent.ts b/packages/coding-
 diff --git a/packages/coding-agent/src/session/prewalk.ts b/packages/coding-agent/src/session/prewalk.ts
 --- a/packages/coding-agent/src/session/prewalk.ts
 +++ b/packages/coding-agent/src/session/prewalk.ts
-@@ -247,6 +247,11 @@
+@@ -239,6 +239,11 @@
  		this.#todoSeen = false;
  	}
  

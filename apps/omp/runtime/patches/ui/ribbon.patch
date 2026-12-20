@@ -100,16 +100,6 @@ diff --git a/packages/tui/src/term/painters/layout.ts b/packages/tui/src/term/pa
 +	return { rows: [`${rule(3)}${fitted}${rule(Math.max(0, width - offset), offset)}`] };
  }
  
-diff --git a/packages/coding-agent/src/ui/styles/composer/shapes.ts b/packages/coding-agent/src/ui/styles/composer/shapes.ts
---- a/packages/coding-agent/src/ui/styles/composer/shapes.ts
-+++ b/packages/coding-agent/src/ui/styles/composer/shapes.ts
-@@ -288,5 +288,5 @@
- 	paddingX: 1,
- 	sideWidth: paddingX => paddingX,
--	top: fullRule,
-+	top: cx => cx.theme.renderRule?.(cx.box.horizontal, cx.width) ?? fullRule(cx),
- 	row: cx => [" ".repeat(cx.paddingX) + cx.gutter + cx.text + cx.pad],
- 	bottom: fullRule,
 diff --git a/packages/coding-agent/src/ui/styles/tools/frame.ts b/packages/coding-agent/src/ui/styles/tools/frame.ts
 --- a/packages/coding-agent/src/ui/styles/tools/frame.ts
 +++ b/packages/coding-agent/src/ui/styles/tools/frame.ts

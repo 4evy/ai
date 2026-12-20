@@ -1,7 +1,7 @@
 diff --git a/packages/coding-agent/package.json b/packages/coding-agent/package.json
 --- a/packages/coding-agent/package.json
 +++ b/packages/coding-agent/package.json
-@@ -530,6 +530,10 @@
+@@ -531,6 +531,10 @@
  		"./tools/*": {
  			"types": "./src/tools/*.ts",
  			"import": "./src/tools/*.ts"
@@ -23,7 +23,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
  import type { CodeReviewAnnotation, TextReviewAnnotation } from "../custom-commands/bundled/annotate/annotation-types";
  export type { ComposerDecoration, ComposerDecorator, SubmitTransform } from "../../ui/composer/composer";
  export type { VimMode } from "../../ui/composer/vim";
-@@ -568,6 +569,9 @@
+@@ -575,6 +576,9 @@
  
  	/** Get the current text from the core input editor. */
  	getEditorText(): string;
@@ -33,7 +33,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
  
  	/** Show a multi-line editor for text editing. */
  	editor(
-@@ -1345,6 +1349,9 @@
+@@ -1352,6 +1356,9 @@
  	/** Called on session lifecycle events - use to reconstruct state or cleanup resources */
  	onSession?: (event: ToolSessionEvent, ctx: ExtensionContext) => void | Promise<void>;
  

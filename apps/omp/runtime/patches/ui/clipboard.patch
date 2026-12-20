@@ -1,7 +1,7 @@
 diff --git a/packages/coding-agent/src/modes/controllers/input-controller.ts b/packages/coding-agent/src/modes/controllers/input-controller.ts
 --- a/packages/coding-agent/src/modes/controllers/input-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/input-controller.ts
-@@ -937,6 +937,10 @@
+@@ -966,6 +966,10 @@
  			this.toggleThinkingBlockVisibility();
  			return true;
  		}
@@ -12,7 +12,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/input-controller.ts b/p
  		if (km.matches(key, "app.history.search")) {
  			this.ctx.showHistorySearch();
  			return true;
-@@ -3964,6 +3968,24 @@
+@@ -4196,6 +4200,24 @@
  		void this.#copyWithPreview(this.ctx.composer.sliceRichText(start, end), "Copied line");
  	}
  

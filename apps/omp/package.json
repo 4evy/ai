@@ -10,8 +10,8 @@
     "#apps/omp/*": "./*.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
-    "@oh-my-pi/pi-utils": "19.7.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@oh-my-pi/pi-utils": "19.8.4",
     "@optique/core": "1.4.0",
     "@tailnet/tailscaled": "0.1.2",
     "valibot": "1.6.0",
@@ -24,17 +24,17 @@
   },
   "devDependencies": {
     "@types/bun": "catalog:",
-    "puppeteer-core": "26.2.0",
+    "puppeteer-core": "26.3.0",
     "typescript": "catalog:",
     "vite": "catalog:"
   },
   "peerDependencies": {
-    "@oh-my-pi/pi-agent-core": "19.7.0",
-    "@oh-my-pi/pi-ai": "19.7.0",
-    "@oh-my-pi/pi-catalog": "19.7.0",
-    "@oh-my-pi/pi-coding-agent": "19.7.0",
-    "@oh-my-pi/pi-tui": "19.7.0",
-    "@oh-my-pi/pi-wire": "19.7.0"
+    "@oh-my-pi/pi-agent-core": "19.8.4",
+    "@oh-my-pi/pi-ai": "19.8.4",
+    "@oh-my-pi/pi-catalog": "19.8.4",
+    "@oh-my-pi/pi-coding-agent": "19.8.4",
+    "@oh-my-pi/pi-tui": "19.8.4",
+    "@oh-my-pi/pi-wire": "19.8.4"
   },
   "private": true,
   "type": "module",

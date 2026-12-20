@@ -15,7 +15,7 @@ diff --git a/dist/types/capability/mcp.d.ts b/dist/types/capability/mcp.d.ts
 diff --git a/dist/types/exec/tool-command-host.d.ts b/dist/types/exec/tool-command-host.d.ts
 --- a/dist/types/exec/tool-command-host.d.ts
 +++ b/dist/types/exec/tool-command-host.d.ts
-@@ -26,6 +26,8 @@
+@@ -31,6 +31,8 @@
      context?: AgentToolContext;
      /** A dispatch finished (help or execute), in invocation order. */
      onDispatch?: (dispatch: ToolCommandDispatch, index: number) => void;
@@ -81,7 +81,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
  import type { AsyncJobSnapshot, SendUserMessageOptions } from "../../session/agent-session.js";
  import type { ExtensionAgentAccess } from "./agent-run.js";
  import type { EphemeralTurnOptions, EphemeralTurnResult } from "../../session/agent-session-types.js";
-@@ -356,6 +358,8 @@
+@@ -363,6 +365,8 @@
      pasteToEditor(text: string): void;
      /** Get the current text from the core input editor. */
      getEditorText(): string;
@@ -90,7 +90,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
      /** Show a multi-line editor for text editing. */
      editor(title: string, prefill?: string, dialogOptions?: ExtensionUIDialogOptions, editorOptions?: {
          promptStyle?: boolean;
-@@ -784,6 +788,8 @@
+@@ -791,6 +795,8 @@
      sessionManager: ReadonlySessionManager;
      /** Model registry for API key resolution */
      modelRegistry: ModelRegistry;
@@ -99,7 +99,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
      /** Calling session's `local://` root mapping for external tool bridges. */
      localProtocolOptions?: LocalProtocolOptions;
      /** Current model (may be undefined) */
-@@ -1074,6 +1080,8 @@
+@@ -1081,6 +1087,8 @@
      execute(toolCallId: string, params: Static<TParams>, signal: AbortSignal | undefined, onUpdate: AgentToolUpdateCallback<TDetails> | undefined, ctx: ExtensionContext): Promise<AgentToolResult<TDetails>>;
      /** Called on session lifecycle events - use to reconstruct state or cleanup resources */
      onSession?: (event: ToolSessionEvent, ctx: ExtensionContext) => void | Promise<void>;
@@ -108,7 +108,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
      /**
       * Custom rendering for tool call display: pi-tui nodes (drawn in the terminal and in Tern) or a
       * rows object (drawn in the terminal; Tern shows the generic tool card). `undefined` draws
-@@ -1964,9 +1972,14 @@
+@@ -1971,9 +1979,14 @@
      setActiveTools(toolNames: string[]): Promise<void>;
      /** Get available slash commands in the current session. */
      getCommands(): SlashCommandInfo[];
@@ -125,7 +125,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
       * Get current thinking level.
       * Returns `undefined` when the active model has no concrete effort to report
       * (e.g. a model limited to off/auto with `auto` selected), or before a session model is initialized.
-@@ -2185,7 +2198,7 @@
+@@ -2192,7 +2205,7 @@
  export type GetAllToolsHandler = () => ToolInfo[];
  export type GetCommandsHandler = () => SlashCommandInfo[];
  export type SetActiveToolsHandler = (toolNames: string[]) => Promise<void>;
@@ -320,7 +320,7 @@ diff --git a/dist/types/modes/components/extensions/mcp-runtime.d.ts b/dist/type
 diff --git a/dist/types/session/agent-session-types.d.ts b/dist/types/session/agent-session-types.d.ts
 --- a/dist/types/session/agent-session-types.d.ts
 +++ b/dist/types/session/agent-session-types.d.ts
-@@ -454,6 +454,8 @@
+@@ -463,6 +463,8 @@
      advisorConfigDir?: string;
      /** Disconnect the MCP manager owned by this session during disposal. */
      disconnectOwnedMcpManager?: () => Promise<void>;
@@ -332,7 +332,7 @@ diff --git a/dist/types/session/agent-session-types.d.ts b/dist/types/session/ag
 diff --git a/dist/types/session/agent-session.d.ts b/dist/types/session/agent-session.d.ts
 --- a/dist/types/session/agent-session.d.ts
 +++ b/dist/types/session/agent-session.d.ts
-@@ -1584,6 +1584,8 @@
+@@ -1629,6 +1629,8 @@
      setModelTemporary(model: Model, thinkingLevel?: ConfiguredThinkingLevel, options?: {
          ephemeral?: boolean;
      }): Promise<void>;
@@ -344,7 +344,7 @@ diff --git a/dist/types/session/agent-session.d.ts b/dist/types/session/agent-se
 diff --git a/dist/types/session/model-controls.d.ts b/dist/types/session/model-controls.d.ts
 --- a/dist/types/session/model-controls.d.ts
 +++ b/dist/types/session/model-controls.d.ts
-@@ -110,6 +110,7 @@
+@@ -111,6 +111,7 @@
          ephemeral?: boolean;
          prewalk?: boolean;
          metadataResolved?: boolean;
@@ -355,8 +355,8 @@ diff --git a/dist/types/session/model-controls.d.ts b/dist/types/session/model-c
 diff --git a/dist/types/session/prewalk.d.ts b/dist/types/session/prewalk.d.ts
 --- a/dist/types/session/prewalk.d.ts
 +++ b/dist/types/session/prewalk.d.ts
-@@ -74,6 +74,8 @@
-     get ownsTodo(): boolean;
+@@ -68,6 +68,8 @@
+     get planYoloConfigured(): boolean;
      /** Whether the armed prewalk would perform a model or thinking-level handoff. */
      get willHandoff(): boolean;
 +    /** Detect a selection made while another caller loaded model metadata */
@@ -417,7 +417,7 @@ diff --git a/dist/types/thread/services/mcp-remote.d.ts b/dist/types/thread/serv
 diff --git a/dist/types/tools/tool-commands.d.ts b/dist/types/tools/tool-commands.d.ts
 --- a/dist/types/tools/tool-commands.d.ts
 +++ b/dist/types/tools/tool-commands.d.ts
-@@ -64,6 +64,8 @@
+@@ -65,6 +65,8 @@
      exitCode: number;
      /** Validated renderer args, projected where execution-only payloads are unnecessary. */
      args?: Record<string, unknown>;
@@ -426,8 +426,8 @@ diff --git a/dist/types/tools/tool-commands.d.ts b/dist/types/tools/tool-command
      /**
       * Approval tier of the wrapped tool for {@link args} (`read` = no workspace
       * mutation). Absent for `help` dispatches and calls whose tier could not be
-@@ -158,7 +160,7 @@
- /** Help sections for selected mounted tools under the configured prompt-doc policy. */
+@@ -175,7 +177,7 @@
+ /** Help sections for selected ungrouped mounted tools under the configured prompt-doc policy. */
  export declare function toolCommandDocsFor(state: ToolCommandState, names: Iterable<string>, mode: ToolCommandDocsMode, inlinePatterns?: readonly string[]): string;
  /** Validate and execute one enabled tool with already-parsed arguments. */
 -export declare function dispatchToolCommand(state: ToolCommandState, name: string, args: Record<string, unknown>, toolCallId: string, signal?: AbortSignal, onUpdate?: AgentToolUpdateCallback<ToolCommandDispatch>, context?: AgentToolContext): Promise<{
@@ -660,7 +660,7 @@ diff --git a/dist/types/ui/tools/run.d.ts b/dist/types/ui/tools/run.d.ts
 diff --git a/package.json b/package.json
 --- a/package.json
 +++ b/package.json
-@@ -558,7 +558,11 @@
+@@ -559,7 +559,11 @@
  			"import": "./src/web/search/providers/*.ts"
  		},
  		"./prompts/*": "./src/prompts/*.md",
@@ -699,7 +699,7 @@ diff --git a/src/capability/mcp.ts b/src/capability/mcp.ts
 diff --git a/src/config/mcp-schema.json b/src/config/mcp-schema.json
 --- a/src/config/mcp-schema.json
 +++ b/src/config/mcp-schema.json
-@@ -116,6 +116,18 @@
+@@ -117,6 +117,18 @@
            "type": "boolean",
            "description": "Whether OMP should try to connect this server."
          },
@@ -718,7 +718,7 @@ diff --git a/src/config/mcp-schema.json b/src/config/mcp-schema.json
          "timeout": {
            "type": "number",
            "minimum": 0,
-@@ -159,6 +171,8 @@
+@@ -160,6 +172,8 @@
            "required": ["command"],
            "properties": {
              "enabled": {},
@@ -727,7 +727,7 @@ diff --git a/src/config/mcp-schema.json b/src/config/mcp-schema.json
              "timeout": {},
              "requestIdFormat": {},
              "instructions": {},
-@@ -208,6 +222,8 @@
+@@ -209,6 +223,8 @@
            "required": ["type", "url"],
            "properties": {
              "enabled": {},
@@ -736,7 +736,7 @@ diff --git a/src/config/mcp-schema.json b/src/config/mcp-schema.json
              "timeout": {},
              "requestIdFormat": {},
              "instructions": {},
-@@ -246,6 +262,8 @@
+@@ -247,6 +263,8 @@
            "required": ["type", "url"],
            "properties": {
              "enabled": {},
@@ -802,7 +802,7 @@ diff --git a/src/discovery/omp-plugins.ts b/src/discovery/omp-plugins.ts
 diff --git a/src/exec/tool-command-host.ts b/src/exec/tool-command-host.ts
 --- a/src/exec/tool-command-host.ts
 +++ b/src/exec/tool-command-host.ts
-@@ -198,6 +198,8 @@
+@@ -210,6 +210,8 @@
  	context?: AgentToolContext;
  	/** A dispatch finished (help or execute), in invocation order. */
  	onDispatch?: (dispatch: ToolCommandDispatch, index: number) => void;
@@ -811,7 +811,7 @@ diff --git a/src/exec/tool-command-host.ts b/src/exec/tool-command-host.ts
  	/** A running dispatch reported partial details. */
  	onProgress?: (dispatch: ToolCommandDispatch, index: number) => void;
  }): (request: ShellCommandRequest) => Promise<ShellCommandResult> {
-@@ -254,6 +256,7 @@
+@@ -259,6 +261,7 @@
  							}
  						: undefined,
  					context,
@@ -905,7 +905,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  import type { AsyncJobSnapshot, SendUserMessageOptions } from "../../session/agent-session";
  import type { ExtensionAgentAccess } from "./agent-run";
  import type { EphemeralTurnOptions, EphemeralTurnResult } from "../../session/agent-session-types";
-@@ -569,6 +571,9 @@
+@@ -576,6 +578,9 @@
  	/** Get the current text from the core input editor. */
  	getEditorText(): string;
  
@@ -915,7 +915,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  	/** Show a multi-line editor for text editing. */
  	editor(
  		title: string,
-@@ -1029,6 +1034,8 @@
+@@ -1036,6 +1041,8 @@
  	sessionManager: ReadonlySessionManager;
  	/** Model registry for API key resolution */
  	modelRegistry: ModelRegistry;
@@ -924,7 +924,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  	/** Calling session's `local://` root mapping for external tool bridges. */
  	localProtocolOptions?: LocalProtocolOptions;
  	/** Current model (may be undefined) */
-@@ -1345,6 +1352,9 @@
+@@ -1352,6 +1359,9 @@
  	/** Called on session lifecycle events - use to reconstruct state or cleanup resources */
  	onSession?: (event: ToolSessionEvent, ctx: ExtensionContext) => void | Promise<void>;
  
@@ -934,7 +934,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  	/**
  	 * Custom rendering for tool call display: pi-tui nodes (drawn in the terminal and in Tern) or a
  	 * rows object (drawn in the terminal; Tern shows the generic tool card). `undefined` draws
-@@ -2539,8 +2549,11 @@
+@@ -2546,8 +2556,11 @@
  	/** Get available slash commands in the current session. */
  	getCommands(): SlashCommandInfo[];
  
@@ -948,7 +948,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  
  	/**
  	 * Get current thinking level.
-@@ -2800,7 +2813,7 @@
+@@ -2807,7 +2820,7 @@
  
  export type SetActiveToolsHandler = (toolNames: string[]) => Promise<void>;
  
@@ -2227,7 +2227,7 @@ diff --git a/src/mcp/server-scope.ts b/src/mcp/server-scope.ts
 diff --git a/src/mcp/tool-bridge.ts b/src/mcp/tool-bridge.ts
 --- a/src/mcp/tool-bridge.ts
 +++ b/src/mcp/tool-bridge.ts
-@@ -403,6 +403,9 @@
+@@ -429,6 +429,9 @@
  	);
  }
  
@@ -2254,7 +2254,7 @@ diff --git a/src/mcp/types.ts b/src/mcp/types.ts
 diff --git a/src/modes/acp/acp-agent.ts b/src/modes/acp/acp-agent.ts
 --- a/src/modes/acp/acp-agent.ts
 +++ b/src/modes/acp/acp-agent.ts
-@@ -59,7 +59,7 @@
+@@ -68,7 +68,7 @@
  	getExtensionUISelectOptionLabel,
  	timedOutAskDialogResult,
  } from "../../extensibility/extensions";
@@ -2263,7 +2263,7 @@ diff --git a/src/modes/acp/acp-agent.ts b/src/modes/acp/acp-agent.ts
  import { getSessionSlashCommands } from "../../extensibility/extensions/get-commands-handler";
  import { parseSkillInvocation } from "../../extensibility/skills";
  import { PYTHON_KERNEL_CANCEL_BUDGET_MS } from "../../eval/py/kernel";
-@@ -3622,14 +3622,7 @@
+@@ -3639,14 +3639,7 @@
  				getAllTools: () => record.session.getAllToolInfos(),
  				setActiveTools: toolNames => record.session.setActiveToolsByName(toolNames),
  				getCommands: () => getSessionSlashCommands(record.session),
@@ -2351,7 +2351,7 @@ diff --git a/src/modes/controllers/extension-ui-controller.ts b/src/modes/contro
 diff --git a/src/modes/controllers/mcp-command-controller.ts b/src/modes/controllers/mcp-command-controller.ts
 --- a/src/modes/controllers/mcp-command-controller.ts
 +++ b/src/modes/controllers/mcp-command-controller.ts
-@@ -602,7 +602,7 @@
+@@ -600,7 +600,7 @@
  	async #syncManagerConnection(name: string, config: MCPServerConfig): Promise<void> {
  		const manager = this.#ctx.mcpManager;
  		if (!manager || manager.getConnectionStatus(name) !== "disconnected") return;
@@ -2360,7 +2360,7 @@ diff --git a/src/modes/controllers/mcp-command-controller.ts b/src/modes/control
  		if (manager.getConnectionStatus(name) === "connected") {
  			await this.#ctx.session.refreshMCPTools(manager.getTools());
  		}
-@@ -955,7 +955,7 @@
+@@ -948,7 +948,7 @@
  				"",
  			]);
  		} else {
@@ -2369,13 +2369,18 @@ diff --git a/src/modes/controllers/mcp-command-controller.ts b/src/modes/control
  			await this.#ctx.session.refreshMCPTools(this.#ctx.mcpManager?.getTools() ?? []);
  			this.#note("muted", `${sym("status.disabled")} Disabled "${name}"${scopeSuffix}`);
  		}
-@@ -1095,7 +1095,9 @@
+@@ -1088,7 +1088,14 @@
  			return;
  		}
  		const source = sources[name];
 -		const result = await manager.connectServers({ [name]: config }, source ? { [name]: source } : {});
 +		const result = await manager.connectServers(
-+			{ [name]: config }, source ? { [name]: source } : {}, undefined, undefined, undefined, true,
++			{ [name]: config },
++			source ? { [name]: source } : {},
++			undefined,
++			undefined,
++			undefined,
++			true,
 +		);
  		await this.#ctx.session.refreshMCPTools(manager.getTools());
  		this.#showMCPConnectionErrors(result.errors);
@@ -2480,7 +2485,7 @@ diff --git a/src/modes/runtime-init.ts b/src/modes/runtime-init.ts
 diff --git a/src/sdk.ts b/src/sdk.ts
 --- a/src/sdk.ts
 +++ b/src/sdk.ts
-@@ -4331,6 +4331,18 @@
+@@ -4354,6 +4354,18 @@
  			}),
  			createAnnotationsAPI,
  		);
@@ -2499,7 +2504,7 @@ diff --git a/src/sdk.ts b/src/sdk.ts
  		// A dialog waits for the user, not the agent: the session lets the display sleep while one is open.
  		const trackUserWait: UserWaitTracker = dialog => (hasSession ? session.waitForUser(dialog) : dialog());
  		extensionRunner.setUserWaitTracker(trackUserWait);
-@@ -6190,6 +6202,7 @@
+@@ -6278,6 +6290,7 @@
  				hostMcpServerInstructions = source;
  			},
  			disconnectOwnedMcpManager: ownedMcpManager ? () => ownedMcpManager.disconnectAll() : undefined,
@@ -2507,7 +2512,7 @@ diff --git a/src/sdk.ts b/src/sdk.ts
  			reloadOwnedMcpServers,
  			ttsrManager,
  			secrets,
-@@ -7060,15 +7073,8 @@
+@@ -7158,15 +7171,8 @@
  		//     Guarded only by `mcpManager` (see the second `if` below).
  		if (ownedMcpManager) {
  			const ownedManager = ownedMcpManager;
@@ -2528,7 +2533,7 @@ diff --git a/src/sdk.ts b/src/sdk.ts
 diff --git a/src/session/agent-session-types.ts b/src/session/agent-session-types.ts
 --- a/src/session/agent-session-types.ts
 +++ b/src/session/agent-session-types.ts
-@@ -486,6 +486,8 @@
+@@ -495,6 +495,8 @@
  	advisorConfigDir?: string;
  	/** Disconnect the MCP manager owned by this session during disposal. */
  	disconnectOwnedMcpManager?: () => Promise<void>;
@@ -2540,7 +2545,7 @@ diff --git a/src/session/agent-session-types.ts b/src/session/agent-session-type
 diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
 --- a/src/session/agent-session.ts
 +++ b/src/session/agent-session.ts
-@@ -1378,6 +1378,8 @@
+@@ -1420,6 +1420,8 @@
  	/** Settles when the open run ends or is abandoned; see {@link waitForRunEnd}. */
  	#runEnded: PromiseWithResolvers<void> | undefined;
  	#runCheckScheduled = false;
@@ -2549,15 +2554,15 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  	/** In-flight settle-callback flushes; the stranded-message drain after each may still start a loop. */
  	#settleCallbackFlushes = 0;
  	#commandMetadataChangedListeners: CommandMetadataChangedListener[] = [];
-@@ -1676,6 +1678,7 @@
- 	readonly #persistentThinking?: PersistentThinking;
- 	#sideStreamFn: StreamFn;
+@@ -1735,6 +1737,7 @@
+ 	readonly #sideTools: AdvisorToolFactory | undefined;
+ 	readonly #sideToolContext: AgentSessionConfig["sideGetToolContext"];
  	#disconnectOwnedMcpManager: (() => Promise<void>) | undefined;
 +	#disconnectMcpAtAgentEnd: AgentSessionConfig["disconnectMcpAtAgentEnd"];
  	#reloadOwnedMcpServers: (() => Promise<MCPLoadResult | undefined>) | undefined;
  	#projectScopeRefresher: (() => Promise<void>) | undefined;
  	#projectScopeRefresh: Promise<void> = Promise.resolve();
-@@ -2379,7 +2382,9 @@
+@@ -2456,7 +2459,9 @@
  		// advertise one yield schema while the runtime enforces the other, so join
  		// the transition before building the turn from a consistent contract.
  		void this.whenWorkPoolYieldSettled()
@@ -2568,7 +2573,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  				// Synchronous ownership check, atomic with the dispatch below:
  				// agent.prompt() claims streaming with no await in between, and the
  				// yield contract above mutates synchronously, so no install can
-@@ -3160,6 +3165,8 @@
+@@ -3241,6 +3246,8 @@
  			// either settles, so an async result cannot inject a prompt ahead of it.
  			isStreaming: () => this.isStreaming || this.isSessionTransitioning || this.#pendingAgentContinueCount > 0,
  			injectIdle: async delivered => {
@@ -2577,7 +2582,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  				const first = delivered[0];
  				if (!first) return;
  				const messages = this.#withPreludeGuide(delivered);
-@@ -3366,6 +3373,7 @@
+@@ -3448,6 +3455,7 @@
  		});
  		this.#sessionToolsHost = sessionToolsHost;
  		this.#disconnectOwnedMcpManager = config.disconnectOwnedMcpManager;
@@ -2585,7 +2590,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		this.#reloadOwnedMcpServers = config.reloadOwnedMcpServers;
  		const ttsrHost: TtsrCoordinatorHost = {
  			agent: this.agent,
-@@ -4772,6 +4780,7 @@
+@@ -4864,6 +4872,7 @@
  		while (this.#projectMoveInput) await this.#projectMoveInput.promise;
  		this.#admittedSubmissionCount++;
  		try {
@@ -2593,7 +2598,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			if (this.hasPendingDeferredExtensions) await this.loadDeferredExtensions();
  			return await this.#inLogContext(work);
  		} finally {
-@@ -6760,6 +6769,7 @@
+@@ -6988,6 +6997,7 @@
  		onStart?: () => void,
  	): Promise<AgentContinueOutcome> {
  		try {
@@ -2601,7 +2606,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			// During an automatic-retry saga the primary model's selector cooldown
  			// can expire while a chain-tail fallback is still mid-backoff. Restoring
  			// the primary then would reset the retry budget and re-enter a model
-@@ -7340,6 +7350,26 @@
+@@ -7568,6 +7578,26 @@
  			return;
  		}
  		const end = this.#loopEnd;
@@ -2628,7 +2633,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		this.#closeRun();
  		void this.#emitSessionEvent(end.event).catch(error =>
  			logger.warn("agent_end session event emission failed", { error: String(error) }),
-@@ -8528,7 +8558,7 @@
+@@ -8839,7 +8869,7 @@
  		try {
  			await withTimeout(
  				this.#disconnectOwnedMcpManager(),
@@ -2637,7 +2642,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  				"Timed out disconnecting owned MCP manager during dispose",
  			);
  		} catch (error) {
-@@ -8574,6 +8604,7 @@
+@@ -8885,6 +8915,7 @@
  
  	async #doDispose(options: AgentSessionDisposeOptions = {}): Promise<void> {
  		this.beginDispose();
@@ -2645,7 +2650,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		// Stop cache warming before the drain windows below: an armed tick firing
  		// mid-dispose would issue a paid warm request and persist usage into the
  		// closing session writer.
-@@ -11840,6 +11871,10 @@
+@@ -12208,6 +12239,10 @@
  		const setupAbort = new AbortController();
  		this.#promptSetupAbortController = setupAbort;
  		try {
@@ -2656,7 +2661,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			options?.onPromptAdmitted?.();
  			await this.#recovery.maybeRestoreRetryFallbackPrimary(setupAbort.signal);
  			// Auto-prewalk: return from the previous task's handoff before the usage preflight checks the model,
-@@ -13207,6 +13242,8 @@
+@@ -13590,6 +13625,8 @@
  		let turnError: unknown;
  		let observation: TurnObservation | undefined;
  		try {
@@ -2665,7 +2670,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			if (!(await this.#runUsageAwarePreflightForNextModelCall())) return false;
  			const acceptTerminalEmptyStop = options?.acceptTerminalEmptyStop === true;
  			if (acceptTerminalEmptyStop) {
-@@ -15488,6 +15525,22 @@
+@@ -15872,6 +15909,22 @@
  		await this.#models.setModelTemporary(model, thinkingLevel, options);
  	}
  
@@ -2691,7 +2696,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
 diff --git a/src/session/model-controls.ts b/src/session/model-controls.ts
 --- a/src/session/model-controls.ts
 +++ b/src/session/model-controls.ts
-@@ -321,7 +321,7 @@
+@@ -324,7 +324,7 @@
  	async setModelTemporary(
  		model: Model,
  		thinkingLevel?: ConfiguredThinkingLevel,
@@ -2700,7 +2705,7 @@ diff --git a/src/session/model-controls.ts b/src/session/model-controls.ts
  		selection: "explicit" | "automatic" = "explicit",
  		isCurrent?: () => boolean,
  	): Promise<boolean> {
-@@ -350,7 +350,10 @@
+@@ -353,7 +353,10 @@
  						? EPHEMERAL_MODEL_CHANGE_ROLE
  						: TEMPORARY_MODEL_CHANGE_ROLE,
  			);
@@ -2715,7 +2720,7 @@ diff --git a/src/session/model-controls.ts b/src/session/model-controls.ts
 diff --git a/src/session/prewalk.ts b/src/session/prewalk.ts
 --- a/src/session/prewalk.ts
 +++ b/src/session/prewalk.ts
-@@ -247,6 +247,11 @@
+@@ -239,6 +239,11 @@
  		this.#todoSeen = false;
  	}
  
@@ -3166,7 +3171,7 @@ diff --git a/src/tools/bash.ts b/src/tools/bash.ts
 diff --git a/src/tools/tool-commands.ts b/src/tools/tool-commands.ts
 --- a/src/tools/tool-commands.ts
 +++ b/src/tools/tool-commands.ts
-@@ -104,6 +104,8 @@
+@@ -105,6 +105,8 @@
  	exitCode: number;
  	/** Validated renderer args, projected where execution-only payloads are unnecessary. */
  	args?: Record<string, unknown>;
@@ -3175,7 +3180,7 @@ diff --git a/src/tools/tool-commands.ts b/src/tools/tool-commands.ts
  	/**
  	 * Approval tier of the wrapped tool for {@link args} (`read` = no workspace
  	 * mutation). Absent for `help` dispatches and calls whose tier could not be
-@@ -427,6 +429,7 @@
+@@ -495,6 +497,7 @@
  	signal?: AbortSignal,
  	onUpdate?: AgentToolUpdateCallback<ToolCommandDispatch>,
  	context?: AgentToolContext,
@@ -3183,7 +3188,7 @@ diff --git a/src/tools/tool-commands.ts b/src/tools/tool-commands.ts
  ): Promise<{ result: AgentToolResult<unknown>; dispatch: ToolCommandDispatch }> {
  	let dispatch: ToolCommandDispatch = { tool: name, mode: "execute", exitCode: 1 };
  	try {
-@@ -471,6 +474,7 @@
+@@ -539,6 +542,7 @@
  					},
  				}
  			: undefined;
@@ -3272,18 +3277,6 @@ new file mode 100644
 +): void {
 +  presentation.set(policy);
 +}
-diff --git a/src/ui/styles/composer/shapes.ts b/src/ui/styles/composer/shapes.ts
---- a/src/ui/styles/composer/shapes.ts
-+++ b/src/ui/styles/composer/shapes.ts
-@@ -287,7 +287,7 @@
- 	sideBorders: false,
- 	paddingX: 1,
- 	sideWidth: paddingX => paddingX,
--	top: fullRule,
-+	top: cx => cx.theme.renderRule?.(cx.box.horizontal, cx.width) ?? fullRule(cx),
- 	row: cx => [" ".repeat(cx.paddingX) + cx.gutter + cx.text + cx.pad],
- 	bottom: fullRule,
- };
 diff --git a/src/ui/styles/messages/divider.ts b/src/ui/styles/messages/divider.ts
 --- a/src/ui/styles/messages/divider.ts
 +++ b/src/ui/styles/messages/divider.ts

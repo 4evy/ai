@@ -1,7 +1,7 @@
 diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding-agent/src/tools/browser/launch.ts
 --- a/packages/coding-agent/src/tools/browser/launch.ts
 +++ b/packages/coding-agent/src/tools/browser/launch.ts
-@@ -48,6 +48,7 @@
+@@ -51,6 +51,7 @@
  import { withDownload } from "../../downloads/activity";
  import { TOOL_TIMEOUTS } from "../tool-timeouts";
  import { findUserDataDirInArgs, gracefulKillTreeOnce, killTreeOnce, probeCdpResponse } from "./attach";
@@ -9,7 +9,7 @@ diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding
  
  export const DEFAULT_VIEWPORT = { width: 1365, height: 768, deviceScaleFactor: 1.25 };
  
-@@ -839,7 +840,7 @@
+@@ -1069,7 +1070,7 @@
  	if (!launchArgs.some(arg => arg.startsWith("--remote-debugging-port=") && Number(arg.split("=")[1]) > 0)) {
  		launchArgs.push("--remote-debugging-pipe", "--remote-debugging-port=0");
  	}
@@ -18,16 +18,16 @@ diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding
  	const activePortFile = Bun.file(path.join(profileDir, "DevToolsActivePort"));
  	try {
  		// A reused profile can hold the file of a browser that was killed.
-@@ -849,7 +850,7 @@
- 		if (!launchArgs.some(arg => arg.startsWith("--user-agent="))) {
- 			launchArgs.push(...(await userAgentArgs(executablePath)));
- 		}
--		const browser = await puppeteer.launch({
-+		const browser = await launchBrowser(puppeteer, {
- 			headless: opts.headless,
- 			defaultViewport: opts.headless ? initialViewport : null,
- 			executablePath,
-@@ -888,7 +889,7 @@
+@@ -1078,7 +1079,7 @@
+ 		const executablePath = await ensureChromiumExecutable();
+ 		const callerUserAgent = launchArgs.some(arg => arg.startsWith("--user-agent="));
+ 		const launch = async (executable: string | undefined) =>
+-			puppeteer.launch({
++			launchBrowser(puppeteer, {
+ 				headless: opts.headless,
+ 				defaultViewport: opts.headless ? initialViewport : null,
+ 				executablePath: executable,
+@@ -1125,7 +1126,7 @@
  	userDataDir,
  }: Pick<LaunchHeadlessResult, "browser" | "userDataDir">): Promise<void> {
  	const pid = browser.process()?.pid;
@@ -36,7 +36,7 @@ diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding
  		await killTreeOnce(pid).catch(() => undefined);
  		return;
  	}
-@@ -1028,10 +1029,11 @@
+@@ -1265,10 +1266,11 @@
  		args: [...buildHeadlessLaunchArgs(vp, { headless: opts.headless }), ...(await userAgentArgs(executablePath))],
  		userDataDir: opts.userDataDir,
  	});

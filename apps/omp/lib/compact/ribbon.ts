@@ -1,3 +1,8 @@
+import {
+  type ComposerShape,
+  composerShape,
+  registerComposerShape,
+} from "@oh-my-pi/pi-coding-agent/ui/styles/composer/shapes";
 import { type ColorDepth, FG_DEFAULT, fgSgr } from "@oh-my-pi/pi-tui/theme/color";
 import { setThemeRulePolicy, type ThemeRulePolicy } from "@oh-my-pi/pi-tui/theme/rules";
 import type { ThemeJson } from "@oh-my-pi/pi-tui/theme/schema";
@@ -41,6 +46,13 @@ const compactRibbon: ThemeRulePolicy = (
   return result ? result + FG_DEFAULT : "";
 };
 
+const pi = composerShape("pi");
+const ribbonPi: ComposerShape = {
+  ...pi,
+  top: (cx) => cx.theme.renderRule?.(cx.box.horizontal, cx.width) ?? pi.top?.(cx) ?? "",
+};
+
 export function installCompactRibbon(): void {
   setThemeRulePolicy(compactRibbon);
+  registerComposerShape(ribbonPi);
 }

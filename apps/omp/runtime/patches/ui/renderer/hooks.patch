@@ -1,14 +1,14 @@
 diff --git a/packages/coding-agent/src/exec/tool-command-host.ts b/packages/coding-agent/src/exec/tool-command-host.ts
 --- a/packages/coding-agent/src/exec/tool-command-host.ts
 +++ b/packages/coding-agent/src/exec/tool-command-host.ts
-@@ -199,4 +199,6 @@
+@@ -211,4 +211,6 @@
  	/** A dispatch finished (help or execute), in invocation order. */
  	onDispatch?: (dispatch: ToolCommandDispatch, index: number) => void;
 +	/** Include the validated invocation before its first update for live cards */
 +	includeQueued?: boolean;
  	/** A running dispatch reported partial details. */
  	onProgress?: (dispatch: ToolCommandDispatch, index: number) => void;
-@@ -255,4 +257,5 @@
+@@ -260,4 +262,5 @@
  						: undefined,
  					context,
 +					options.includeQueued,
@@ -35,20 +35,20 @@ diff --git a/packages/coding-agent/src/tools/bash.ts b/packages/coding-agent/src
 diff --git a/packages/coding-agent/src/tools/tool-commands.ts b/packages/coding-agent/src/tools/tool-commands.ts
 --- a/packages/coding-agent/src/tools/tool-commands.ts
 +++ b/packages/coding-agent/src/tools/tool-commands.ts
-@@ -105,4 +105,6 @@
+@@ -106,4 +106,6 @@
  	/** Validated renderer args, projected where execution-only payloads are unnecessary. */
  	args?: Record<string, unknown>;
 +	/** Live snapshot before the validated invocation enters execution */
 +	queued?: true;
  	/**
  	 * Approval tier of the wrapped tool for {@link args} (`read` = no workspace
-@@ -428,4 +430,5 @@
+@@ -496,4 +498,5 @@
  	onUpdate?: AgentToolUpdateCallback<ToolCommandDispatch>,
  	context?: AgentToolContext,
 +	includeQueued = false,
  ): Promise<{ result: AgentToolResult<unknown>; dispatch: ToolCommandDispatch }> {
  	let dispatch: ToolCommandDispatch = { tool: name, mode: "execute", exitCode: 1 };
-@@ -472,4 +475,5 @@
+@@ -540,4 +543,5 @@
  				}
  			: undefined;
 +		if (includeQueued) onUpdate?.({ content: [], details: { ...dispatch, queued: true } });
