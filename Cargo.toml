@@ -22,7 +22,7 @@ license = "MIT"
 # Update transitive pins with cargo update
 apple-cf = { version = "=0.12.0", default-features = false }
 ashpd = { version = "=0.14.3", default-features = false }
-async-io = "=2.6.0"
+async-io = "=2.7.0"
 async-trait = "=0.1.92"
 axuielement = "=0.11.0"
 backon = { version = "=1.7.1", default-features = false }
@@ -75,7 +75,7 @@ windows-service = "=0.8.1"
 wl-clipboard-rs = "=0.9.5"
 wl-proxy = { version = "=0.1.5", default-features = false }
 xkbcommon = "=0.9.0"
-zbus = { version = "=6.6.0", default-features = false }
+zbus = { version = "=6.8.0", default-features = false }
 zbus_systemd = "=0.26201.0"
 
 [workspace.lints.rust]
