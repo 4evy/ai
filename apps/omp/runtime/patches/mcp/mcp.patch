@@ -73,7 +73,7 @@ diff --git a/packages/coding-agent/src/config/mcp-schema.json b/packages/coding-
 diff --git a/packages/coding-agent/src/discovery/builtin.ts b/packages/coding-agent/src/discovery/builtin.ts
 --- a/packages/coding-agent/src/discovery/builtin.ts
 +++ b/packages/coding-agent/src/discovery/builtin.ts
-@@ -206,6 +206,8 @@ async function loadMCPServers(ctx: LoadContext): Promise<LoadResult<MCPServer>>
+@@ -208,6 +208,8 @@ async function loadMCPServers(ctx: LoadContext): Promise<LoadResult<MCPServer>>
  			result.push({
  				name: serverName,
  				enabled,
@@ -135,7 +135,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/runner.ts b/pack
  	#uiContext: ExtensionHostUIContext;
  	#ownedUi = new Map<string, ExtensionUIContext>();
  	#mode: ExtensionMode = "print";
-@@ -2200,6 +2201,7 @@ export class ExtensionRunner {
+@@ -2202,6 +2203,7 @@ export class ExtensionRunner {
  			cwd: this.cwd,
  			sessionManager: this.sessionManager,
  			modelRegistry: this.modelRegistry,
@@ -154,7 +154,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
  import type { AsyncJobSnapshot, SendUserMessageOptions } from "../../session/agent-session";
  import type { ExtensionAgentAccess } from "./agent-run";
  import type { EphemeralTurnOptions, EphemeralTurnResult } from "../../session/agent-session-types";
-@@ -1036,6 +1037,8 @@ export interface ExtensionContext {
+@@ -1037,6 +1038,8 @@ export interface ExtensionContext {
  	sessionManager: ReadonlySessionManager;
  	/** Model registry for API key resolution */
  	modelRegistry: ModelRegistry;
@@ -208,16 +208,16 @@ diff --git a/packages/coding-agent/src/mcp/client.ts b/packages/coding-agent/src
 diff --git a/packages/coding-agent/src/mcp/config.ts b/packages/coding-agent/src/mcp/config.ts
 --- a/packages/coding-agent/src/mcp/config.ts
 +++ b/packages/coding-agent/src/mcp/config.ts
-@@ -17,6 +17,8 @@ import type { MCPConfigFile, MCPServerConfig } from "./types";
+@@ -22,6 +22,8 @@ import type { MCPConfigFile, MCPServerConfig } from "./types";
  export interface LoadMCPConfigsOptions {
  	/** Whether to load project-level config (default: true) */
  	enableProjectConfig?: boolean;
 +	/** Retain disabled definitions for the manager's status and activation controls */
 +	includeDisabled?: boolean;
- 	/** Whether to filter out Exa MCP servers (default: true) */
+ 	/** Whether to filter out Exa MCP servers the session's native Exa search already covers (default: true) */
  	filterExa?: boolean;
  	/** Whether to filter out browser MCP servers when the built-in browser capability is enabled (default: false) */
-@@ -84,6 +86,8 @@ function convertToLegacyConfig(server: MCPServer): MCPServerConfig {
+@@ -99,6 +101,8 @@ function convertToLegacyConfig(server: MCPServer): MCPServerConfig {
  	const transport = server.transport ?? (server.command ? "stdio" : server.url ? "http" : "stdio");
  	const shared = {
  		enabled: server.enabled,
@@ -226,7 +226,7 @@ diff --git a/packages/coding-agent/src/mcp/config.ts b/packages/coding-agent/src
  		timeout: server.timeout,
  		requestIdFormat: server.requestIdFormat,
  		instructions: server.instructions,
-@@ -196,11 +200,15 @@ export async function loadAllMCPConfigs(cwd: string, options?: LoadMCPConfigsOpt
+@@ -211,11 +215,15 @@ export async function loadAllMCPConfigs(cwd: string, options?: LoadMCPConfigsOpt
  	const transformContext = options?.builtinTransforms;
  	const claimed = new Set<string>();
  	let dropped: Record<string, MCPDroppedServer> | undefined;
@@ -243,7 +243,7 @@ diff --git a/packages/coding-agent/src/mcp/config.ts b/packages/coding-agent/src
  		const forced = overrideLists.enabledServers.has(server.name);
  		if (!forced && server.platforms && !server.platforms.includes(process.platform)) {
  			if (owner) {
-@@ -240,7 +248,9 @@ export async function loadAllMCPConfigs(cwd: string, options?: LoadMCPConfigsOpt
+@@ -255,7 +263,9 @@ export async function loadAllMCPConfigs(cwd: string, options?: LoadMCPConfigsOpt
  	let configs: Record<string, MCPServerConfig> = {};
  	let sources: Record<string, SourceMeta> = {};
  	for (const server of result.items) {
@@ -254,7 +254,7 @@ diff --git a/packages/coding-agent/src/mcp/config.ts b/packages/coding-agent/src
  		sources[server.name] = server._source;
  	}
  
-@@ -258,6 +268,15 @@ export async function loadAllMCPConfigs(cwd: string, options?: LoadMCPConfigsOpt
+@@ -273,6 +283,15 @@ export async function loadAllMCPConfigs(cwd: string, options?: LoadMCPConfigsOpt
  		configs = browserResult.configs;
  		sources = browserResult.sources;
  	}
@@ -270,7 +270,7 @@ diff --git a/packages/coding-agent/src/mcp/config.ts b/packages/coding-agent/src
  
  	const loaded: LoadMCPConfigsResult = { configs, exaApiKeys, sources };
  	if (dropped) loaded.dropped = dropped;
-@@ -420,6 +439,12 @@ export function filterExaMCPServers(
+@@ -493,6 +512,12 @@ export function filterExaMCPServers(
   */
  export function validateServerConfig(name: string, config: MCPServerConfig): string[] {
  	const errors: string[] = [];
@@ -286,7 +286,7 @@ diff --git a/packages/coding-agent/src/mcp/config.ts b/packages/coding-agent/src
 diff --git a/packages/coding-agent/src/mcp/host/contract.ts b/packages/coding-agent/src/mcp/host/contract.ts
 --- a/packages/coding-agent/src/mcp/host/contract.ts
 +++ b/packages/coding-agent/src/mcp/host/contract.ts
-@@ -50,6 +50,8 @@ interface McpSpecBase {
+@@ -52,6 +52,8 @@ interface McpSpecBase {
  /** A subprocess server, fully resolved: nothing is looked up in the host's own environment. */
  export interface McpStdioSpec extends McpSpecBase {
  	transport: "stdio";
@@ -295,16 +295,16 @@ diff --git a/packages/coding-agent/src/mcp/host/contract.ts b/packages/coding-ag
  	command: string;
  	args: string[];
  	/** Absolute working directory. */
-@@ -366,6 +368,8 @@ export interface McpAttachRequest {
+@@ -369,6 +371,8 @@ export interface McpAttachRequest {
  	name: string;
- 	/** Owner of a handshake-era unit: one id per MCP manager, the same on every re-attach. */
+ 	/** Owner of a handshake-era remote unit: one id per MCP manager, the same on every re-attach. */
  	instance: string;
 +	/** This upstream belongs to one manager even in the modern protocol era */
 +	sessionOwned?: boolean;
  	/** Linger of an unleased modern unit, in milliseconds. */
  	idleMs: number;
  }
-@@ -374,7 +378,7 @@ export interface McpAttachRequest {
+@@ -377,7 +381,7 @@ export interface McpAttachRequest {
  export interface McpAttachment {
  	tunnel: McpTunnel;
  	/** Drop the unit lease; the unit stops once nothing else holds it. Idempotent. */
@@ -316,13 +316,23 @@ diff --git a/packages/coding-agent/src/mcp/host/contract.ts b/packages/coding-ag
 diff --git a/packages/coding-agent/src/mcp/host/local.ts b/packages/coding-agent/src/mcp/host/local.ts
 --- a/packages/coding-agent/src/mcp/host/local.ts
 +++ b/packages/coding-agent/src/mcp/host/local.ts
-@@ -137,12 +137,17 @@ export class LocalMcpHost implements McpHostAccess {
+@@ -16,6 +16,7 @@
+ 	type McpAttachment,
+ 	type McpAttachRequest,
+ 	type McpHostAccess,
++	mcpIdentity,
+ 	type McpResolveResult,
+ 	type McpServerSpec,
+ 	type McpTunnel,
+@@ -137,12 +138,19 @@
  	async attach(request: McpAttachRequest, signal?: AbortSignal): Promise<McpAttachment> {
  		signal?.throwIfAborted();
  		if (this.#disposed) throw new Error("MCP host is disposed");
 -		const key = mcpUnitKey(request.spec, request.era, request.instance);
-+		// Use a manager-private unit key without changing the protocol era of the endpoint
-+		const key = mcpUnitKey(request.spec, request.sessionOwned ? "legacy" : request.era, request.instance);
++		// Even legacy stdio servers share a unit unless the session owns it
++		const key = request.sessionOwned
++			? `private:${mcpIdentity(request.spec)}#${request.instance}`
++			: mcpUnitKey(request.spec, request.era, request.instance);
  		let unit = this.#units.get(key);
  		if (!unit) {
  			const endpoint = new McpEndpoint({
@@ -336,7 +346,7 @@ diff --git a/packages/coding-agent/src/mcp/host/local.ts b/packages/coding-agent
  				era: request.era,
  				name: request.name,
  				store: this.#store,
-@@ -165,7 +170,7 @@ export class LocalMcpHost implements McpHostAccess {
+@@ -165,7 +173,7 @@
  				if (released) return;
  				released = true;
  				held.leases--;
@@ -345,7 +355,7 @@ diff --git a/packages/coding-agent/src/mcp/host/local.ts b/packages/coding-agent
  			},
  		};
  	}
-@@ -190,9 +195,9 @@ export class LocalMcpHost implements McpHostAccess {
+@@ -190,9 +198,9 @@
  	}
  
  	/** Stop an unleased unit, once the work its last session left behind has wound down. */
@@ -357,7 +367,7 @@ diff --git a/packages/coding-agent/src/mcp/host/local.ts b/packages/coding-agent
  			setTimeout(() => this.#collect(key, unit), RELEASE_POLL_MS).unref();
  			return;
  		}
-@@ -204,6 +209,7 @@ export class LocalMcpHost implements McpHostAccess {
+@@ -204,6 +212,7 @@
  			})
  			.finally(() => this.#stopping.delete(stopping));
  		this.#stopping.add(stopping);
@@ -506,8 +516,8 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
 +import { logger, Serial, untilAborted } from "@oh-my-pi/pi-utils";
  import type { EffectiveExtensionRoots, SourceMeta } from "../capability/types";
  import { invalidateCommandConfig, isCommandConfigValue, resolveConfigValue } from "../config/resolve-config-value";
- import type { CustomTool } from "../extensibility/custom-tools/types";
-@@ -110,6 +110,11 @@ function invalidateCommandValues(config: MCPServerConfig): void {
+ import type { Settings } from "../config/settings";
+@@ -112,6 +112,11 @@ function invalidateCommandValues(config: MCPServerConfig): void {
  	for (const value of commandValues(config)) invalidateCommandConfig(value);
  }
  
@@ -519,7 +529,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  /** Abort of one server's connect, tied to the manager's own. */
  interface ServerScope {
  	controller: AbortController;
-@@ -323,6 +328,8 @@ export interface MCPManagerApi {
+@@ -327,6 +332,8 @@ export interface MCPManagerApi {
  	addNotificationListener(listener: (serverName: string, method: string, params: unknown) => void): () => void;
  	/** Names of currently connected servers. */
  	getConnectedServers(): string[];
@@ -528,7 +538,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	/** Cached resources/templates of one server. */
  	getServerResources(name: string): { resources: MCPResource[]; templates: MCPResourceTemplate[] } | undefined;
  	/** Wait until one server's resource catalog is loaded. */
-@@ -355,7 +362,7 @@ export interface MCPManagerApi {
+@@ -359,7 +366,7 @@ export interface MCPManagerApi {
  export type MCPServerOrigin = "config" | "mounted";
  
  /** One server a manager knows: `o2ctl mcp list`, `/mcp list`. Plain data (crosses worker threads). */
@@ -537,7 +547,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	name: string;
  	origin: MCPServerOrigin;
  	transport: "stdio" | "http" | "sse";
-@@ -388,6 +395,8 @@ export interface MCPMountOptions {
+@@ -392,6 +399,8 @@ export interface MCPMountOptions {
  /** A server mounted at runtime: the config it connects with, in memory only. */
  interface MountedServer {
  	readonly config: MCPServerConfig;
@@ -546,7 +556,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  }
  
  /** Process-global MCP manager accessors a subagent worker installs in place of its own (empty) slot. */
-@@ -518,6 +527,8 @@ export class MCPManager implements MCPManagerApi {
+@@ -522,6 +531,8 @@ export class MCPManager implements MCPManagerApi {
  	#onToolsChanged?: (tools: CustomTool<TSchema, MCPToolDetails>[]) => void | Promise<void>;
  	/** In-flight owner-handler run; changes arriving while it runs coalesce into one trailing call. */
  	#ownerToolsRun?: Promise<void>;
@@ -555,7 +565,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	#ownerToolsDirty = false;
  	/** Per-server single-flight `tools/list` refresh with a trailing re-run flag. */
  	#toolRefreshes = new Map<string, { dirty: boolean; promise: Promise<void> }>();
-@@ -530,6 +541,8 @@ export class MCPManager implements MCPManagerApi {
+@@ -534,6 +545,8 @@ export class MCPManager implements MCPManagerApi {
  	#pendingReconnections = new Map<string, Promise<MCPServerConnection | null>>();
  	/** Preserved configs for reconnection after connection loss. */
  	#serverConfigs = new Map<string, MCPServerConfig>();
@@ -564,7 +574,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	/** Servers mounted at runtime ({@link mountServer}), by name; kept across {@link disconnectAll}, never written to config. */
  	#mounts = new Map<string, MountedServer>();
  	#discoverOptions: MCPDiscoverOptions | undefined;
-@@ -797,6 +810,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -801,6 +814,7 @@ export class MCPManager implements MCPManagerApi {
  						failed = true;
  					}
  				} while (this.#ownerToolsDirty);
@@ -572,7 +582,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  				if (failed) throw failure;
  			} finally {
  				settled = true;
-@@ -849,7 +863,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -853,7 +867,7 @@ export class MCPManager implements MCPManagerApi {
  				if (action === "ignore") {
  					return;
  				}
@@ -581,7 +591,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			})
  			.catch(error => {
  				logger.debug("Failed to subscribe to MCP resources", { path: `mcp:${name}`, error });
-@@ -910,6 +924,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -914,6 +928,7 @@ export class MCPManager implements MCPManagerApi {
  	}
  
  	async #discoverAndConnect(options?: MCPDiscoverOptions): Promise<MCPLoadResult> {
@@ -589,15 +599,15 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		this.#discoverOptions = options ? { ...options } : undefined;
  		let loadedConfigs: LoadMCPConfigsResult;
  		try {
-@@ -922,6 +937,7 @@ export class MCPManager implements MCPManagerApi {
- 				allowedServers: options?.allowedServers,
+@@ -927,6 +942,7 @@ export class MCPManager implements MCPManagerApi {
+ 				settings: options?.settings,
  			});
  		} catch (error) {
 +			signal.throwIfAborted();
  			const message = error instanceof Error ? error.message : String(error);
  			this.#startupServers.add(".mcp.json");
  			options?.onStatus?.({ type: "failed", serverName: ".mcp.json", error: message });
-@@ -929,8 +945,10 @@ export class MCPManager implements MCPManagerApi {
+@@ -934,8 +950,10 @@ export class MCPManager implements MCPManagerApi {
  			throw error;
  		}
  		const { configs, exaApiKeys, sources } = loadedConfigs;
@@ -609,7 +619,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			sources,
  			options?.onStatus,
  			options?.startupTimeoutMs,
-@@ -942,19 +960,20 @@ export class MCPManager implements MCPManagerApi {
+@@ -947,19 +965,20 @@ export class MCPManager implements MCPManagerApi {
  
  	/**
  	 * `configs` plus every mount not connected now, so mounts outlive `/mcp reload`. A mount whose
@@ -632,18 +642,22 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			merged[name] = mount.config;
  		}
  		return merged;
-@@ -962,7 +981,9 @@ export class MCPManager implements MCPManagerApi {
- 
- 	/** Load configs and remember which servers built-in transforms dropped. */
+@@ -972,11 +991,14 @@ export class MCPManager implements MCPManagerApi {
+ 	 * can fold an Exa server away and lose its key.
+ 	 */
  	async #discoverConfigs(options: LoadMCPConfigsOptions): Promise<LoadMCPConfigsResult> {
--		const loaded = await this.loadConfigs(this.cwd, options);
 +		const signal = this.#connectAbort.signal;
-+		const loaded = await this.loadConfigs(this.cwd, { ...options, includeDisabled: true });
+ 		// The session's own credentials, as the OAuth lookups below use them.
+ 		const loaded = await this.loadConfigs(this.cwd, {
+ 			...options,
++			includeDisabled: true,
+ 			authStorage: this.#authStorage ?? undefined,
+ 		});
 +		signal.throwIfAborted();
+ 		applyExaApiKeyEnv(loaded.exaApiKeys);
  		this.#builtinDrops.clear();
  		const dropped = loaded.dropped ?? {};
- 		for (const name in dropped) {
-@@ -1079,6 +1100,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -1096,6 +1118,7 @@ export class MCPManager implements MCPManagerApi {
  	 * Interactive enable (`/mcp enable`, `/extensions`) can pass a single
  	 * `{ [name]: config }` without wiping the rest of the registry.
  	 * `startup` claims each connect it starts for the session's startup (see {@link MCPDiscoverOptions.startup}).
@@ -651,7 +665,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	 */
  	async connectServers(
  		configs: Record<string, MCPServerConfig>,
-@@ -1086,6 +1108,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -1103,6 +1126,7 @@ export class MCPManager implements MCPManagerApi {
  		onStatus?: (event: McpConnectionStatusEvent) => void,
  		startupTimeoutMs?: number,
  		startup?: boolean,
@@ -659,7 +673,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	): Promise<MCPLoadResult> {
  		const notify = (event: McpConnectionStatusEvent) => {
  			event = this.#withLoginWarning(event);
-@@ -1111,7 +1134,6 @@ export class MCPManager implements MCPManagerApi {
+@@ -1128,7 +1152,6 @@ export class MCPManager implements MCPManagerApi {
  		const connectionTasks: ConnectionTask[] = [];
  
  		for (const [name, config] of Object.entries(configs)) {
@@ -667,7 +681,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			// Connecting a server by name (`/mcp enable`) ends its built-in drop.
  			this.#builtinDrops.delete(name);
  			if (sources[name]) {
-@@ -1122,6 +1144,18 @@ export class MCPManager implements MCPManagerApi {
+@@ -1139,6 +1162,18 @@ export class MCPManager implements MCPManagerApi {
  				}
  			}
  
@@ -686,7 +700,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			// Skip if already connected
  			if (this.#connections.has(name)) {
  				connectedServers.add(name);
-@@ -1137,6 +1171,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -1154,6 +1189,7 @@ export class MCPManager implements MCPManagerApi {
  			}
  
  			statusServerNames.push(name);
@@ -694,7 +708,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  
  			// Validate config
  			const validationErrors = validateServerConfig(name, config);
-@@ -1148,16 +1183,13 @@ export class MCPManager implements MCPManagerApi {
+@@ -1165,16 +1201,13 @@ export class MCPManager implements MCPManagerApi {
  				continue;
  			}
  
@@ -712,7 +726,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			})().then(
  				async connection => {
  					// Store original config (without resolved tokens) to keep
-@@ -1167,9 +1199,9 @@ export class MCPManager implements MCPManagerApi {
+@@ -1184,9 +1217,9 @@ export class MCPManager implements MCPManagerApi {
  						connection._source = sources[name];
  					}
  
@@ -725,7 +739,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  						throw new Error(`Server "${name}" was disconnected during initial connection`);
  					}
  
-@@ -1192,16 +1224,15 @@ export class MCPManager implements MCPManagerApi {
+@@ -1209,16 +1242,15 @@ export class MCPManager implements MCPManagerApi {
  
  			const toolsPromise = connectionPromise.then(async connection => {
  				try {
@@ -749,7 +763,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  					throw error;
  				}
  			});
-@@ -1220,7 +1251,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -1237,7 +1269,7 @@ export class MCPManager implements MCPManagerApi {
  			let published = false;
  			const startupUpdate = toolsPromise
  				.then(async ({ connection, serverTools }) => {
@@ -758,7 +772,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  					this.#pendingToolLoads.delete(name);
  					this.#publishServerTools(name, connection, serverTools);
  					published = true;
-@@ -1230,6 +1261,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -1247,6 +1279,7 @@ export class MCPManager implements MCPManagerApi {
  					} catch (error) {
  						logger.warn("MCP owner tools-changed notification failed", { path: `mcp:${name}`, error });
  					}
@@ -766,7 +780,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  					try {
  						notify({ type: "connected", serverName: name });
  					} catch (error) {
-@@ -1253,7 +1285,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -1270,7 +1303,7 @@ export class MCPManager implements MCPManagerApi {
  					if (allowBackgroundLogging && !reportedErrors.has(name)) {
  						logger.error("MCP tool load failed", { path: `mcp:${name}`, error: message });
  					}
@@ -775,7 +789,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  						notify({ type: "reconnecting", serverName: name });
  						const stopForwarding = onStatus
  							? this.addConnectionStatusListener(event => {
-@@ -1310,6 +1342,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -1327,6 +1360,7 @@ export class MCPManager implements MCPManagerApi {
  			for (const task of connectionTasks) {
  				const { name } = task;
  				if (task.tracked.status === "fulfilled") {
@@ -783,7 +797,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  					const value = task.tracked.value;
  					if (!value) continue;
  					const { connection, serverTools } = value;
-@@ -1489,7 +1522,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -1506,7 +1540,7 @@ export class MCPManager implements MCPManagerApi {
  		// anyway. Skipping the await in that case preserves arrival order
  		// across concurrently-dispatched notifications (an awaited refresh,
  		// even a no-op, yields a microtask that lets later frames overtake).
@@ -792,7 +806,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		let refreshPromise: Promise<void> | undefined;
  		switch (method) {
  			case MCPNotificationMethods.TOOLS_LIST_CHANGED:
-@@ -1526,6 +1559,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -1543,6 +1577,7 @@ export class MCPManager implements MCPManagerApi {
  		// on `tools/list_changed` could hit stale `getTools()`).
  		if (refreshPromise) {
  			await refreshPromise;
@@ -800,7 +814,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		}
  
  		// Buffer for late-attaching subscribers when no listener exists yet.
-@@ -1674,7 +1708,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -1691,7 +1726,7 @@ export class MCPManager implements MCPManagerApi {
  	 * can recover a discovered server's config without re-reading config files.
  	 */
  	getServerConfig(name: string): MCPServerConfig | undefined {
@@ -809,7 +823,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	}
  
  	/**
-@@ -1699,6 +1733,107 @@ export class MCPManager implements MCPManagerApi {
+@@ -1716,6 +1751,107 @@ export class MCPManager implements MCPManagerApi {
  		return this.#pendingReconnections.get(name);
  	}
  
@@ -917,7 +931,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	/**
  	 * Wait for a connection to complete (or fail).
  	 */
-@@ -1767,12 +1902,11 @@ export class MCPManager implements MCPManagerApi {
+@@ -1784,12 +1920,11 @@ export class MCPManager implements MCPManagerApi {
  		return Array.from(this.#connections.keys());
  	}
  
@@ -932,7 +946,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  				...this.#sources.keys(),
  				...this.#connections.keys(),
  				...this.#pendingConnections.keys(),
-@@ -1793,8 +1927,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -1810,8 +1945,7 @@ export class MCPManager implements MCPManagerApi {
  	}
  
  	listServers(): MCPServerSummary[] {
@@ -942,7 +956,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
  			.map(name => this.#summarize(name));
  	}
-@@ -1817,13 +1950,16 @@ export class MCPManager implements MCPManagerApi {
+@@ -1834,13 +1968,16 @@ export class MCPManager implements MCPManagerApi {
  	}
  
  	#summarize(name: string): MCPServerSummary {
@@ -960,7 +974,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			// `#tools` is kept sorted by name.
  			tools: this.#tools.filter(tool => tool.mcpServerName === name).map(tool => tool.name),
  		};
-@@ -1850,8 +1986,13 @@ export class MCPManager implements MCPManagerApi {
+@@ -1867,8 +2004,13 @@ export class MCPManager implements MCPManagerApi {
  		// The lookup awaited: a discovery or another mount may have claimed the name since.
  		this.#assertMountable(name, activate, replace);
  
@@ -976,7 +990,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		this.#mounts.set(name, mount);
  		let dropping: Promise<void> | undefined;
  		const drop = (): Promise<void> => {
-@@ -1863,6 +2004,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -1880,6 +2022,7 @@ export class MCPManager implements MCPManagerApi {
  		try {
  			if (replacing) await this.#teardownServer(name);
  			if (this.#mounts.get(name) !== mount) throw new Error(`MCP mount "${name}" was replaced while connecting`);
@@ -984,7 +998,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			signal?.throwIfAborted();
  			if (activate) this.#builtinDrops.delete(name);
  			await this.#connectMount(name, mount);
-@@ -1909,8 +2051,9 @@ export class MCPManager implements MCPManagerApi {
+@@ -1926,8 +2069,9 @@ export class MCPManager implements MCPManagerApi {
  			return;
  		}
  		if (!this.#isKnown(name)) return;
@@ -996,7 +1010,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		}
  		throw new Error(`"${name}" is a configured MCP server`);
  	}
-@@ -1941,16 +2084,17 @@ export class MCPManager implements MCPManagerApi {
+@@ -1958,16 +2102,17 @@ export class MCPManager implements MCPManagerApi {
  	 */
  	async #connectMount(name: string, mount: MountedServer): Promise<void> {
  		this.#serverConfigs.set(name, mount.config);
@@ -1018,7 +1032,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  				const message = error instanceof Error ? error.message : String(error);
  				this.#emitConnectionStatus({ type: "failed", serverName: name, error: message });
  			}
-@@ -1965,9 +2109,14 @@ export class MCPManager implements MCPManagerApi {
+@@ -1982,9 +2127,14 @@ export class MCPManager implements MCPManagerApi {
  
  	/** Forget mount `name` and tear its server down. */
  	#forgetMount(name: string): Promise<void> {
@@ -1034,7 +1048,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	}
  
  	/**
-@@ -2002,13 +2151,26 @@ export class MCPManager implements MCPManagerApi {
+@@ -2019,13 +2169,26 @@ export class MCPManager implements MCPManagerApi {
  	/**
  	 * Disconnect from a specific server; a mounted one is forgotten too.
  	 */
@@ -1042,6 +1056,10 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
 +	disconnectServer(name: string, options?: { disabled: boolean }): Promise<void> {
  		if (this.#mounts.has(name)) return this.#forgetMount(name);
 -		return this.#teardownServer(name);
+-	}
+-
+-	/** Disconnect `name` and drop everything known about its connection; a mount record stays. */
+-	async #teardownServer(name: string): Promise<void> {
 +		const config = options?.disabled && this.#serverConfigs.get(name);
 +		if (!config) return this.#teardownServer(name);
 +		this.#serverLifecycle.delete(name);
@@ -1054,10 +1072,8 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
 +		const config = this.#serverConfigs.get(name);
 +		if (!config || !isSessionOwned(config)) return;
 +		return this.#pendingToolLoads.get(name) ?? this.#pendingReconnections.get(name);
- 	}
- 
--	/** Disconnect `name` and drop everything known about its connection; a mount record stays. */
--	async #teardownServer(name: string): Promise<void> {
++	}
++
 +	/** Disconnect `name`, optionally retaining its config for a later start; any mount record stays */
 +	async #teardownServer(name: string, retainConfig = false): Promise<void> {
 +		const pending = this.#pendingShutdown(name);
@@ -1065,7 +1081,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		this.#startupServers.delete(name);
  		this.#startupFailures.delete(name);
  		this.#startupUpdates.delete(name);
-@@ -2016,10 +2178,16 @@ export class MCPManager implements MCPManagerApi {
+@@ -2033,10 +2196,16 @@ export class MCPManager implements MCPManagerApi {
  		this.#pendingConnections.delete(name);
  		this.#pendingToolLoads.delete(name);
  		this.#pendingReconnections.delete(name);
@@ -1084,7 +1100,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		this.#ready.delete(name);
  		// A connect still in flight holds a unit lease; nothing else would ever give it back.
  		this.#serverScopes.get(name)?.controller.abort();
-@@ -2037,20 +2205,22 @@ export class MCPManager implements MCPManagerApi {
+@@ -2054,20 +2223,22 @@ export class MCPManager implements MCPManagerApi {
  		}
  		this.#subscribedResources.delete(name);
  
@@ -1113,7 +1129,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	}
  
  	/**
-@@ -2063,10 +2233,21 @@ export class MCPManager implements MCPManagerApi {
+@@ -2080,10 +2251,21 @@ export class MCPManager implements MCPManagerApi {
  		// keep its unit lease until its own timeout, or forever.
  		this.#epoch++;
  		this.#connectAbort.abort();
@@ -1137,7 +1153,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		await Promise.allSettled(promises);
  		for (const [name, promise] of pendingConnections) {
  			if (this.#pendingConnections.get(name) === promise) this.#pendingConnections.delete(name);
-@@ -2099,6 +2280,8 @@ export class MCPManager implements MCPManagerApi {
+@@ -2116,6 +2298,8 @@ export class MCPManager implements MCPManagerApi {
  		this.#ready.clear();
  		this.#serverScopes.clear();
  		this.#pendingReloads.clear();
@@ -1146,7 +1162,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  	}
  
  	/**
-@@ -2125,6 +2308,8 @@ export class MCPManager implements MCPManagerApi {
+@@ -2142,6 +2326,8 @@ export class MCPManager implements MCPManagerApi {
  		name: string,
  		options?: MCPReconnectOptions & { manual?: boolean },
  	): Promise<MCPServerConnection | null> {
@@ -1155,7 +1171,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		const pending = this.#pendingReconnections.get(name);
  		if (pending) return pending;
  		const attempt = this.#doReconnect(name, options ?? {});
-@@ -2147,6 +2332,12 @@ export class MCPManager implements MCPManagerApi {
+@@ -2164,6 +2350,12 @@ export class MCPManager implements MCPManagerApi {
  			this.#emitConnectionStatus({ type: "disconnected", serverName: name });
  			return null;
  		}
@@ -1168,7 +1184,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  
  		const reconnectEpoch = this.#epoch;
  		const initialConfig = config;
-@@ -2163,13 +2354,14 @@ export class MCPManager implements MCPManagerApi {
+@@ -2180,13 +2372,14 @@ export class MCPManager implements MCPManagerApi {
  			}
  			let refreshedConfig: MCPServerConfig | null | undefined;
  			let authError: unknown;
@@ -1185,7 +1201,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  				this.#emitDisconnectedIfIdle(name);
  				return null;
  			}
-@@ -2209,13 +2401,15 @@ export class MCPManager implements MCPManagerApi {
+@@ -2226,13 +2419,15 @@ export class MCPManager implements MCPManagerApi {
  				await this.#relinkServer(name, connection, config, options);
  				live = connection;
  			} else {
@@ -1203,7 +1219,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  				logger.debug("MCP reconnect aborted after configuration changed", {
  					path: `mcp:${name}`,
  					storedEpoch: reconnectEpoch,
-@@ -2246,13 +2440,14 @@ export class MCPManager implements MCPManagerApi {
+@@ -2263,13 +2458,14 @@ export class MCPManager implements MCPManagerApi {
  		const resolvedConfig = await this.#resolveConnectConfig(name, config, signal);
  		// The config may have gained or lost refreshable credentials since the link was wired (`/mcp reauth`, or a
  		// login another process stored, which only the poll in the resolution above makes visible).
@@ -1220,7 +1236,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			await link.retarget(spec, signal);
  		} else if (options.manual || (options.staleSession && link.status?.era === "legacy")) {
  			await link.restart();
-@@ -2274,6 +2469,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -2291,6 +2487,7 @@ export class MCPManager implements MCPManagerApi {
  		this.#ready.delete(name);
  		await discoverServer(connection, { signal });
  		const serverTools = await listTools(connection, { signal });
@@ -1228,7 +1244,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		if (this.#connections.get(name) !== connection) return { catalog: Promise.resolve() };
  		this.#publishServerTools(name, connection, serverTools);
  		this.#notifyOwnerToolsChanged().catch(error => logger.debug("MCP tools-changed handler failed", { error }));
-@@ -2329,24 +2525,30 @@ export class MCPManager implements MCPManagerApi {
+@@ -2346,24 +2543,30 @@ export class MCPManager implements MCPManagerApi {
  		config: MCPServerConfig,
  		resolvedConfig: MCPServerConfig,
  		scope: ServerScope,
@@ -1264,7 +1280,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		});
  	}
  
-@@ -2377,7 +2579,9 @@ export class MCPManager implements MCPManagerApi {
+@@ -2394,7 +2597,9 @@ export class MCPManager implements MCPManagerApi {
  			.then(
  				loaded => {
  					catalog = loaded.catalog;
@@ -1275,7 +1291,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  				},
  				error => {
  					if (signal.aborted || this.#connections.get(name) !== connection) return;
-@@ -2396,6 +2600,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -2413,6 +2618,7 @@ export class MCPManager implements MCPManagerApi {
  	/** Wire a stored connection's link: one reconnect when the link cannot re-attach by itself. */
  	#wireLink(name: string, connection: HostedMCPConnection): void {
  		connection.transport.onClose = () => {
@@ -1283,7 +1299,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			this.#ready.delete(name);
  			if (this.#pendingReconnections.has(name)) return;
  			logger.debug("MCP host link lost, triggering reconnect", { path: `mcp:${name}` });
-@@ -2409,10 +2614,8 @@ export class MCPManager implements MCPManagerApi {
+@@ -2426,10 +2632,8 @@ export class MCPManager implements MCPManagerApi {
  		name: string,
  		config: MCPServerConfig,
  		source: SourceMeta | undefined,
@@ -1295,7 +1311,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		const resolvedConfig = await this.#resolveConnectConfig(name, config, scope.signal);
  		const connection = await this.#connect(name, config, resolvedConfig, scope);
  
-@@ -2421,9 +2624,9 @@ export class MCPManager implements MCPManagerApi {
+@@ -2438,9 +2642,9 @@ export class MCPManager implements MCPManagerApi {
  
  		// Bail out if the server was disconnected or the manager was reset
  		// while we were connecting (e.g. /mcp reload called disconnectAll).
@@ -1308,7 +1324,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			throw new Error(`Server "${name}" was disconnected during reconnection`);
  		}
  
-@@ -2431,15 +2634,15 @@ export class MCPManager implements MCPManagerApi {
+@@ -2448,15 +2652,15 @@ export class MCPManager implements MCPManagerApi {
  		this.#wireLink(name, connection);
  		try {
  			const serverTools = await listTools(connection, { signal: scope.signal });
@@ -1328,7 +1344,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			throw error;
  		}
  	}
-@@ -2459,7 +2662,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -2476,7 +2680,7 @@ export class MCPManager implements MCPManagerApi {
  			}
  		}
  
@@ -1337,7 +1353,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			try {
  				await this.refreshServerPrompts(name);
  			} catch (error) {
-@@ -2497,7 +2700,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -2514,7 +2718,7 @@ export class MCPManager implements MCPManagerApi {
  						failure = error;
  						failed = true;
  					}
@@ -1346,7 +1362,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  				if (failed) throw failure;
  			} finally {
  				if (this.#toolRefreshes.get(name) === entry) this.#toolRefreshes.delete(name);
-@@ -2522,9 +2725,10 @@ export class MCPManager implements MCPManagerApi {
+@@ -2539,9 +2743,10 @@ export class MCPManager implements MCPManagerApi {
  		try {
  			serverTools = await listTools(connection);
  		} catch (error) {
@@ -1358,7 +1374,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		const reconnect: MCPReconnect = options => this.reconnectServer(name, options);
  		const customTools = MCPTool.fromTools(connection, serverTools, reconnect, this.#observeToolCall(name));
  		if (callProvoked) this.#scopeAddedTools(name, customTools);
-@@ -2570,6 +2774,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -2587,6 +2792,7 @@ export class MCPManager implements MCPManagerApi {
  				});
  			}
  			if (resourcesResult.status === "rejected") throw resourcesResult.reason;
@@ -1366,7 +1382,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			const resources = resourcesResult.value;
  			if (this.#notificationsEnabled && connection.capabilities.resources?.subscribe) {
  				const newUris = new Set(resources.map(r => r.uri));
-@@ -2606,7 +2811,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -2623,7 +2829,7 @@ export class MCPManager implements MCPManagerApi {
  					if (action === "ignore") {
  						return;
  					}
@@ -1375,7 +1391,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  				} catch (error) {
  					logger.debug("Failed to re-subscribe to MCP resources", { path: `mcp:${name}`, error });
  				}
-@@ -2615,7 +2820,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -2632,7 +2838,7 @@ export class MCPManager implements MCPManagerApi {
  
  		const promise = doRefresh()
  			.then(() => {
@@ -1384,7 +1400,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  			})
  			.finally(() => {
  				const pending = this.#pendingResourceRefresh.get(name);
-@@ -2665,6 +2870,7 @@ export class MCPManager implements MCPManagerApi {
+@@ -2682,6 +2888,7 @@ export class MCPManager implements MCPManagerApi {
  
  		connection.prompts = undefined;
  		await listPrompts(connection);
@@ -1392,7 +1408,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  
  		this.#onPromptsChanged?.(name);
  		this.#emitCatalogChange({ serverName: name, kind: "prompts" });
-@@ -2759,7 +2965,11 @@ export class MCPManager implements MCPManagerApi {
+@@ -2776,7 +2983,11 @@ export class MCPManager implements MCPManagerApi {
  	 * again, and the link retries on the server those headers name. Undefined
  	 * for servers with neither, which keep the plain auth error.
  	 */
@@ -1405,7 +1421,7 @@ diff --git a/packages/coding-agent/src/mcp/manager.ts b/packages/coding-agent/sr
  		if (config.type !== "http" && config.type !== "sse") return undefined;
  		// A skipped login keeps the hook even once its row is cleared, so a refusal reports the login as needing renewal.
  		if (
-@@ -2771,7 +2981,8 @@ export class MCPManager implements MCPManagerApi {
+@@ -2788,7 +2999,8 @@ export class MCPManager implements MCPManagerApi {
  		}
  		return async () => {
  			invalidateCommandValues(config);
@@ -1485,7 +1501,7 @@ diff --git a/packages/coding-agent/src/modes/components/extensions/mcp-runtime.t
  		await session?.refreshMCPTools(manager.getTools());
  		return;
  	}
-@@ -60,6 +63,6 @@ export async function applyMcpToggleRuntime(options: ApplyMcpToggleRuntimeOption
+@@ -61,6 +64,6 @@ export async function applyMcpToggleRuntime(options: ApplyMcpToggleRuntimeOption
  		return;
  	}
  	const source = sources[name];
@@ -1496,7 +1512,7 @@ diff --git a/packages/coding-agent/src/modes/components/extensions/mcp-runtime.t
 diff --git a/packages/coding-agent/src/modes/controllers/mcp-command-controller.ts b/packages/coding-agent/src/modes/controllers/mcp-command-controller.ts
 --- a/packages/coding-agent/src/modes/controllers/mcp-command-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/mcp-command-controller.ts
-@@ -600,7 +600,7 @@ export class MCPCommandController {
+@@ -601,7 +601,7 @@ export class MCPCommandController {
  	async #syncManagerConnection(name: string, config: MCPServerConfig): Promise<void> {
  		const manager = this.#ctx.mcpManager;
  		if (!manager || manager.getConnectionStatus(name) !== "disconnected") return;
@@ -1505,7 +1521,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/mcp-command-controller.
  		if (manager.getConnectionStatus(name) === "connected") {
  			await this.#ctx.session.refreshMCPTools(manager.getTools());
  		}
-@@ -948,7 +948,7 @@ export class MCPCommandController {
+@@ -949,7 +949,7 @@ export class MCPCommandController {
  				"",
  			]);
  		} else {
@@ -1514,7 +1530,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/mcp-command-controller.
  			await this.#ctx.session.refreshMCPTools(this.#ctx.mcpManager?.getTools() ?? []);
  			this.#note("muted", `${sym("status.disabled")} Disabled "${name}"${scopeSuffix}`);
  		}
-@@ -1088,7 +1088,14 @@ export class MCPCommandController {
+@@ -1093,7 +1093,14 @@ export class MCPCommandController {
  			return;
  		}
  		const source = sources[name];
@@ -1533,7 +1549,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/mcp-command-controller.
 diff --git a/packages/coding-agent/src/sdk.ts b/packages/coding-agent/src/sdk.ts
 --- a/packages/coding-agent/src/sdk.ts
 +++ b/packages/coding-agent/src/sdk.ts
-@@ -4354,6 +4354,18 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
+@@ -4402,6 +4402,18 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
  			}),
  			createAnnotationsAPI,
  		);
@@ -1552,7 +1568,7 @@ diff --git a/packages/coding-agent/src/sdk.ts b/packages/coding-agent/src/sdk.ts
  		// A dialog waits for the user, not the agent: the session lets the display sleep while one is open.
  		const trackUserWait: UserWaitTracker = dialog => (hasSession ? session.waitForUser(dialog) : dialog());
  		extensionRunner.setUserWaitTracker(trackUserWait);
-@@ -6278,6 +6290,7 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
+@@ -6411,6 +6423,7 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
  				hostMcpServerInstructions = source;
  			},
  			disconnectOwnedMcpManager: ownedMcpManager ? () => ownedMcpManager.disconnectAll() : undefined,
@@ -1560,7 +1576,7 @@ diff --git a/packages/coding-agent/src/sdk.ts b/packages/coding-agent/src/sdk.ts
  			reloadOwnedMcpServers,
  			ttsrManager,
  			secrets,
-@@ -7158,15 +7171,8 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
+@@ -7288,15 +7301,8 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
  		//     Guarded only by `mcpManager` (see the second `if` below).
  		if (ownedMcpManager) {
  			const ownedManager = ownedMcpManager;
@@ -1581,7 +1597,7 @@ diff --git a/packages/coding-agent/src/sdk.ts b/packages/coding-agent/src/sdk.ts
 diff --git a/packages/coding-agent/src/session/agent-session-types.ts b/packages/coding-agent/src/session/agent-session-types.ts
 --- a/packages/coding-agent/src/session/agent-session-types.ts
 +++ b/packages/coding-agent/src/session/agent-session-types.ts
-@@ -495,6 +495,8 @@ export interface AgentSessionConfig {
+@@ -504,6 +504,8 @@ export interface AgentSessionConfig {
  	advisorConfigDir?: string;
  	/** Disconnect the MCP manager owned by this session during disposal. */
  	disconnectOwnedMcpManager?: () => Promise<void>;
@@ -1593,7 +1609,7 @@ diff --git a/packages/coding-agent/src/session/agent-session-types.ts b/packages
 diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/coding-agent/src/session/agent-session.ts
 --- a/packages/coding-agent/src/session/agent-session.ts
 +++ b/packages/coding-agent/src/session/agent-session.ts
-@@ -1420,6 +1420,8 @@ export class AgentSession implements SettingsScope, AgentViewSession {
+@@ -1460,6 +1460,8 @@ export class AgentSession implements SettingsScope, AgentViewSession {
  	/** Settles when the open run ends or is abandoned; see {@link waitForRunEnd}. */
  	#runEnded: PromiseWithResolvers<void> | undefined;
  	#runCheckScheduled = false;
@@ -1602,7 +1618,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  	/** In-flight settle-callback flushes; the stranded-message drain after each may still start a loop. */
  	#settleCallbackFlushes = 0;
  	#commandMetadataChangedListeners: CommandMetadataChangedListener[] = [];
-@@ -1735,6 +1737,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
+@@ -1793,6 +1795,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
  	readonly #sideTools: AdvisorToolFactory | undefined;
  	readonly #sideToolContext: AgentSessionConfig["sideGetToolContext"];
  	#disconnectOwnedMcpManager: (() => Promise<void>) | undefined;
@@ -1610,7 +1626,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  	#reloadOwnedMcpServers: (() => Promise<MCPLoadResult | undefined>) | undefined;
  	#projectScopeRefresher: (() => Promise<void>) | undefined;
  	#projectScopeRefresh: Promise<void> = Promise.resolve();
-@@ -2456,7 +2459,9 @@ export class AgentSession implements SettingsScope, AgentViewSession {
+@@ -2514,7 +2517,9 @@ export class AgentSession implements SettingsScope, AgentViewSession {
  		// advertise one yield schema while the runtime enforces the other, so join
  		// the transition before building the turn from a consistent contract.
  		void this.whenWorkPoolYieldSettled()
@@ -1621,7 +1637,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  				// Synchronous ownership check, atomic with the dispatch below:
  				// agent.prompt() claims streaming with no await in between, and the
  				// yield contract above mutates synchronously, so no install can
-@@ -3241,6 +3246,8 @@ export class AgentSession implements SettingsScope, AgentViewSession {
+@@ -3314,6 +3319,8 @@ export class AgentSession implements SettingsScope, AgentViewSession {
  			// either settles, so an async result cannot inject a prompt ahead of it.
  			isStreaming: () => this.isStreaming || this.isSessionTransitioning || this.#pendingAgentContinueCount > 0,
  			injectIdle: async delivered => {
@@ -1630,7 +1646,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  				const first = delivered[0];
  				if (!first) return;
  				const messages = this.#withPreludeGuide(delivered);
-@@ -3448,6 +3455,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
+@@ -3522,6 +3529,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
  		});
  		this.#sessionToolsHost = sessionToolsHost;
  		this.#disconnectOwnedMcpManager = config.disconnectOwnedMcpManager;
@@ -1638,7 +1654,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  		this.#reloadOwnedMcpServers = config.reloadOwnedMcpServers;
  		const ttsrHost: TtsrCoordinatorHost = {
  			agent: this.agent,
-@@ -4864,6 +4872,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
+@@ -4941,6 +4949,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
  		while (this.#projectMoveInput) await this.#projectMoveInput.promise;
  		this.#admittedSubmissionCount++;
  		try {
@@ -1646,7 +1662,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  			if (this.hasPendingDeferredExtensions) await this.loadDeferredExtensions();
  			return await this.#inLogContext(work);
  		} finally {
-@@ -6988,6 +6997,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
+@@ -7028,6 +7037,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
  		onStart?: () => void,
  	): Promise<AgentContinueOutcome> {
  		try {
@@ -1654,7 +1670,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  			// During an automatic-retry saga the primary model's selector cooldown
  			// can expire while a chain-tail fallback is still mid-backoff. Restoring
  			// the primary then would reset the retry budget and re-enter a model
-@@ -7568,6 +7578,26 @@ export class AgentSession implements SettingsScope, AgentViewSession {
+@@ -7613,6 +7623,26 @@ export class AgentSession implements SettingsScope, AgentViewSession {
  			return;
  		}
  		const end = this.#loopEnd;
@@ -1681,7 +1697,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  		this.#closeRun();
  		void this.#emitSessionEvent(end.event).catch(error =>
  			logger.warn("agent_end session event emission failed", { error: String(error) }),
-@@ -8839,7 +8869,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
+@@ -8930,7 +8960,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
  		try {
  			await withTimeout(
  				this.#disconnectOwnedMcpManager(),
@@ -1690,7 +1706,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  				"Timed out disconnecting owned MCP manager during dispose",
  			);
  		} catch (error) {
-@@ -8885,6 +8915,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
+@@ -8976,6 +9006,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
  
  	async #doDispose(options: AgentSessionDisposeOptions = {}): Promise<void> {
  		this.beginDispose();
@@ -1698,7 +1714,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  		// Stop cache warming before the drain windows below: an armed tick firing
  		// mid-dispose would issue a paid warm request and persist usage into the
  		// closing session writer.
-@@ -12208,6 +12239,10 @@ export class AgentSession implements SettingsScope, AgentViewSession {
+@@ -12328,6 +12359,10 @@ export class AgentSession implements SettingsScope, AgentViewSession {
  		const setupAbort = new AbortController();
  		this.#promptSetupAbortController = setupAbort;
  		try {
@@ -1709,7 +1725,7 @@ diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/codin
  			options?.onPromptAdmitted?.();
  			await this.#recovery.maybeRestoreRetryFallbackPrimary(setupAbort.signal);
  			// Auto-prewalk: return from the previous task's handoff before the usage preflight checks the model,
-@@ -13590,6 +13625,8 @@ export class AgentSession implements SettingsScope, AgentViewSession {
+@@ -13726,6 +13761,8 @@ export class AgentSession implements SettingsScope, AgentViewSession {
  		let turnError: unknown;
  		let observation: TurnObservation | undefined;
  		try {

@@ -188,7 +188,7 @@ diff --git a/packages/tui/src/theme/runtime.ts b/packages/tui/src/theme/runtime.
 diff --git a/packages/coding-agent/src/ui/styles/tools/edit.ts b/packages/coding-agent/src/ui/styles/tools/edit.ts
 --- a/packages/coding-agent/src/ui/styles/tools/edit.ts
 +++ b/packages/coding-agent/src/ui/styles/tools/edit.ts
-@@ -413,4 +413,5 @@
+@@ -414,4 +414,5 @@
  				card.footer ? theme.fg("dim", card.footer) : undefined,
  				border,
 +				false,

@@ -1,7 +1,7 @@
 diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 --- a/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 +++ b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
-@@ -1897,6 +1897,10 @@
+@@ -1962,6 +1962,10 @@
  		}
  
  		get formDialog(): ExtensionUIContext["formDialog"] {

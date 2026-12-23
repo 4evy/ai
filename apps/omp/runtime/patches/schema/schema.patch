@@ -237,7 +237,7 @@ diff --git a/packages/coding-agent/src/exec/tool-cli.ts b/packages/coding-agent/
 diff --git a/packages/ai/src/utils/schema/json-schema-validator.ts b/packages/ai/src/utils/schema/json-schema-validator.ts
 --- a/packages/ai/src/utils/schema/json-schema-validator.ts
 +++ b/packages/ai/src/utils/schema/json-schema-validator.ts
-@@ -166,14 +166,15 @@
+@@ -167,14 +167,15 @@
  	return types;
  }
  

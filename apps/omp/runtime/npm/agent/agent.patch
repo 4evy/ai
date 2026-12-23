@@ -81,7 +81,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
  import type { AsyncJobSnapshot, SendUserMessageOptions } from "../../session/agent-session.js";
  import type { ExtensionAgentAccess } from "./agent-run.js";
  import type { EphemeralTurnOptions, EphemeralTurnResult } from "../../session/agent-session-types.js";
-@@ -363,6 +365,8 @@
+@@ -364,6 +366,8 @@
      pasteToEditor(text: string): void;
      /** Get the current text from the core input editor. */
      getEditorText(): string;
@@ -90,7 +90,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
      /** Show a multi-line editor for text editing. */
      editor(title: string, prefill?: string, dialogOptions?: ExtensionUIDialogOptions, editorOptions?: {
          promptStyle?: boolean;
-@@ -791,6 +795,8 @@
+@@ -792,6 +796,8 @@
      sessionManager: ReadonlySessionManager;
      /** Model registry for API key resolution */
      modelRegistry: ModelRegistry;
@@ -99,7 +99,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
      /** Calling session's `local://` root mapping for external tool bridges. */
      localProtocolOptions?: LocalProtocolOptions;
      /** Current model (may be undefined) */
-@@ -1081,6 +1087,8 @@
+@@ -1082,6 +1088,8 @@
      execute(toolCallId: string, params: Static<TParams>, signal: AbortSignal | undefined, onUpdate: AgentToolUpdateCallback<TDetails> | undefined, ctx: ExtensionContext): Promise<AgentToolResult<TDetails>>;
      /** Called on session lifecycle events - use to reconstruct state or cleanup resources */
      onSession?: (event: ToolSessionEvent, ctx: ExtensionContext) => void | Promise<void>;
@@ -108,7 +108,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
      /**
       * Custom rendering for tool call display: pi-tui nodes (drawn in the terminal and in Tern) or a
       * rows object (drawn in the terminal; Tern shows the generic tool card). `undefined` draws
-@@ -1971,9 +1979,14 @@
+@@ -1972,9 +1980,14 @@
      setActiveTools(toolNames: string[]): Promise<void>;
      /** Get available slash commands in the current session. */
      getCommands(): SlashCommandInfo[];
@@ -125,7 +125,7 @@ diff --git a/dist/types/extensibility/extensions/types.d.ts b/dist/types/extensi
       * Get current thinking level.
       * Returns `undefined` when the active model has no concrete effort to report
       * (e.g. a model limited to off/auto with `auto` selected), or before a session model is initialized.
-@@ -2192,7 +2205,7 @@
+@@ -2203,7 +2216,7 @@
  export type GetAllToolsHandler = () => ToolInfo[];
  export type GetCommandsHandler = () => SlashCommandInfo[];
  export type SetActiveToolsHandler = (toolNames: string[]) => Promise<void>;
@@ -149,13 +149,13 @@ diff --git a/dist/types/mcp/client.d.ts b/dist/types/mcp/client.d.ts
 diff --git a/dist/types/mcp/config.d.ts b/dist/types/mcp/config.d.ts
 --- a/dist/types/mcp/config.d.ts
 +++ b/dist/types/mcp/config.d.ts
-@@ -10,6 +10,8 @@
+@@ -12,6 +12,8 @@
  export interface LoadMCPConfigsOptions {
      /** Whether to load project-level config (default: true) */
      enableProjectConfig?: boolean;
 +    /** Retain disabled definitions for the manager's status and activation controls */
 +    includeDisabled?: boolean;
-     /** Whether to filter out Exa MCP servers (default: true) */
+     /** Whether to filter out Exa MCP servers the session's native Exa search already covers (default: true) */
      filterExa?: boolean;
      /** Whether to filter out browser MCP servers when the built-in browser capability is enabled (default: false) */
 diff --git a/dist/types/mcp/host/contract.d.ts b/dist/types/mcp/host/contract.d.ts
@@ -170,16 +170,16 @@ diff --git a/dist/types/mcp/host/contract.d.ts b/dist/types/mcp/host/contract.d.
      command: string;
      args: string[];
      /** Absolute working directory. */
-@@ -232,6 +234,8 @@
+@@ -233,6 +235,8 @@
      name: string;
-     /** Owner of a handshake-era unit: one id per MCP manager, the same on every re-attach. */
+     /** Owner of a handshake-era remote unit: one id per MCP manager, the same on every re-attach. */
      instance: string;
 +    /** This upstream belongs to one manager even in the modern protocol era */
 +    sessionOwned?: boolean;
      /** Linger of an unleased modern unit, in milliseconds. */
      idleMs: number;
  }
-@@ -239,7 +243,7 @@
+@@ -240,7 +244,7 @@
  export interface McpAttachment {
      tunnel: McpTunnel;
      /** Drop the unit lease; the unit stops once nothing else holds it. Idempotent. */
@@ -203,7 +203,7 @@ diff --git a/dist/types/mcp/link.d.ts b/dist/types/mcp/link.d.ts
 diff --git a/dist/types/mcp/manager.d.ts b/dist/types/mcp/manager.d.ts
 --- a/dist/types/mcp/manager.d.ts
 +++ b/dist/types/mcp/manager.d.ts
-@@ -163,6 +163,8 @@
+@@ -166,6 +166,8 @@
      addNotificationListener(listener: (serverName: string, method: string, params: unknown) => void): () => void;
      /** Names of currently connected servers. */
      getConnectedServers(): string[];
@@ -212,7 +212,7 @@ diff --git a/dist/types/mcp/manager.d.ts b/dist/types/mcp/manager.d.ts
      /** Cached resources/templates of one server. */
      getServerResources(name: string): {
          resources: MCPResource[];
-@@ -192,7 +194,7 @@
+@@ -195,7 +197,7 @@
  /** Where a server in {@link MCPManagerApi.listServers} comes from. */
  export type MCPServerOrigin = "config" | "mounted";
  /** One server a manager knows: `o2ctl mcp list`, `/mcp list`. Plain data (crosses worker threads). */
@@ -221,7 +221,7 @@ diff --git a/dist/types/mcp/manager.d.ts b/dist/types/mcp/manager.d.ts
      name: string;
      origin: MCPServerOrigin;
      transport: "stdio" | "http" | "sse";
-@@ -388,8 +390,9 @@
+@@ -391,8 +393,9 @@
       * Interactive enable (`/mcp enable`, `/extensions`) can pass a single
       * `{ [name]: config }` without wiping the rest of the registry.
       * `startup` claims each connect it starts for the session's startup (see {@link MCPDiscoverOptions.startup}).
@@ -232,7 +232,7 @@ diff --git a/dist/types/mcp/manager.d.ts b/dist/types/mcp/manager.d.ts
      openToolScope(scope: MCPToolScope, seed?: MCPToolScope | null): boolean;
      closeToolScope(scope: MCPToolScope): MCPToolGrant[];
      grantToolScope(scope: MCPToolScope, tools: readonly MCPToolGrant[]): void;
-@@ -454,6 +457,10 @@
+@@ -457,6 +460,10 @@
       * starting a fresh one against the new definition.
       */
      updateServerConfig(name: string, config: MCPServerConfig): Promise<MCPServerConnection | null> | undefined;
@@ -243,7 +243,7 @@ diff --git a/dist/types/mcp/manager.d.ts b/dist/types/mcp/manager.d.ts
      /**
       * Wait for a connection to complete (or fail).
       */
-@@ -482,9 +489,7 @@
+@@ -485,9 +492,7 @@
       * Get all connected server names.
       */
      getConnectedServers(): string[];
@@ -254,7 +254,7 @@ diff --git a/dist/types/mcp/manager.d.ts b/dist/types/mcp/manager.d.ts
      getAllServerNames(): string[];
      listServers(): MCPServerSummary[];
      describeServer(name: string): MCPServerDetail | undefined;
-@@ -494,7 +499,9 @@
+@@ -497,7 +502,9 @@
      /**
       * Disconnect from a specific server; a mounted one is forgotten too.
       */
@@ -320,7 +320,7 @@ diff --git a/dist/types/modes/components/extensions/mcp-runtime.d.ts b/dist/type
 diff --git a/dist/types/session/agent-session-types.d.ts b/dist/types/session/agent-session-types.d.ts
 --- a/dist/types/session/agent-session-types.d.ts
 +++ b/dist/types/session/agent-session-types.d.ts
-@@ -463,6 +463,8 @@
+@@ -472,6 +472,8 @@
      advisorConfigDir?: string;
      /** Disconnect the MCP manager owned by this session during disposal. */
      disconnectOwnedMcpManager?: () => Promise<void>;
@@ -332,10 +332,10 @@ diff --git a/dist/types/session/agent-session-types.d.ts b/dist/types/session/ag
 diff --git a/dist/types/session/agent-session.d.ts b/dist/types/session/agent-session.d.ts
 --- a/dist/types/session/agent-session.d.ts
 +++ b/dist/types/session/agent-session.d.ts
-@@ -1629,6 +1629,8 @@
-     setModelTemporary(model: Model, thinkingLevel?: ConfiguredThinkingLevel, options?: {
-         ephemeral?: boolean;
-     }): Promise<void>;
+@@ -1648,6 +1648,8 @@
+     }>;
+     /** Selects a model for this session without updating persisted model settings. */
+     setModelTemporary(model: Model, thinkingLevel?: ConfiguredThinkingLevel, options?: TemporaryModelOptions): Promise<void>;
 +    /** An auxiliary extension selection belongs only to the requesting session */
 +    setEphemeralExtensionModel(model: Model): Promise<boolean>;
      /** Apply an agent URL change using the same session-only controls as the model and effort pickers. */
@@ -345,7 +345,7 @@ diff --git a/dist/types/session/model-controls.d.ts b/dist/types/session/model-c
 --- a/dist/types/session/model-controls.d.ts
 +++ b/dist/types/session/model-controls.d.ts
 @@ -111,6 +111,7 @@
-         ephemeral?: boolean;
+     setModelTemporary(model: Model, thinkingLevel?: ConfiguredThinkingLevel, options?: TemporaryModelOptions & {
          prewalk?: boolean;
          metadataResolved?: boolean;
 +        recordUsage?: boolean;
@@ -547,9 +547,10 @@ new file mode 100644
 diff --git a/dist/types/ui/tools/bash.d.ts b/dist/types/ui/tools/bash.d.ts
 --- a/dist/types/ui/tools/bash.d.ts
 +++ b/dist/types/ui/tools/bash.d.ts
-@@ -1,7 +1,8 @@
+@@ -1,8 +1,9 @@
  import type { OutputMeta } from "../../tools/output-meta-format.js";
  import { type BashAccess } from "../../tools/details/bash.js";
+ import type { FleetView } from "../fleet/types.js";
 -import type { ToolPresenter } from "./contract.js";
 +import type { ToolPresenter, ToolView } from "./contract.js";
  import { type ToolCommandDispatch, type ToolCommandResolver } from "./tool-command.js";
@@ -557,7 +558,7 @@ diff --git a/dist/types/ui/tools/bash.d.ts b/dist/types/ui/tools/bash.d.ts
  /** Shell result details the presenter reads. */
  export interface BashDetails {
      readonly meta?: OutputMeta;
-@@ -14,7 +15,9 @@
+@@ -15,7 +16,9 @@
      readonly timedOut?: boolean;
      readonly cwd?: string;
      readonly cdSeparator?: ";";
@@ -568,16 +569,16 @@ diff --git a/dist/types/ui/tools/bash.d.ts b/dist/types/ui/tools/bash.d.ts
      /** What the run did through the shell's filesystem. */
      readonly access?: BashAccess;
      /** Files the run changed, as `edit` (existed before) and `write` (created) dispatches. */
-@@ -77,6 +80,8 @@
-     readonly previewLines?: number;
-     /** The whole call was one tool command, whose card stands for the output. */
-     readonly sole?: boolean;
+@@ -78,6 +81,8 @@
+     readonly liveClock?: boolean;
+     /** The bracketed truncation warning under the output. */
+     readonly warning?: string;
 +    readonly codeMaxLines?: number;
 +    readonly stateLabel?: string;
- }
- /** How a shell-like tool's args map to a command line. */
- export interface ShellConfig<TArgs> {
-@@ -87,6 +92,18 @@
+     /** Collapsed output rows (visual). */
+     readonly previewLines?: number;
+     /** The whole call was one tool command, whose card stands for the output. */
+@@ -94,6 +99,18 @@
      /** Draw the status line in the frame's top edge. */
      readonly header: boolean;
  }
@@ -660,7 +661,7 @@ diff --git a/dist/types/ui/tools/run.d.ts b/dist/types/ui/tools/run.d.ts
 diff --git a/package.json b/package.json
 --- a/package.json
 +++ b/package.json
-@@ -559,7 +559,11 @@
+@@ -567,7 +567,11 @@
  			"import": "./src/web/search/providers/*.ts"
  		},
  		"./prompts/*": "./src/prompts/*.md",
@@ -748,7 +749,7 @@ diff --git a/src/config/mcp-schema.json b/src/config/mcp-schema.json
 diff --git a/src/discovery/builtin.ts b/src/discovery/builtin.ts
 --- a/src/discovery/builtin.ts
 +++ b/src/discovery/builtin.ts
-@@ -206,6 +206,8 @@
+@@ -208,6 +208,8 @@
  			result.push({
  				name: serverName,
  				enabled,
@@ -856,7 +857,7 @@ diff --git a/src/extensibility/extensions/compact-handler.ts b/src/extensibility
 diff --git a/src/extensibility/extensions/loader.ts b/src/extensibility/extensions/loader.ts
 --- a/src/extensibility/extensions/loader.ts
 +++ b/src/extensibility/extensions/loader.ts
-@@ -442,8 +442,8 @@
+@@ -443,8 +443,8 @@
  		return this.runtime.getCommands();
  	}
  
@@ -878,7 +879,7 @@ diff --git a/src/extensibility/extensions/runner.ts b/src/extensibility/extensio
  	#uiContext: ExtensionHostUIContext;
  	#ownedUi = new Map<string, ExtensionUIContext>();
  	#mode: ExtensionMode = "print";
-@@ -2200,6 +2201,7 @@
+@@ -2202,6 +2203,7 @@
  			cwd: this.cwd,
  			sessionManager: this.sessionManager,
  			modelRegistry: this.modelRegistry,
@@ -905,7 +906,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  import type { AsyncJobSnapshot, SendUserMessageOptions } from "../../session/agent-session";
  import type { ExtensionAgentAccess } from "./agent-run";
  import type { EphemeralTurnOptions, EphemeralTurnResult } from "../../session/agent-session-types";
-@@ -576,6 +578,9 @@
+@@ -577,6 +579,9 @@
  	/** Get the current text from the core input editor. */
  	getEditorText(): string;
  
@@ -915,7 +916,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  	/** Show a multi-line editor for text editing. */
  	editor(
  		title: string,
-@@ -1036,6 +1041,8 @@
+@@ -1037,6 +1042,8 @@
  	sessionManager: ReadonlySessionManager;
  	/** Model registry for API key resolution */
  	modelRegistry: ModelRegistry;
@@ -924,7 +925,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  	/** Calling session's `local://` root mapping for external tool bridges. */
  	localProtocolOptions?: LocalProtocolOptions;
  	/** Current model (may be undefined) */
-@@ -1352,6 +1359,9 @@
+@@ -1353,6 +1360,9 @@
  	/** Called on session lifecycle events - use to reconstruct state or cleanup resources */
  	onSession?: (event: ToolSessionEvent, ctx: ExtensionContext) => void | Promise<void>;
  
@@ -934,7 +935,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  	/**
  	 * Custom rendering for tool call display: pi-tui nodes (drawn in the terminal and in Tern) or a
  	 * rows object (drawn in the terminal; Tern shows the generic tool card). `undefined` draws
-@@ -2546,8 +2556,11 @@
+@@ -2547,8 +2557,11 @@
  	/** Get available slash commands in the current session. */
  	getCommands(): SlashCommandInfo[];
  
@@ -948,7 +949,7 @@ diff --git a/src/extensibility/extensions/types.ts b/src/extensibility/extension
  
  	/**
  	 * Get current thinking level.
-@@ -2807,7 +2820,7 @@
+@@ -2819,7 +2832,7 @@
  
  export type SetActiveToolsHandler = (toolNames: string[]) => Promise<void>;
  
@@ -1002,16 +1003,16 @@ diff --git a/src/mcp/client.ts b/src/mcp/client.ts
 diff --git a/src/mcp/config.ts b/src/mcp/config.ts
 --- a/src/mcp/config.ts
 +++ b/src/mcp/config.ts
-@@ -17,6 +17,8 @@
+@@ -22,6 +22,8 @@
  export interface LoadMCPConfigsOptions {
  	/** Whether to load project-level config (default: true) */
  	enableProjectConfig?: boolean;
 +	/** Retain disabled definitions for the manager's status and activation controls */
 +	includeDisabled?: boolean;
- 	/** Whether to filter out Exa MCP servers (default: true) */
+ 	/** Whether to filter out Exa MCP servers the session's native Exa search already covers (default: true) */
  	filterExa?: boolean;
  	/** Whether to filter out browser MCP servers when the built-in browser capability is enabled (default: false) */
-@@ -84,6 +86,8 @@
+@@ -99,6 +101,8 @@
  	const transport = server.transport ?? (server.command ? "stdio" : server.url ? "http" : "stdio");
  	const shared = {
  		enabled: server.enabled,
@@ -1020,7 +1021,7 @@ diff --git a/src/mcp/config.ts b/src/mcp/config.ts
  		timeout: server.timeout,
  		requestIdFormat: server.requestIdFormat,
  		instructions: server.instructions,
-@@ -196,11 +200,15 @@
+@@ -211,11 +215,15 @@
  	const transformContext = options?.builtinTransforms;
  	const claimed = new Set<string>();
  	let dropped: Record<string, MCPDroppedServer> | undefined;
@@ -1037,7 +1038,7 @@ diff --git a/src/mcp/config.ts b/src/mcp/config.ts
  		const forced = overrideLists.enabledServers.has(server.name);
  		if (!forced && server.platforms && !server.platforms.includes(process.platform)) {
  			if (owner) {
-@@ -240,7 +248,9 @@
+@@ -255,7 +263,9 @@
  	let configs: Record<string, MCPServerConfig> = {};
  	let sources: Record<string, SourceMeta> = {};
  	for (const server of result.items) {
@@ -1048,7 +1049,7 @@ diff --git a/src/mcp/config.ts b/src/mcp/config.ts
  		sources[server.name] = server._source;
  	}
  
-@@ -258,6 +268,15 @@
+@@ -273,6 +283,15 @@
  		configs = browserResult.configs;
  		sources = browserResult.sources;
  	}
@@ -1064,7 +1065,7 @@ diff --git a/src/mcp/config.ts b/src/mcp/config.ts
  
  	const loaded: LoadMCPConfigsResult = { configs, exaApiKeys, sources };
  	if (dropped) loaded.dropped = dropped;
-@@ -420,6 +439,12 @@
+@@ -493,6 +512,12 @@
   */
  export function validateServerConfig(name: string, config: MCPServerConfig): string[] {
  	const errors: string[] = [];
@@ -1080,7 +1081,7 @@ diff --git a/src/mcp/config.ts b/src/mcp/config.ts
 diff --git a/src/mcp/host/contract.ts b/src/mcp/host/contract.ts
 --- a/src/mcp/host/contract.ts
 +++ b/src/mcp/host/contract.ts
-@@ -50,6 +50,8 @@
+@@ -52,6 +52,8 @@
  /** A subprocess server, fully resolved: nothing is looked up in the host's own environment. */
  export interface McpStdioSpec extends McpSpecBase {
  	transport: "stdio";
@@ -1089,16 +1090,16 @@ diff --git a/src/mcp/host/contract.ts b/src/mcp/host/contract.ts
  	command: string;
  	args: string[];
  	/** Absolute working directory. */
-@@ -366,6 +368,8 @@
+@@ -369,6 +371,8 @@
  	name: string;
- 	/** Owner of a handshake-era unit: one id per MCP manager, the same on every re-attach. */
+ 	/** Owner of a handshake-era remote unit: one id per MCP manager, the same on every re-attach. */
  	instance: string;
 +	/** This upstream belongs to one manager even in the modern protocol era */
 +	sessionOwned?: boolean;
  	/** Linger of an unleased modern unit, in milliseconds. */
  	idleMs: number;
  }
-@@ -374,7 +378,7 @@
+@@ -377,7 +381,7 @@
  export interface McpAttachment {
  	tunnel: McpTunnel;
  	/** Drop the unit lease; the unit stops once nothing else holds it. Idempotent. */
@@ -1110,13 +1111,23 @@ diff --git a/src/mcp/host/contract.ts b/src/mcp/host/contract.ts
 diff --git a/src/mcp/host/local.ts b/src/mcp/host/local.ts
 --- a/src/mcp/host/local.ts
 +++ b/src/mcp/host/local.ts
-@@ -137,12 +137,17 @@
+@@ -16,6 +16,7 @@
+ 	type McpAttachment,
+ 	type McpAttachRequest,
+ 	type McpHostAccess,
++	mcpIdentity,
+ 	type McpResolveResult,
+ 	type McpServerSpec,
+ 	type McpTunnel,
+@@ -137,12 +138,19 @@
  	async attach(request: McpAttachRequest, signal?: AbortSignal): Promise<McpAttachment> {
  		signal?.throwIfAborted();
  		if (this.#disposed) throw new Error("MCP host is disposed");
 -		const key = mcpUnitKey(request.spec, request.era, request.instance);
-+		// Use a manager-private unit key without changing the protocol era of the endpoint
-+		const key = mcpUnitKey(request.spec, request.sessionOwned ? "legacy" : request.era, request.instance);
++		// Even legacy stdio servers share a unit unless the session owns it
++		const key = request.sessionOwned
++			? `private:${mcpIdentity(request.spec)}#${request.instance}`
++			: mcpUnitKey(request.spec, request.era, request.instance);
  		let unit = this.#units.get(key);
  		if (!unit) {
  			const endpoint = new McpEndpoint({
@@ -1130,7 +1141,7 @@ diff --git a/src/mcp/host/local.ts b/src/mcp/host/local.ts
  				era: request.era,
  				name: request.name,
  				store: this.#store,
-@@ -165,7 +170,7 @@
+@@ -165,7 +173,7 @@
  				if (released) return;
  				released = true;
  				held.leases--;
@@ -1139,7 +1150,7 @@ diff --git a/src/mcp/host/local.ts b/src/mcp/host/local.ts
  			},
  		};
  	}
-@@ -190,9 +195,9 @@
+@@ -190,9 +198,9 @@
  	}
  
  	/** Stop an unleased unit, once the work its last session left behind has wound down. */
@@ -1151,7 +1162,7 @@ diff --git a/src/mcp/host/local.ts b/src/mcp/host/local.ts
  			setTimeout(() => this.#collect(key, unit), RELEASE_POLL_MS).unref();
  			return;
  		}
-@@ -204,6 +209,7 @@
+@@ -204,6 +212,7 @@
  			})
  			.finally(() => this.#stopping.delete(stopping));
  		this.#stopping.add(stopping);
@@ -1300,8 +1311,8 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
 +import { logger, Serial, untilAborted } from "@oh-my-pi/pi-utils";
  import type { EffectiveExtensionRoots, SourceMeta } from "../capability/types";
  import { invalidateCommandConfig, isCommandConfigValue, resolveConfigValue } from "../config/resolve-config-value";
- import type { CustomTool } from "../extensibility/custom-tools/types";
-@@ -110,6 +110,11 @@
+ import type { Settings } from "../config/settings";
+@@ -112,6 +112,11 @@
  	for (const value of commandValues(config)) invalidateCommandConfig(value);
  }
  
@@ -1313,7 +1324,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  /** Abort of one server's connect, tied to the manager's own. */
  interface ServerScope {
  	controller: AbortController;
-@@ -323,6 +328,8 @@
+@@ -327,6 +332,8 @@
  	addNotificationListener(listener: (serverName: string, method: string, params: unknown) => void): () => void;
  	/** Names of currently connected servers. */
  	getConnectedServers(): string[];
@@ -1322,7 +1333,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	/** Cached resources/templates of one server. */
  	getServerResources(name: string): { resources: MCPResource[]; templates: MCPResourceTemplate[] } | undefined;
  	/** Wait until one server's resource catalog is loaded. */
-@@ -355,7 +362,7 @@
+@@ -359,7 +366,7 @@
  export type MCPServerOrigin = "config" | "mounted";
  
  /** One server a manager knows: `o2ctl mcp list`, `/mcp list`. Plain data (crosses worker threads). */
@@ -1331,7 +1342,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	name: string;
  	origin: MCPServerOrigin;
  	transport: "stdio" | "http" | "sse";
-@@ -388,6 +395,8 @@
+@@ -392,6 +399,8 @@
  /** A server mounted at runtime: the config it connects with, in memory only. */
  interface MountedServer {
  	readonly config: MCPServerConfig;
@@ -1340,7 +1351,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  }
  
  /** Process-global MCP manager accessors a subagent worker installs in place of its own (empty) slot. */
-@@ -518,6 +527,8 @@
+@@ -522,6 +531,8 @@
  	#onToolsChanged?: (tools: CustomTool<TSchema, MCPToolDetails>[]) => void | Promise<void>;
  	/** In-flight owner-handler run; changes arriving while it runs coalesce into one trailing call. */
  	#ownerToolsRun?: Promise<void>;
@@ -1349,7 +1360,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	#ownerToolsDirty = false;
  	/** Per-server single-flight `tools/list` refresh with a trailing re-run flag. */
  	#toolRefreshes = new Map<string, { dirty: boolean; promise: Promise<void> }>();
-@@ -530,6 +541,8 @@
+@@ -534,6 +545,8 @@
  	#pendingReconnections = new Map<string, Promise<MCPServerConnection | null>>();
  	/** Preserved configs for reconnection after connection loss. */
  	#serverConfigs = new Map<string, MCPServerConfig>();
@@ -1358,7 +1369,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	/** Servers mounted at runtime ({@link mountServer}), by name; kept across {@link disconnectAll}, never written to config. */
  	#mounts = new Map<string, MountedServer>();
  	#discoverOptions: MCPDiscoverOptions | undefined;
-@@ -797,6 +810,7 @@
+@@ -801,6 +814,7 @@
  						failed = true;
  					}
  				} while (this.#ownerToolsDirty);
@@ -1366,7 +1377,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				if (failed) throw failure;
  			} finally {
  				settled = true;
-@@ -849,7 +863,7 @@
+@@ -853,7 +867,7 @@
  				if (action === "ignore") {
  					return;
  				}
@@ -1375,7 +1386,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			})
  			.catch(error => {
  				logger.debug("Failed to subscribe to MCP resources", { path: `mcp:${name}`, error });
-@@ -910,6 +924,7 @@
+@@ -914,6 +928,7 @@
  	}
  
  	async #discoverAndConnect(options?: MCPDiscoverOptions): Promise<MCPLoadResult> {
@@ -1383,15 +1394,15 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		this.#discoverOptions = options ? { ...options } : undefined;
  		let loadedConfigs: LoadMCPConfigsResult;
  		try {
-@@ -922,6 +937,7 @@
- 				allowedServers: options?.allowedServers,
+@@ -927,6 +942,7 @@
+ 				settings: options?.settings,
  			});
  		} catch (error) {
 +			signal.throwIfAborted();
  			const message = error instanceof Error ? error.message : String(error);
  			this.#startupServers.add(".mcp.json");
  			options?.onStatus?.({ type: "failed", serverName: ".mcp.json", error: message });
-@@ -929,8 +945,10 @@
+@@ -934,8 +950,10 @@
  			throw error;
  		}
  		const { configs, exaApiKeys, sources } = loadedConfigs;
@@ -1403,7 +1414,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			sources,
  			options?.onStatus,
  			options?.startupTimeoutMs,
-@@ -942,19 +960,20 @@
+@@ -947,19 +965,20 @@
  
  	/**
  	 * `configs` plus every mount not connected now, so mounts outlive `/mcp reload`. A mount whose
@@ -1426,18 +1437,22 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			merged[name] = mount.config;
  		}
  		return merged;
-@@ -962,7 +981,9 @@
- 
- 	/** Load configs and remember which servers built-in transforms dropped. */
+@@ -972,11 +991,14 @@
+ 	 * can fold an Exa server away and lose its key.
+ 	 */
  	async #discoverConfigs(options: LoadMCPConfigsOptions): Promise<LoadMCPConfigsResult> {
--		const loaded = await this.loadConfigs(this.cwd, options);
 +		const signal = this.#connectAbort.signal;
-+		const loaded = await this.loadConfigs(this.cwd, { ...options, includeDisabled: true });
+ 		// The session's own credentials, as the OAuth lookups below use them.
+ 		const loaded = await this.loadConfigs(this.cwd, {
+ 			...options,
++			includeDisabled: true,
+ 			authStorage: this.#authStorage ?? undefined,
+ 		});
 +		signal.throwIfAborted();
+ 		applyExaApiKeyEnv(loaded.exaApiKeys);
  		this.#builtinDrops.clear();
  		const dropped = loaded.dropped ?? {};
- 		for (const name in dropped) {
-@@ -1079,6 +1100,7 @@
+@@ -1096,6 +1118,7 @@
  	 * Interactive enable (`/mcp enable`, `/extensions`) can pass a single
  	 * `{ [name]: config }` without wiping the rest of the registry.
  	 * `startup` claims each connect it starts for the session's startup (see {@link MCPDiscoverOptions.startup}).
@@ -1445,7 +1460,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	 */
  	async connectServers(
  		configs: Record<string, MCPServerConfig>,
-@@ -1086,6 +1108,7 @@
+@@ -1103,6 +1126,7 @@
  		onStatus?: (event: McpConnectionStatusEvent) => void,
  		startupTimeoutMs?: number,
  		startup?: boolean,
@@ -1453,7 +1468,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	): Promise<MCPLoadResult> {
  		const notify = (event: McpConnectionStatusEvent) => {
  			event = this.#withLoginWarning(event);
-@@ -1111,7 +1134,6 @@
+@@ -1128,7 +1152,6 @@
  		const connectionTasks: ConnectionTask[] = [];
  
  		for (const [name, config] of Object.entries(configs)) {
@@ -1461,7 +1476,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			// Connecting a server by name (`/mcp enable`) ends its built-in drop.
  			this.#builtinDrops.delete(name);
  			if (sources[name]) {
-@@ -1122,6 +1144,18 @@
+@@ -1139,6 +1162,18 @@
  				}
  			}
  
@@ -1480,7 +1495,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			// Skip if already connected
  			if (this.#connections.has(name)) {
  				connectedServers.add(name);
-@@ -1137,6 +1171,7 @@
+@@ -1154,6 +1189,7 @@
  			}
  
  			statusServerNames.push(name);
@@ -1488,7 +1503,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  
  			// Validate config
  			const validationErrors = validateServerConfig(name, config);
-@@ -1148,16 +1183,13 @@
+@@ -1165,16 +1201,13 @@
  				continue;
  			}
  
@@ -1506,7 +1521,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			})().then(
  				async connection => {
  					// Store original config (without resolved tokens) to keep
-@@ -1167,9 +1199,9 @@
+@@ -1184,9 +1217,9 @@
  						connection._source = sources[name];
  					}
  
@@ -1519,7 +1534,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  						throw new Error(`Server "${name}" was disconnected during initial connection`);
  					}
  
-@@ -1192,16 +1224,15 @@
+@@ -1209,16 +1242,15 @@
  
  			const toolsPromise = connectionPromise.then(async connection => {
  				try {
@@ -1543,7 +1558,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  					throw error;
  				}
  			});
-@@ -1220,7 +1251,7 @@
+@@ -1237,7 +1269,7 @@
  			let published = false;
  			const startupUpdate = toolsPromise
  				.then(async ({ connection, serverTools }) => {
@@ -1552,7 +1567,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  					this.#pendingToolLoads.delete(name);
  					this.#publishServerTools(name, connection, serverTools);
  					published = true;
-@@ -1230,6 +1261,7 @@
+@@ -1247,6 +1279,7 @@
  					} catch (error) {
  						logger.warn("MCP owner tools-changed notification failed", { path: `mcp:${name}`, error });
  					}
@@ -1560,7 +1575,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  					try {
  						notify({ type: "connected", serverName: name });
  					} catch (error) {
-@@ -1253,7 +1285,7 @@
+@@ -1270,7 +1303,7 @@
  					if (allowBackgroundLogging && !reportedErrors.has(name)) {
  						logger.error("MCP tool load failed", { path: `mcp:${name}`, error: message });
  					}
@@ -1569,7 +1584,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  						notify({ type: "reconnecting", serverName: name });
  						const stopForwarding = onStatus
  							? this.addConnectionStatusListener(event => {
-@@ -1310,6 +1342,7 @@
+@@ -1327,6 +1360,7 @@
  			for (const task of connectionTasks) {
  				const { name } = task;
  				if (task.tracked.status === "fulfilled") {
@@ -1577,7 +1592,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  					const value = task.tracked.value;
  					if (!value) continue;
  					const { connection, serverTools } = value;
-@@ -1489,7 +1522,7 @@
+@@ -1506,7 +1540,7 @@
  		// anyway. Skipping the await in that case preserves arrival order
  		// across concurrently-dispatched notifications (an awaited refresh,
  		// even a no-op, yields a microtask that lets later frames overtake).
@@ -1586,7 +1601,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		let refreshPromise: Promise<void> | undefined;
  		switch (method) {
  			case MCPNotificationMethods.TOOLS_LIST_CHANGED:
-@@ -1526,6 +1559,7 @@
+@@ -1543,6 +1577,7 @@
  		// on `tools/list_changed` could hit stale `getTools()`).
  		if (refreshPromise) {
  			await refreshPromise;
@@ -1594,7 +1609,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		}
  
  		// Buffer for late-attaching subscribers when no listener exists yet.
-@@ -1674,7 +1708,7 @@
+@@ -1691,7 +1726,7 @@
  	 * can recover a discovered server's config without re-reading config files.
  	 */
  	getServerConfig(name: string): MCPServerConfig | undefined {
@@ -1603,7 +1618,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	}
  
  	/**
-@@ -1699,6 +1733,107 @@
+@@ -1716,6 +1751,107 @@
  		return this.#pendingReconnections.get(name);
  	}
  
@@ -1711,7 +1726,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	/**
  	 * Wait for a connection to complete (or fail).
  	 */
-@@ -1767,12 +1902,11 @@
+@@ -1784,12 +1920,11 @@
  		return Array.from(this.#connections.keys());
  	}
  
@@ -1726,7 +1741,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				...this.#sources.keys(),
  				...this.#connections.keys(),
  				...this.#pendingConnections.keys(),
-@@ -1793,8 +1927,7 @@
+@@ -1810,8 +1945,7 @@
  	}
  
  	listServers(): MCPServerSummary[] {
@@ -1736,7 +1751,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
  			.map(name => this.#summarize(name));
  	}
-@@ -1817,13 +1950,16 @@
+@@ -1834,13 +1968,16 @@
  	}
  
  	#summarize(name: string): MCPServerSummary {
@@ -1754,7 +1769,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			// `#tools` is kept sorted by name.
  			tools: this.#tools.filter(tool => tool.mcpServerName === name).map(tool => tool.name),
  		};
-@@ -1850,8 +1986,13 @@
+@@ -1867,8 +2004,13 @@
  		// The lookup awaited: a discovery or another mount may have claimed the name since.
  		this.#assertMountable(name, activate, replace);
  
@@ -1770,7 +1785,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		this.#mounts.set(name, mount);
  		let dropping: Promise<void> | undefined;
  		const drop = (): Promise<void> => {
-@@ -1863,6 +2004,7 @@
+@@ -1880,6 +2022,7 @@
  		try {
  			if (replacing) await this.#teardownServer(name);
  			if (this.#mounts.get(name) !== mount) throw new Error(`MCP mount "${name}" was replaced while connecting`);
@@ -1778,7 +1793,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			signal?.throwIfAborted();
  			if (activate) this.#builtinDrops.delete(name);
  			await this.#connectMount(name, mount);
-@@ -1909,8 +2051,9 @@
+@@ -1926,8 +2069,9 @@
  			return;
  		}
  		if (!this.#isKnown(name)) return;
@@ -1790,7 +1805,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		}
  		throw new Error(`"${name}" is a configured MCP server`);
  	}
-@@ -1941,16 +2084,17 @@
+@@ -1958,16 +2102,17 @@
  	 */
  	async #connectMount(name: string, mount: MountedServer): Promise<void> {
  		this.#serverConfigs.set(name, mount.config);
@@ -1812,7 +1827,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				const message = error instanceof Error ? error.message : String(error);
  				this.#emitConnectionStatus({ type: "failed", serverName: name, error: message });
  			}
-@@ -1965,9 +2109,14 @@
+@@ -1982,9 +2127,14 @@
  
  	/** Forget mount `name` and tear its server down. */
  	#forgetMount(name: string): Promise<void> {
@@ -1828,7 +1843,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	}
  
  	/**
-@@ -2002,13 +2151,26 @@
+@@ -2019,13 +2169,26 @@
  	/**
  	 * Disconnect from a specific server; a mounted one is forgotten too.
  	 */
@@ -1859,7 +1874,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		this.#startupServers.delete(name);
  		this.#startupFailures.delete(name);
  		this.#startupUpdates.delete(name);
-@@ -2016,10 +2178,16 @@
+@@ -2033,10 +2196,16 @@
  		this.#pendingConnections.delete(name);
  		this.#pendingToolLoads.delete(name);
  		this.#pendingReconnections.delete(name);
@@ -1878,7 +1893,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		this.#ready.delete(name);
  		// A connect still in flight holds a unit lease; nothing else would ever give it back.
  		this.#serverScopes.get(name)?.controller.abort();
-@@ -2037,20 +2205,22 @@
+@@ -2054,20 +2223,22 @@
  		}
  		this.#subscribedResources.delete(name);
  
@@ -1907,7 +1922,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	}
  
  	/**
-@@ -2063,10 +2233,21 @@
+@@ -2080,10 +2251,21 @@
  		// keep its unit lease until its own timeout, or forever.
  		this.#epoch++;
  		this.#connectAbort.abort();
@@ -1931,7 +1946,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		await Promise.allSettled(promises);
  		for (const [name, promise] of pendingConnections) {
  			if (this.#pendingConnections.get(name) === promise) this.#pendingConnections.delete(name);
-@@ -2099,6 +2280,8 @@
+@@ -2116,6 +2298,8 @@
  		this.#ready.clear();
  		this.#serverScopes.clear();
  		this.#pendingReloads.clear();
@@ -1940,7 +1955,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  	}
  
  	/**
-@@ -2125,6 +2308,8 @@
+@@ -2142,6 +2326,8 @@
  		name: string,
  		options?: MCPReconnectOptions & { manual?: boolean },
  	): Promise<MCPServerConnection | null> {
@@ -1949,7 +1964,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		const pending = this.#pendingReconnections.get(name);
  		if (pending) return pending;
  		const attempt = this.#doReconnect(name, options ?? {});
-@@ -2147,6 +2332,12 @@
+@@ -2164,6 +2350,12 @@
  			this.#emitConnectionStatus({ type: "disconnected", serverName: name });
  			return null;
  		}
@@ -1962,7 +1977,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  
  		const reconnectEpoch = this.#epoch;
  		const initialConfig = config;
-@@ -2163,13 +2354,14 @@
+@@ -2180,13 +2372,14 @@
  			}
  			let refreshedConfig: MCPServerConfig | null | undefined;
  			let authError: unknown;
@@ -1979,7 +1994,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				this.#emitDisconnectedIfIdle(name);
  				return null;
  			}
-@@ -2209,13 +2401,15 @@
+@@ -2226,13 +2419,15 @@
  				await this.#relinkServer(name, connection, config, options);
  				live = connection;
  			} else {
@@ -1997,7 +2012,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				logger.debug("MCP reconnect aborted after configuration changed", {
  					path: `mcp:${name}`,
  					storedEpoch: reconnectEpoch,
-@@ -2246,13 +2440,14 @@
+@@ -2263,13 +2458,14 @@
  		const resolvedConfig = await this.#resolveConnectConfig(name, config, signal);
  		// The config may have gained or lost refreshable credentials since the link was wired (`/mcp reauth`, or a
  		// login another process stored, which only the poll in the resolution above makes visible).
@@ -2014,7 +2029,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			await link.retarget(spec, signal);
  		} else if (options.manual || (options.staleSession && link.status?.era === "legacy")) {
  			await link.restart();
-@@ -2274,6 +2469,7 @@
+@@ -2291,6 +2487,7 @@
  		this.#ready.delete(name);
  		await discoverServer(connection, { signal });
  		const serverTools = await listTools(connection, { signal });
@@ -2022,7 +2037,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		if (this.#connections.get(name) !== connection) return { catalog: Promise.resolve() };
  		this.#publishServerTools(name, connection, serverTools);
  		this.#notifyOwnerToolsChanged().catch(error => logger.debug("MCP tools-changed handler failed", { error }));
-@@ -2329,24 +2525,30 @@
+@@ -2346,24 +2543,30 @@
  		config: MCPServerConfig,
  		resolvedConfig: MCPServerConfig,
  		scope: ServerScope,
@@ -2058,7 +2073,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		});
  	}
  
-@@ -2377,7 +2579,9 @@
+@@ -2394,7 +2597,9 @@
  			.then(
  				loaded => {
  					catalog = loaded.catalog;
@@ -2069,7 +2084,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				},
  				error => {
  					if (signal.aborted || this.#connections.get(name) !== connection) return;
-@@ -2396,6 +2600,7 @@
+@@ -2413,6 +2618,7 @@
  	/** Wire a stored connection's link: one reconnect when the link cannot re-attach by itself. */
  	#wireLink(name: string, connection: HostedMCPConnection): void {
  		connection.transport.onClose = () => {
@@ -2077,7 +2092,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			this.#ready.delete(name);
  			if (this.#pendingReconnections.has(name)) return;
  			logger.debug("MCP host link lost, triggering reconnect", { path: `mcp:${name}` });
-@@ -2409,10 +2614,8 @@
+@@ -2426,10 +2632,8 @@
  		name: string,
  		config: MCPServerConfig,
  		source: SourceMeta | undefined,
@@ -2089,7 +2104,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		const resolvedConfig = await this.#resolveConnectConfig(name, config, scope.signal);
  		const connection = await this.#connect(name, config, resolvedConfig, scope);
  
-@@ -2421,9 +2624,9 @@
+@@ -2438,9 +2642,9 @@
  
  		// Bail out if the server was disconnected or the manager was reset
  		// while we were connecting (e.g. /mcp reload called disconnectAll).
@@ -2102,7 +2117,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			throw new Error(`Server "${name}" was disconnected during reconnection`);
  		}
  
-@@ -2431,15 +2634,15 @@
+@@ -2448,15 +2652,15 @@
  		this.#wireLink(name, connection);
  		try {
  			const serverTools = await listTools(connection, { signal: scope.signal });
@@ -2122,7 +2137,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			throw error;
  		}
  	}
-@@ -2459,7 +2662,7 @@
+@@ -2476,7 +2680,7 @@
  			}
  		}
  
@@ -2131,7 +2146,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			try {
  				await this.refreshServerPrompts(name);
  			} catch (error) {
-@@ -2497,7 +2700,7 @@
+@@ -2514,7 +2718,7 @@
  						failure = error;
  						failed = true;
  					}
@@ -2140,7 +2155,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				if (failed) throw failure;
  			} finally {
  				if (this.#toolRefreshes.get(name) === entry) this.#toolRefreshes.delete(name);
-@@ -2522,9 +2725,10 @@
+@@ -2539,9 +2743,10 @@
  		try {
  			serverTools = await listTools(connection);
  		} catch (error) {
@@ -2152,7 +2167,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		const reconnect: MCPReconnect = options => this.reconnectServer(name, options);
  		const customTools = MCPTool.fromTools(connection, serverTools, reconnect, this.#observeToolCall(name));
  		if (callProvoked) this.#scopeAddedTools(name, customTools);
-@@ -2570,6 +2774,7 @@
+@@ -2587,6 +2792,7 @@
  				});
  			}
  			if (resourcesResult.status === "rejected") throw resourcesResult.reason;
@@ -2160,7 +2175,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			const resources = resourcesResult.value;
  			if (this.#notificationsEnabled && connection.capabilities.resources?.subscribe) {
  				const newUris = new Set(resources.map(r => r.uri));
-@@ -2606,7 +2811,7 @@
+@@ -2623,7 +2829,7 @@
  					if (action === "ignore") {
  						return;
  					}
@@ -2169,7 +2184,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  				} catch (error) {
  					logger.debug("Failed to re-subscribe to MCP resources", { path: `mcp:${name}`, error });
  				}
-@@ -2615,7 +2820,7 @@
+@@ -2632,7 +2838,7 @@
  
  		const promise = doRefresh()
  			.then(() => {
@@ -2178,7 +2193,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  			})
  			.finally(() => {
  				const pending = this.#pendingResourceRefresh.get(name);
-@@ -2665,6 +2870,7 @@
+@@ -2682,6 +2888,7 @@
  
  		connection.prompts = undefined;
  		await listPrompts(connection);
@@ -2186,7 +2201,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  
  		this.#onPromptsChanged?.(name);
  		this.#emitCatalogChange({ serverName: name, kind: "prompts" });
-@@ -2759,7 +2965,11 @@
+@@ -2776,7 +2983,11 @@
  	 * again, and the link retries on the server those headers name. Undefined
  	 * for servers with neither, which keep the plain auth error.
  	 */
@@ -2199,7 +2214,7 @@ diff --git a/src/mcp/manager.ts b/src/mcp/manager.ts
  		if (config.type !== "http" && config.type !== "sse") return undefined;
  		// A skipped login keeps the hook even once its row is cleared, so a refusal reports the login as needing renewal.
  		if (
-@@ -2771,7 +2981,8 @@
+@@ -2788,7 +2999,8 @@
  		}
  		return async () => {
  			invalidateCommandValues(config);
@@ -2254,7 +2269,7 @@ diff --git a/src/mcp/types.ts b/src/mcp/types.ts
 diff --git a/src/modes/acp/acp-agent.ts b/src/modes/acp/acp-agent.ts
 --- a/src/modes/acp/acp-agent.ts
 +++ b/src/modes/acp/acp-agent.ts
-@@ -68,7 +68,7 @@
+@@ -69,7 +69,7 @@
  	getExtensionUISelectOptionLabel,
  	timedOutAskDialogResult,
  } from "../../extensibility/extensions";
@@ -2263,7 +2278,7 @@ diff --git a/src/modes/acp/acp-agent.ts b/src/modes/acp/acp-agent.ts
  import { getSessionSlashCommands } from "../../extensibility/extensions/get-commands-handler";
  import { parseSkillInvocation } from "../../extensibility/skills";
  import { PYTHON_KERNEL_CANCEL_BUDGET_MS } from "../../eval/py/kernel";
-@@ -3639,14 +3639,7 @@
+@@ -3608,14 +3608,7 @@
  				getAllTools: () => record.session.getAllToolInfos(),
  				setActiveTools: toolNames => record.session.setActiveToolsByName(toolNames),
  				getCommands: () => getSessionSlashCommands(record.session),
@@ -2307,7 +2322,7 @@ diff --git a/src/modes/components/extensions/mcp-runtime.ts b/src/modes/componen
  		await session?.refreshMCPTools(manager.getTools());
  		return;
  	}
-@@ -60,6 +63,6 @@
+@@ -61,6 +64,6 @@
  		return;
  	}
  	const source = sources[name];
@@ -2351,7 +2366,7 @@ diff --git a/src/modes/controllers/extension-ui-controller.ts b/src/modes/contro
 diff --git a/src/modes/controllers/mcp-command-controller.ts b/src/modes/controllers/mcp-command-controller.ts
 --- a/src/modes/controllers/mcp-command-controller.ts
 +++ b/src/modes/controllers/mcp-command-controller.ts
-@@ -600,7 +600,7 @@
+@@ -601,7 +601,7 @@
  	async #syncManagerConnection(name: string, config: MCPServerConfig): Promise<void> {
  		const manager = this.#ctx.mcpManager;
  		if (!manager || manager.getConnectionStatus(name) !== "disconnected") return;
@@ -2360,7 +2375,7 @@ diff --git a/src/modes/controllers/mcp-command-controller.ts b/src/modes/control
  		if (manager.getConnectionStatus(name) === "connected") {
  			await this.#ctx.session.refreshMCPTools(manager.getTools());
  		}
-@@ -948,7 +948,7 @@
+@@ -949,7 +949,7 @@
  				"",
  			]);
  		} else {
@@ -2369,7 +2384,7 @@ diff --git a/src/modes/controllers/mcp-command-controller.ts b/src/modes/control
  			await this.#ctx.session.refreshMCPTools(this.#ctx.mcpManager?.getTools() ?? []);
  			this.#note("muted", `${sym("status.disabled")} Disabled "${name}"${scopeSuffix}`);
  		}
-@@ -1088,7 +1088,14 @@
+@@ -1093,7 +1093,14 @@
  			return;
  		}
  		const source = sources[name];
@@ -2388,7 +2403,7 @@ diff --git a/src/modes/controllers/mcp-command-controller.ts b/src/modes/control
 diff --git a/src/modes/interactive/transcript.tsx b/src/modes/interactive/transcript.tsx
 --- a/src/modes/interactive/transcript.tsx
 +++ b/src/modes/interactive/transcript.tsx
-@@ -752,10 +752,11 @@
+@@ -754,10 +754,11 @@
  			}
  		}
  
@@ -2402,7 +2417,7 @@ diff --git a/src/modes/interactive/transcript.tsx b/src/modes/interactive/transc
  		const renderCall = hooks?.renderCall;
  		const renderResult = hooks?.renderResult;
  		const merge = hooks?.mergeCallAndResult;
-@@ -769,7 +770,7 @@
+@@ -771,7 +772,7 @@
  			kind,
  			pending: mounted,
  			matches: (desired, builtin) => {
@@ -2411,7 +2426,7 @@ diff --git a/src/modes/interactive/transcript.tsx b/src/modes/interactive/transc
  				return (
  					builtIn === builtin &&
  					call.id === desired.id &&
-@@ -778,6 +779,7 @@
+@@ -780,6 +781,7 @@
  					(timestamp === undefined || desired.timestamp === undefined || timestamp === desired.timestamp) &&
  					tool === desired.tool &&
  					label === desired.tool?.label &&
@@ -2419,7 +2434,7 @@ diff --git a/src/modes/interactive/transcript.tsx b/src/modes/interactive/transc
  					renderCall === desiredHooks?.renderCall &&
  					renderResult === desiredHooks?.renderResult &&
  					merge === desiredHooks?.mergeCallAndResult &&
-@@ -805,17 +807,20 @@
+@@ -807,17 +809,20 @@
  		spec: ToolCallSpec,
  		builtIn: boolean,
  		before: TranscriptBlock | undefined,
@@ -2446,7 +2461,7 @@ diff --git a/src/modes/interactive/transcript.tsx b/src/modes/interactive/transc
  		const call = new ToolCall({
  			id: spec.id,
  			name: spec.name,
-@@ -1352,6 +1357,9 @@
+@@ -1357,6 +1362,9 @@
  	);
  }
  
@@ -2456,7 +2471,7 @@ diff --git a/src/modes/interactive/transcript.tsx b/src/modes/interactive/transc
  /** An extension tool's render hooks, when it has any. */
  function legacyRenderer(tool: AgentTool | undefined): LegacyToolRenderer | undefined {
  	const hooks = tool as (AgentTool & Partial<LegacyToolRenderer>) | undefined;
-@@ -1372,10 +1380,10 @@
+@@ -1377,10 +1385,10 @@
  	const resolve = session?.toolCommands?.resolve;
  	if (!resolve) return undefined;
  	return name => {
@@ -2485,7 +2500,7 @@ diff --git a/src/modes/runtime-init.ts b/src/modes/runtime-init.ts
 diff --git a/src/sdk.ts b/src/sdk.ts
 --- a/src/sdk.ts
 +++ b/src/sdk.ts
-@@ -4354,6 +4354,18 @@
+@@ -4402,6 +4402,18 @@
  			}),
  			createAnnotationsAPI,
  		);
@@ -2504,7 +2519,7 @@ diff --git a/src/sdk.ts b/src/sdk.ts
  		// A dialog waits for the user, not the agent: the session lets the display sleep while one is open.
  		const trackUserWait: UserWaitTracker = dialog => (hasSession ? session.waitForUser(dialog) : dialog());
  		extensionRunner.setUserWaitTracker(trackUserWait);
-@@ -6278,6 +6290,7 @@
+@@ -6411,6 +6423,7 @@
  				hostMcpServerInstructions = source;
  			},
  			disconnectOwnedMcpManager: ownedMcpManager ? () => ownedMcpManager.disconnectAll() : undefined,
@@ -2512,7 +2527,7 @@ diff --git a/src/sdk.ts b/src/sdk.ts
  			reloadOwnedMcpServers,
  			ttsrManager,
  			secrets,
-@@ -7158,15 +7171,8 @@
+@@ -7288,15 +7301,8 @@
  		//     Guarded only by `mcpManager` (see the second `if` below).
  		if (ownedMcpManager) {
  			const ownedManager = ownedMcpManager;
@@ -2533,7 +2548,7 @@ diff --git a/src/sdk.ts b/src/sdk.ts
 diff --git a/src/session/agent-session-types.ts b/src/session/agent-session-types.ts
 --- a/src/session/agent-session-types.ts
 +++ b/src/session/agent-session-types.ts
-@@ -495,6 +495,8 @@
+@@ -504,6 +504,8 @@
  	advisorConfigDir?: string;
  	/** Disconnect the MCP manager owned by this session during disposal. */
  	disconnectOwnedMcpManager?: () => Promise<void>;
@@ -2545,7 +2560,7 @@ diff --git a/src/session/agent-session-types.ts b/src/session/agent-session-type
 diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
 --- a/src/session/agent-session.ts
 +++ b/src/session/agent-session.ts
-@@ -1420,6 +1420,8 @@
+@@ -1460,6 +1460,8 @@
  	/** Settles when the open run ends or is abandoned; see {@link waitForRunEnd}. */
  	#runEnded: PromiseWithResolvers<void> | undefined;
  	#runCheckScheduled = false;
@@ -2554,7 +2569,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  	/** In-flight settle-callback flushes; the stranded-message drain after each may still start a loop. */
  	#settleCallbackFlushes = 0;
  	#commandMetadataChangedListeners: CommandMetadataChangedListener[] = [];
-@@ -1735,6 +1737,7 @@
+@@ -1793,6 +1795,7 @@
  	readonly #sideTools: AdvisorToolFactory | undefined;
  	readonly #sideToolContext: AgentSessionConfig["sideGetToolContext"];
  	#disconnectOwnedMcpManager: (() => Promise<void>) | undefined;
@@ -2562,7 +2577,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  	#reloadOwnedMcpServers: (() => Promise<MCPLoadResult | undefined>) | undefined;
  	#projectScopeRefresher: (() => Promise<void>) | undefined;
  	#projectScopeRefresh: Promise<void> = Promise.resolve();
-@@ -2456,7 +2459,9 @@
+@@ -2514,7 +2517,9 @@
  		// advertise one yield schema while the runtime enforces the other, so join
  		// the transition before building the turn from a consistent contract.
  		void this.whenWorkPoolYieldSettled()
@@ -2573,7 +2588,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  				// Synchronous ownership check, atomic with the dispatch below:
  				// agent.prompt() claims streaming with no await in between, and the
  				// yield contract above mutates synchronously, so no install can
-@@ -3241,6 +3246,8 @@
+@@ -3314,6 +3319,8 @@
  			// either settles, so an async result cannot inject a prompt ahead of it.
  			isStreaming: () => this.isStreaming || this.isSessionTransitioning || this.#pendingAgentContinueCount > 0,
  			injectIdle: async delivered => {
@@ -2582,7 +2597,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  				const first = delivered[0];
  				if (!first) return;
  				const messages = this.#withPreludeGuide(delivered);
-@@ -3448,6 +3455,7 @@
+@@ -3522,6 +3529,7 @@
  		});
  		this.#sessionToolsHost = sessionToolsHost;
  		this.#disconnectOwnedMcpManager = config.disconnectOwnedMcpManager;
@@ -2590,7 +2605,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		this.#reloadOwnedMcpServers = config.reloadOwnedMcpServers;
  		const ttsrHost: TtsrCoordinatorHost = {
  			agent: this.agent,
-@@ -4864,6 +4872,7 @@
+@@ -4941,6 +4949,7 @@
  		while (this.#projectMoveInput) await this.#projectMoveInput.promise;
  		this.#admittedSubmissionCount++;
  		try {
@@ -2598,7 +2613,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			if (this.hasPendingDeferredExtensions) await this.loadDeferredExtensions();
  			return await this.#inLogContext(work);
  		} finally {
-@@ -6988,6 +6997,7 @@
+@@ -7028,6 +7037,7 @@
  		onStart?: () => void,
  	): Promise<AgentContinueOutcome> {
  		try {
@@ -2606,7 +2621,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			// During an automatic-retry saga the primary model's selector cooldown
  			// can expire while a chain-tail fallback is still mid-backoff. Restoring
  			// the primary then would reset the retry budget and re-enter a model
-@@ -7568,6 +7578,26 @@
+@@ -7613,6 +7623,26 @@
  			return;
  		}
  		const end = this.#loopEnd;
@@ -2633,7 +2648,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		this.#closeRun();
  		void this.#emitSessionEvent(end.event).catch(error =>
  			logger.warn("agent_end session event emission failed", { error: String(error) }),
-@@ -8839,7 +8869,7 @@
+@@ -8930,7 +8960,7 @@
  		try {
  			await withTimeout(
  				this.#disconnectOwnedMcpManager(),
@@ -2642,7 +2657,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  				"Timed out disconnecting owned MCP manager during dispose",
  			);
  		} catch (error) {
-@@ -8885,6 +8915,7 @@
+@@ -8976,6 +9006,7 @@
  
  	async #doDispose(options: AgentSessionDisposeOptions = {}): Promise<void> {
  		this.beginDispose();
@@ -2650,7 +2665,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  		// Stop cache warming before the drain windows below: an armed tick firing
  		// mid-dispose would issue a paid warm request and persist usage into the
  		// closing session writer.
-@@ -12208,6 +12239,10 @@
+@@ -12328,6 +12359,10 @@
  		const setupAbort = new AbortController();
  		this.#promptSetupAbortController = setupAbort;
  		try {
@@ -2661,7 +2676,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			options?.onPromptAdmitted?.();
  			await this.#recovery.maybeRestoreRetryFallbackPrimary(setupAbort.signal);
  			// Auto-prewalk: return from the previous task's handoff before the usage preflight checks the model,
-@@ -13590,6 +13625,8 @@
+@@ -13726,6 +13761,8 @@
  		let turnError: unknown;
  		let observation: TurnObservation | undefined;
  		try {
@@ -2670,7 +2685,7 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
  			if (!(await this.#runUsageAwarePreflightForNextModelCall())) return false;
  			const acceptTerminalEmptyStop = options?.acceptTerminalEmptyStop === true;
  			if (acceptTerminalEmptyStop) {
-@@ -15872,6 +15909,22 @@
+@@ -16100,6 +16137,22 @@
  		await this.#models.setModelTemporary(model, thinkingLevel, options);
  	}
  
@@ -2696,16 +2711,16 @@ diff --git a/src/session/agent-session.ts b/src/session/agent-session.ts
 diff --git a/src/session/model-controls.ts b/src/session/model-controls.ts
 --- a/src/session/model-controls.ts
 +++ b/src/session/model-controls.ts
-@@ -324,7 +324,7 @@
+@@ -329,7 +329,7 @@
  	async setModelTemporary(
  		model: Model,
  		thinkingLevel?: ConfiguredThinkingLevel,
--		options?: { ephemeral?: boolean; prewalk?: boolean; metadataResolved?: boolean },
-+		options?: { ephemeral?: boolean; prewalk?: boolean; metadataResolved?: boolean; recordUsage?: boolean },
+-		options?: TemporaryModelOptions & { prewalk?: boolean; metadataResolved?: boolean },
++		options?: TemporaryModelOptions & { prewalk?: boolean; metadataResolved?: boolean; recordUsage?: boolean },
  		selection: "explicit" | "automatic" = "explicit",
  		isCurrent?: () => boolean,
  	): Promise<boolean> {
-@@ -353,7 +353,10 @@
+@@ -363,7 +363,10 @@
  						? EPHEMERAL_MODEL_CHANGE_ROLE
  						: TEMPORARY_MODEL_CHANGE_ROLE,
  			);
@@ -3149,7 +3164,7 @@ diff --git a/src/thread/services/mcp-remote.ts b/src/thread/services/mcp-remote.
 diff --git a/src/tools/bash.ts b/src/tools/bash.ts
 --- a/src/tools/bash.ts
 +++ b/src/tools/bash.ts
-@@ -888,8 +888,8 @@
+@@ -817,8 +817,8 @@
  	/** Record the partial details a running dispatch reported. */
  	progress(dispatch: ToolCommandDispatch, index: number): void {
  		if (this.#finished.has(index)) return;
@@ -3160,7 +3175,7 @@ diff --git a/src/tools/bash.ts b/src/tools/bash.ts
  	}
  
  	/** Records so far, in invocation order. */
-@@ -1264,6 +1264,7 @@
+@@ -1190,6 +1190,7 @@
  					recorder.finish(dispatch, index);
  					onChange?.();
  				},
@@ -3294,7 +3309,7 @@ diff --git a/src/ui/styles/messages/divider.ts b/src/ui/styles/messages/divider.
 diff --git a/src/ui/styles/tools/bash.ts b/src/ui/styles/tools/bash.ts
 --- a/src/ui/styles/tools/bash.ts
 +++ b/src/ui/styles/tools/bash.ts
-@@ -20,7 +20,6 @@
+@@ -21,7 +21,6 @@
  import { resultPictures, withoutDrawnPlaceholders } from "./file-common";
  import {
  	bracketed,
@@ -3302,7 +3317,7 @@ diff --git a/src/ui/styles/tools/bash.ts b/src/ui/styles/tools/bash.ts
  	frameInner,
  	frameRows,
  	PREVIEW_WINDOW_ROWS,
-@@ -33,6 +32,7 @@
+@@ -34,6 +33,7 @@
  import { defineToolLook, isExpanded, toolProps } from "./look";
  import { shellVizRows } from "./shell-viz";
  import { toolCommandRows } from "./tool-command";
@@ -3310,7 +3325,7 @@ diff --git a/src/ui/styles/tools/bash.ts b/src/ui/styles/tools/bash.ts
  
  /** A child of `node` by key, searched depth-first. */
  export function findChild(node: UiNode, key: string): UiNode | undefined {
-@@ -94,7 +94,9 @@
+@@ -95,7 +95,9 @@
  			commandPrefix && command.startsWith(`${commandPrefix} `) ? command.slice(commandPrefix.length + 1) : command;
  		lines = commandLines(theme, body, commandPrefix);
  	}
@@ -3321,7 +3336,7 @@ diff --git a/src/ui/styles/tools/bash.ts b/src/ui/styles/tools/bash.ts
  	const outcome = term.outcome;
  	const title = typeof props.title === "string" ? props.title : "";
  	let header: string | undefined;
-@@ -104,9 +106,19 @@
+@@ -105,9 +107,19 @@
  			: outcome === "success"
  				? theme.fg("accent", theme.symbols.symbol("tool.bash"))
  				: statusIcon(cx, outcome === "running" ? "pending" : outcome === "warning" ? "warning" : "error");
@@ -3425,7 +3440,7 @@ diff --git a/src/ui/styles/tools/code-cell.ts b/src/ui/styles/tools/code-cell.ts
 diff --git a/src/ui/styles/tools/edit.ts b/src/ui/styles/tools/edit.ts
 --- a/src/ui/styles/tools/edit.ts
 +++ b/src/ui/styles/tools/edit.ts
-@@ -412,6 +412,7 @@
+@@ -413,6 +413,7 @@
  				box.bottomRight,
  				card.footer ? theme.fg("dim", card.footer) : undefined,
  				border,
@@ -3819,7 +3834,7 @@ new file mode 100644
 diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
 --- a/src/ui/tools/bash.tsx
 +++ b/src/ui/tools/bash.tsx
-@@ -22,7 +22,7 @@
+@@ -25,7 +25,7 @@
  import { resultText } from "./default";
  import type { ToolHead, ToolPresenter, ToolResult, ToolView, ToolViewState } from "./contract";
  import { registerToolPresenter } from "./registry";
@@ -3828,7 +3843,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  import {
  	displayWorkdir,
  	formatMinimized,
-@@ -50,7 +50,7 @@
+@@ -55,7 +55,7 @@
  	readonly timedOut?: boolean;
  	readonly cwd?: string;
  	readonly cdSeparator?: ";";
@@ -3837,16 +3852,16 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  	/** What the run did through the shell's filesystem. */
  	readonly access?: BashAccess;
  	/** Files the run changed, as `edit` (existed before) and `write` (created) dispatches. */
-@@ -142,6 +142,8 @@
- 	readonly previewLines?: number;
- 	/** The whole call was one tool command, whose card stands for the output. */
- 	readonly sole?: boolean;
+@@ -147,6 +147,8 @@
+ 	readonly liveClock?: boolean;
+ 	/** The bracketed truncation warning under the output. */
+ 	readonly warning?: string;
 +	readonly codeMaxLines?: number;
 +	readonly stateLabel?: string;
- }
- 
- /** How a shell-like tool's args map to a command line. */
-@@ -154,6 +156,24 @@
+ 	/** Collapsed output rows (visual). */
+ 	readonly previewLines?: number;
+ 	/** The whole call was one tool command, whose card stands for the output. */
+@@ -165,6 +167,24 @@
  	readonly header: boolean;
  }
  
@@ -3871,7 +3886,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  /** Collapsed output rows of a shell result. */
  const DEFAULT_PREVIEW_LINES = 10;
  
-@@ -279,7 +299,7 @@
+@@ -290,7 +310,7 @@
  	}
  	if (isPartial) return "running";
  	if (details?.timedOut === true) return "timed-out";
@@ -3880,7 +3895,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  	return "done";
  }
  
-@@ -317,6 +337,8 @@
+@@ -328,6 +348,8 @@
  	contextTimeout: number | undefined,
  	artifactId: string | undefined,
  	isError: boolean,
@@ -3889,7 +3904,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  ): BashStat[] {
  	const stats: BashStat[] = [];
  	if (details?.access) stats.push({ text: details.access });
-@@ -324,7 +346,9 @@
+@@ -335,7 +357,9 @@
  	if (omitted) stats.push({ text: omitted });
  	if (details?.async?.state === "running") stats.push({ icon: "icon.job", text: details.async.jobId });
  	const service = details?.service;
@@ -3900,7 +3915,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  		stats.push({ icon: "icon.server", text: service.name });
  		stats.push({ icon: serviceStateIcon(service.state), text: service.state });
  		stats.push(
-@@ -336,8 +360,9 @@
+@@ -347,8 +371,9 @@
  		);
  		if (service.pid !== undefined) stats.push({ icon: "icon.pid", iconSeparator: "", text: String(service.pid) });
  	}
@@ -3912,7 +3927,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  	let timeoutLabel: string | undefined;
  	if (timeoutDisabled) timeoutLabel = "disabled";
  	else if (typeof timeoutSeconds === "number") {
-@@ -366,11 +391,18 @@
+@@ -377,11 +402,18 @@
  }
  
  /** The run box's quiet foot facts. */
@@ -3933,7 +3948,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  		facts.push(`Service ${service.name}`, service.state);
  		facts.push(service.ready ? "ready" : service.timedOut ? "ready timed out" : "not ready");
  		if (service.pid !== undefined) facts.push(`PID ${service.pid}`);
-@@ -432,6 +464,7 @@
+@@ -443,6 +475,7 @@
  	readonly liveOrigin: boolean;
  	readonly stream?: boolean;
  	readonly cwd?: string;
@@ -3941,7 +3956,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  }): JSXNode {
  	const step = props.context.shellStep;
  	const onEvent = props.context.shellEvent;
-@@ -445,7 +478,7 @@
+@@ -456,7 +489,7 @@
  			liveOrigin={props.liveOrigin}
  			stream={props.stream}
  			cwd={props.cwd}
@@ -3950,7 +3965,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			steps={step ? true : undefined}
  			focus={step?.focus}
  			{...(onEvent
-@@ -476,6 +509,7 @@
+@@ -487,6 +520,7 @@
  		merge: true,
  		inline: true,
  		call(args, state): ToolView {
@@ -3958,7 +3973,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			const cmd = line(args);
  			const started = state.executionStarted;
  			const shell = state.renderContext as ShellContext | undefined;
-@@ -488,11 +522,12 @@
+@@ -499,11 +533,12 @@
  							<ShellInput
  								context={shell!}
  								presentation={presentation}
@@ -3972,7 +3987,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  						)}
  						{started && <RunFoot state={state.cancelled ? "cancelled" : "running"} elapsedMs={state.elapsedMs} />}
  					</RunBox>
-@@ -503,22 +538,29 @@
+@@ -514,15 +549,22 @@
  					look: "bash",
  					prefix: cmd.prefix,
  					header: config.header,
@@ -3996,7 +4011,8 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
 +			const live = state.isPartial && !cancelled && !context?.frozen && (job === undefined || job === "running");
  			const raw = context?.output ?? resultText(result);
  			const stripped = stripNotices(raw, details);
- 			const output = stripped.text.trimEnd();
+ 			// The job's pipe or redirected file, when the jobs sheet would follow it over the run's own output.
+@@ -534,7 +576,7 @@
  			const expanded = context?.expanded ?? state.expanded;
  			const showingFull = expanded && context?.isFullOutput === true;
  			const cmd = line(args);
@@ -4005,7 +4021,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			const shell = state.renderContext as ShellContext | undefined;
  			const presentation = shell?.shellPresentation;
  			// The traced script is the command after the executor hoisted any leading `cd`,
-@@ -527,8 +569,8 @@
+@@ -543,8 +585,8 @@
  			const scriptCwd = ranIn?.cwd ?? config.cwd?.(args);
  			const prefix = ranIn ? line(args, ranIn).prefix : cmd.prefix;
  			const frozen =
@@ -4016,7 +4032,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			const elapsedMs = live
  				? state.elapsedMs
  				: runStateValue === "background"
-@@ -537,15 +579,22 @@
+@@ -553,15 +595,22 @@
  			const meta = details?.meta;
  			const dispatches = details?.toolCommands ?? [];
  			const only = dispatches.length === 1 ? dispatches[0] : undefined;
@@ -4041,7 +4057,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  				};
  				return (
  					<ToolCommandNode
-@@ -555,17 +604,19 @@
+@@ -571,17 +620,19 @@
  					/>
  				);
  			});
@@ -4062,8 +4078,8 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
 +						<RunInput source={cmd.text} role="omp.tool.bash.command" lang="bash" wrap previewLines={policy?.codeMaxLines} />
  					)}
  					{commandNodes}
- 					{!sole && output.trim().length > 0 && (
-@@ -575,12 +626,11 @@
+ 					{followed && <RunSource label={followed.label} role="omp.tool.bash.source" />}
+@@ -592,12 +643,11 @@
  						state={runStateValue}
  						exitCode={details?.exitCode}
  						elapsedMs={elapsedMs}
@@ -4077,7 +4093,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  			const warning = outputNotices(
  				meta ? { ...meta, truncation: showingFull ? undefined : meta.truncation } : undefined,
  			).join(". ");
-@@ -588,7 +638,7 @@
+@@ -605,7 +655,7 @@
  				head: shellHead(config.title(args), cmd.text, callIntent(args), details, !live),
  				body,
  				...(details?.access ? { access: details.access } : {}),
@@ -4086,7 +4102,7 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  				preview: "children",
  				inline: true,
  				term: {
-@@ -597,16 +647,12 @@
+@@ -614,16 +664,12 @@
  					header: config.header,
  					...(callIntent(args) ? { intent: callIntent(args) } : {}),
  					result: true,
@@ -4414,7 +4430,7 @@ diff --git a/src/ui/tools/eval.tsx b/src/ui/tools/eval.tsx
 diff --git a/src/ui/tools/run.tsx b/src/ui/tools/run.tsx
 --- a/src/ui/tools/run.tsx
 +++ b/src/ui/tools/run.tsx
-@@ -94,6 +94,7 @@
+@@ -95,6 +95,7 @@
  	readonly role: string;
  	readonly lang: string;
  	readonly wrap: boolean;
@@ -4422,7 +4438,7 @@ diff --git a/src/ui/tools/run.tsx b/src/ui/tools/run.tsx
  }): JSXNode {
  	return (
  		<code
-@@ -101,7 +102,7 @@
+@@ -102,7 +103,7 @@
  			role={props.role}
  			lang={props.lang}
  			wrap={props.wrap}

@@ -22,7 +22,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-messages.ts b/packages/codi
 diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 --- a/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 +++ b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
-@@ -101,6 +101,7 @@
+@@ -103,6 +103,7 @@
  import { isRpcHostUriResult, RpcHostUriBridge } from "./host-uris";
  import { MAX_RPC_FRAME_BYTES, MAX_RPC_REASSEMBLED_BYTES, RpcFrameEncoder } from "./rpc-frame";
  import { claimRpcInput, readRpcInputFrames } from "./rpc-input";
@@ -30,7 +30,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  import { pageRpcMessages, RPC_MESSAGES_PAGE_BUSY_ERROR, RpcMessagesPageError } from "./rpc-messages";
  import { RpcBtwController } from "./rpc-btw";
  import { RpcGoalController } from "./rpc-goal";
-@@ -1815,7 +1816,9 @@
+@@ -1874,7 +1875,9 @@
  		sessionSettled: () => settleWatcher.isSettled(),
  		settledWithoutRun: () => void settleWatcher.check(),
  	});
@@ -41,7 +41,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  
  	const pendingExtensionRequests = new RpcPendingExtensionRequests();
  	// Plan approvals are approval-flagged selects that name the plan file, so the host can open it.
-@@ -2822,15 +2825,18 @@
+@@ -2943,15 +2946,18 @@
  
  			case "get_entries": {
  				try {
@@ -68,7 +68,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  				} catch (err) {
  					return error(id, "get_entries", err instanceof Error ? err.message : String(err), "unknown_since");
  				}
-@@ -3204,7 +3210,8 @@
+@@ -3327,7 +3333,8 @@
  			// =================================================================
  
  			case "get_messages": {
@@ -78,7 +78,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  			}
  
  			case "get_messages_page": {
-@@ -3223,6 +3230,7 @@
+@@ -3346,6 +3353,7 @@
  								messageCount: messages.length,
  							},
  							{ cursor: command.cursor, limit: command.limit },
@@ -140,7 +140,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-session-events.ts b/package
 diff --git a/packages/ai/src/providers/openai-shared.ts b/packages/ai/src/providers/openai-shared.ts
 --- a/packages/ai/src/providers/openai-shared.ts
 +++ b/packages/ai/src/providers/openai-shared.ts
-@@ -3867,6 +3867,7 @@
+@@ -3891,6 +3891,7 @@
  	if (!block.thinking) delta = delta.replace(/^\n+/, "");
  	if (!delta) return;
  	block.thinking += delta;

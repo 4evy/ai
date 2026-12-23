@@ -1,7 +1,7 @@
 diff --git a/packages/coding-agent/package.json b/packages/coding-agent/package.json
 --- a/packages/coding-agent/package.json
 +++ b/packages/coding-agent/package.json
-@@ -531,6 +531,10 @@
+@@ -539,6 +539,10 @@
  		"./tools/*": {
  			"types": "./src/tools/*.ts",
  			"import": "./src/tools/*.ts"
@@ -23,7 +23,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
  import type { CodeReviewAnnotation, TextReviewAnnotation } from "../custom-commands/bundled/annotate/annotation-types";
  export type { ComposerDecoration, ComposerDecorator, SubmitTransform } from "../../ui/composer/composer";
  export type { VimMode } from "../../ui/composer/vim";
-@@ -575,6 +576,9 @@
+@@ -576,6 +577,9 @@
  
  	/** Get the current text from the core input editor. */
  	getEditorText(): string;
@@ -33,7 +33,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
  
  	/** Show a multi-line editor for text editing. */
  	editor(
-@@ -1352,6 +1356,9 @@
+@@ -1353,6 +1357,9 @@
  	/** Called on session lifecycle events - use to reconstruct state or cleanup resources */
  	onSession?: (event: ToolSessionEvent, ctx: ExtensionContext) => void | Promise<void>;
  
@@ -57,7 +57,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/extension-ui-controller
 diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packages/coding-agent/src/modes/interactive/transcript.tsx
 --- a/packages/coding-agent/src/modes/interactive/transcript.tsx
 +++ b/packages/coding-agent/src/modes/interactive/transcript.tsx
-@@ -752,10 +752,11 @@
+@@ -754,10 +754,11 @@
  			}
  		}
  
@@ -71,7 +71,7 @@ diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packag
  		const renderCall = hooks?.renderCall;
  		const renderResult = hooks?.renderResult;
  		const merge = hooks?.mergeCallAndResult;
-@@ -769,7 +770,7 @@
+@@ -771,7 +772,7 @@
  			kind,
  			pending: mounted,
  			matches: (desired, builtin) => {
@@ -80,7 +80,7 @@ diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packag
  				return (
  					builtIn === builtin &&
  					call.id === desired.id &&
-@@ -778,6 +779,7 @@
+@@ -780,6 +781,7 @@
  					(timestamp === undefined || desired.timestamp === undefined || timestamp === desired.timestamp) &&
  					tool === desired.tool &&
  					label === desired.tool?.label &&
@@ -88,7 +88,7 @@ diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packag
  					renderCall === desiredHooks?.renderCall &&
  					renderResult === desiredHooks?.renderResult &&
  					merge === desiredHooks?.mergeCallAndResult &&
-@@ -805,17 +807,20 @@
+@@ -807,17 +809,20 @@
  		spec: ToolCallSpec,
  		builtIn: boolean,
  		before: TranscriptBlock | undefined,
@@ -115,7 +115,7 @@ diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packag
  		const call = new ToolCall({
  			id: spec.id,
  			name: spec.name,
-@@ -1351,6 +1356,9 @@
+@@ -1356,6 +1361,9 @@
  		details.completedTasks.length > 0
  	);
  }
@@ -125,7 +125,7 @@ diff --git a/packages/coding-agent/src/modes/interactive/transcript.tsx b/packag
  
  /** An extension tool's render hooks, when it has any. */
  function legacyRenderer(tool: AgentTool | undefined): LegacyToolRenderer | undefined {
-@@ -1372,10 +1380,10 @@
+@@ -1377,10 +1385,10 @@
  	const resolve = session?.toolCommands?.resolve;
  	if (!resolve) return undefined;
  	return name => {

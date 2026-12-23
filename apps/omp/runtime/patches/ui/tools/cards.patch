@@ -388,7 +388,7 @@ diff --git a/packages/coding-agent/src/ui/transcript/tool-block.tsx b/packages/c
 diff --git a/packages/tui/src/term/backend.ts b/packages/tui/src/term/backend.ts
 --- a/packages/tui/src/term/backend.ts
 +++ b/packages/tui/src/term/backend.ts
-@@ -1038,6 +1038,6 @@
+@@ -1043,6 +1043,6 @@
  	/**
  	 * Share `capacity` rows among the live blocks `main[first + i]` (`live <= i < count`) whose rows
 -	 * overflow it, into `shown`: every active (unsettled) block keeps at least one row, the newest take
@@ -397,7 +397,7 @@ diff --git a/packages/tui/src/term/backend.ts b/packages/tui/src/term/backend.ts
 +	 * The newest take the rest, settled blocks only what is left. When active blocks outnumber rows the newest
  	 * `capacity - 1` keep one each under a summary row; returns how many blocks that row stands for.
  	 */
-@@ -1073,10 +1073,18 @@
+@@ -1078,10 +1078,18 @@
  		}
  		let left = capacity - (summary > 0 ? 1 : 0);
 -		let owed = active.length;

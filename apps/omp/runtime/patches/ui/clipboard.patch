@@ -1,7 +1,7 @@
 diff --git a/packages/coding-agent/src/modes/controllers/input-controller.ts b/packages/coding-agent/src/modes/controllers/input-controller.ts
 --- a/packages/coding-agent/src/modes/controllers/input-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/input-controller.ts
-@@ -966,6 +966,10 @@
+@@ -968,6 +968,10 @@
  			this.toggleThinkingBlockVisibility();
  			return true;
  		}
@@ -12,7 +12,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/input-controller.ts b/p
  		if (km.matches(key, "app.history.search")) {
  			this.ctx.showHistorySearch();
  			return true;
-@@ -4196,6 +4200,24 @@
+@@ -4213,6 +4217,24 @@
  		void this.#copyWithPreview(this.ctx.composer.sliceRichText(start, end), "Copied line");
  	}
  
@@ -40,7 +40,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/input-controller.ts b/p
 diff --git a/packages/coding-agent/src/config/keybindings/app-keybindings.ts b/packages/coding-agent/src/config/keybindings/app-keybindings.ts
 --- a/packages/coding-agent/src/config/keybindings/app-keybindings.ts
 +++ b/packages/coding-agent/src/config/keybindings/app-keybindings.ts
-@@ -32,6 +32,7 @@
+@@ -33,6 +33,7 @@
  	"app.clipboard.pasteTextRaw": true;
  	"app.clipboard.copyLine": true;
  	"app.clipboard.copyPrompt": true;
@@ -48,7 +48,7 @@ diff --git a/packages/coding-agent/src/config/keybindings/app-keybindings.ts b/p
  	"app.transcript.pageUp": true;
  	"app.transcript.pageDown": true;
  	"app.transcript.halfPageUp": true;
-@@ -208,6 +209,10 @@
+@@ -213,6 +214,10 @@
  		defaultKeys: "alt+shift+c",
  		description: "Copy prompt",
  	},

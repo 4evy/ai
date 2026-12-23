@@ -2,7 +2,6 @@
   "profiles": {
     "runtime": [
       "commit/command.patch",
-      "extensions/pi-ai.patch",
       "ssh/ssh.patch",
       "workspace/workspace.patch",
       "compression/compression.patch",

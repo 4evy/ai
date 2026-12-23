@@ -24,7 +24,6 @@ export interface RemoteJobDetails extends BashToolDetails {
   rpcDisplay?: string | undefined;
   workflow?: WorkflowResult | undefined;
   notices?: string[] | undefined;
-  job?: string | undefined;
   connectionId?: string | undefined;
   remoteExitCode?: number | undefined;
   exitReason?: string | undefined;

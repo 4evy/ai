@@ -13,7 +13,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/todo-command-controller
 diff --git a/packages/coding-agent/src/modes/settings.ts b/packages/coding-agent/src/modes/settings.ts
 --- a/packages/coding-agent/src/modes/settings.ts
 +++ b/packages/coding-agent/src/modes/settings.ts
-@@ -977,10 +977,10 @@
+@@ -981,10 +981,10 @@
  		group: "Display",
  		label: "Pinned Agents",
  		description:
@@ -29,7 +29,7 @@ diff --git a/packages/coding-agent/src/modes/settings.ts b/packages/coding-agent
 diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/coding-agent/src/modes/interactive-mode.ts
 --- a/packages/coding-agent/src/modes/interactive-mode.ts
 +++ b/packages/coding-agent/src/modes/interactive-mode.ts
-@@ -488,6 +488,7 @@
+@@ -497,6 +497,7 @@
  	type WorkingSpec,
  } from "../ui/dock";
  import { markdownFenceFor } from "@oh-my-pi/pi-utils/template";
@@ -37,7 +37,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  import { CodexResetFireworks, FIREWORKS_SHEET } from "../ui/overlays/panels/codex-reset-fireworks";
  import { ErrorBanner, type ErrorBannerAction } from "../ui/overlays/panels/error-banner";
  import { PlanReview, planReviewSheet } from "../ui/overlays/panels/plan-review";
-@@ -973,6 +974,7 @@
+@@ -965,6 +966,7 @@
  	}
  	/** Band composer hides `session_name` in the status band, so the title docks onto the working row. */
  	#workingTitleTrailer(): string | undefined {
@@ -45,7 +45,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  		if (cfgComposerShape.get(settings) !== "band") return undefined;
  		const name = this.sessionManager.getSessionName();
  		if (!name) return undefined;
-@@ -1723,8 +1725,6 @@
+@@ -1728,8 +1730,6 @@
  	#tapeSheetHandle: OverlayHandle | undefined;
  	readonly #traySessionWatches = new Map<AgentSessionHandle, () => void>();
  	#traySyncTimer?: NodeJS.Timeout;
@@ -54,7 +54,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  	#runningSubagentCount = 0;
  	readonly #wordCompletion = new WordCompletionProvider(textPredictionBackend);
  	/** Bumped when state the composer hint reads may have changed. */
-@@ -1989,10 +1989,11 @@
+@@ -2001,10 +2001,11 @@
  			this.shell.native();
  			// Tern lays figures out itself: its rasters keep their full size.
  			const figureRows = nativeRendering() ? undefined : computeFigureMaxRows(rows);
@@ -67,7 +67,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  				this.hud.deferred.maxRows.set(deferredMaxRows(rows));
  			});
  		});
-@@ -2565,7 +2566,7 @@
+@@ -2578,7 +2579,7 @@
  			this.#observerRegistry.subscribeToEventBus(this.#eventBus, this.#subagentEventBus ?? this.#eventBus);
  		}
  		this.#observerRegistry.setMainSession(this.sessionManager.getSessionFile() ?? undefined);
@@ -76,7 +76,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  		this.#observerRegistry.onChange(() => this.#scheduleObserverUiSync());
  		// Resuming from `/pause` repaints so elapsed markers catch up immediately.
  		this.#eventBusUnsubscribers.push(
-@@ -4373,13 +4374,15 @@
+@@ -4439,13 +4440,15 @@
  		);
  	}
  
@@ -97,7 +97,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  	}
  
  	#cancelTodoAutoClearTimer(): void {
-@@ -4454,9 +4457,12 @@
+@@ -4520,9 +4523,12 @@
  		this.syncRunningSubagentBadge();
  		// Only the pending-todo highlight reads subagent descriptions: repaint, but never re-sync HUD state
  		// (that would re-arm the auto-clear timer).
@@ -113,7 +113,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  		if (this.#trayShown()) this.#syncTray();
  	}
  
-@@ -4467,9 +4473,7 @@
+@@ -4533,9 +4539,7 @@
  		}
  	}
  
@@ -124,26 +124,26 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
  		const todo = this.hud.todo;
  		batch(() => {
  			todo.phases.set(this.todoPhases);
-@@ -4526,18 +4530,23 @@
+@@ -4592,18 +4596,23 @@
  	}
  
  	/** Anchored HUD of in-flight subagents, driven by observer-registry change events. */
 -	#renderSubagentList(): void {
 +	#renderSubagentList(sessions = this.#observerRegistry.getSessions()): void {
  		const hud = this.hud.subagents;
- 		const mode = cfgDisplayPinnedAgents.get(settings);
+ 		const mode = cfgDisplayPinnedAgents.get(this.settings);
 -		const entries =
 -			mode === "off"
 -				? []
--				: subagentEntries(this.#observerRegistry.getSessions(), cfgTaskShowResolvedModelBadge.get(settings));
+-				: subagentEntries(this.#observerRegistry.getSessions(), cfgTaskShowResolvedModelBadge.get(this.settings));
 +		const expanded = this.#pinnedHudOverride ?? mode === "full";
 +		const hubKey = actionKey("app.agents.hub", this.keybindings);
-+		const entries = mode === "off" ? [] : subagentEntries(sessions, cfgTaskShowResolvedModelBadge.get(settings));
++		const entries = mode === "off" ? [] : subagentEntries(sessions, cfgTaskShowResolvedModelBadge.get(this.settings));
  		batch(() => {
  			hud.entries.set(entries);
 -			hud.expanded.set(this.#pinnedHudOverride ?? mode === "full");
 +			hud.expanded.set(expanded);
- 			hud.livePreview.set(cfgDisplaySubagentLivePreview.get(settings) && !agentPauseGate.paused);
+ 			hud.livePreview.set(cfgDisplaySubagentLivePreview.get(this.settings) && !agentPauseGate.paused);
 -			hud.hubKey.set(actionKey("app.agents.hub", this.keybindings) || undefined);
 +			hud.hubKey.set(hubKey || undefined);
 +			this.hud.todo.liveAgents.set({
@@ -158,7 +158,7 @@ diff --git a/packages/coding-agent/src/modes/interactive-mode.ts b/packages/codi
 diff --git a/packages/coding-agent/src/modes/interactive/frame.tsx b/packages/coding-agent/src/modes/interactive/frame.tsx
 --- a/packages/coding-agent/src/modes/interactive/frame.tsx
 +++ b/packages/coding-agent/src/modes/interactive/frame.tsx
-@@ -659,8 +659,18 @@
+@@ -662,8 +662,18 @@
  		dock.held = () => hud.status.current()?.kind === "working";
  		dock.slot("pendingShell").set(() => <PendingShellRuns runs={this.pendingShellRuns} />);
  		dock.slot("pendingMessages").set(() => <QueuedMessages model={hud.queue} />);
