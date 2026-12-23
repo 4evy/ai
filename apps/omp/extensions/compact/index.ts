@@ -12,8 +12,8 @@ import { registerToolPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/regist
 import { todoPresenter } from "@oh-my-pi/pi-coding-agent/ui/tools/todo.tsx";
 import { isUiNode } from "@oh-my-pi/pi-tui";
 import { plainText } from "@oh-my-pi/pi-tui/term/painters/picker";
-import { flattenLine } from "@oh-my-pi/pi-tui/text/sanitize";
 import { truncate } from "@oh-my-pi/pi-tui/text/width";
+import { flattenLine } from "@oh-my-pi/pi-utils";
 import type { TspChecklistProps, TspText } from "@oh-my-pi/pi-wire";
 import { compactStatusLine } from "../../lib/compact/billing";
 import { compactEvalHistory } from "../../lib/compact/eval/history";

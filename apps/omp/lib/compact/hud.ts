@@ -6,9 +6,8 @@ import type {
 import { jsx } from "@oh-my-pi/pi-tui/jsx-runtime";
 import { defineRolePainter, EMPTY_BLOCK } from "@oh-my-pi/pi-tui/term/paint";
 import { styledText } from "@oh-my-pi/pi-tui/term/painters/layout";
-import { flattenLine } from "@oh-my-pi/pi-tui/text/sanitize";
 import { truncate, visibleWidth } from "@oh-my-pi/pi-tui/text/width";
-import { sanitizeText } from "@oh-my-pi/pi-utils";
+import { flattenLine, sanitizeText } from "@oh-my-pi/pi-utils";
 import type { TspSpan } from "@oh-my-pi/pi-wire";
 
 interface CompactHudLook {

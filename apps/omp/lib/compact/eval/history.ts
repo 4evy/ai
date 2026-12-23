@@ -11,9 +11,8 @@ import {
 import type { EvalStatusRenderer } from "@oh-my-pi/pi-coding-agent/ui/tools/eval.tsx";
 import type { JSXNode } from "@oh-my-pi/pi-tui";
 import { jsx } from "@oh-my-pi/pi-tui/jsx-runtime";
-import { flattenLine } from "@oh-my-pi/pi-tui/text/sanitize";
 import { replaceTabs, truncate } from "@oh-my-pi/pi-tui/text/width";
-import { sanitizeText } from "@oh-my-pi/pi-utils";
+import { flattenLine, sanitizeText } from "@oh-my-pi/pi-utils";
 import type { TspSpan } from "@oh-my-pi/pi-wire";
 
 /** Notices stay visible even when newer routine events follow them */
