@@ -14,7 +14,7 @@
     "acorn-walk": "8.3.5",
     "valibot": "1.6.0",
     "vscode-jsonrpc": "10.0.2",
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "@logtape/logtape": "2.4.3",
     "@logtape/file": "2.4.3",
     "@logtape/redaction": "2.4.3",

@@ -13,7 +13,7 @@
         "@optique/valibot": "1.4.0",
         "atomically": "2.1.1",
         "diff": "9.0.0",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
         "valibot": "1.6.0",
         "vscode-jsonrpc": "10.0.2",
       },
@@ -40,7 +40,7 @@
         "acorn": "8.19.2",
         "acorn-walk": "8.3.5",
         "atomically": "2.1.1",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
       },
       "devDependencies": {
         "@types/bun": "catalog:",
@@ -59,7 +59,7 @@
         "@oh-my-pi/pi-utils": "19.8.12",
         "@optique/core": "1.4.0",
         "@tailnet/tailscaled": "0.1.2",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
         "farstep": "workspace:*",
         "ipaddr.js": "2.5.0",
         "valibot": "1.6.0",
@@ -104,7 +104,7 @@
         "@valibot/to-json-schema": "1.8.1",
         "dependency-graph": "1.0.0",
         "drizzle-orm": "0.45.4",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
         "fast-json-stable-stringify": "2.1.0",
         "leven": "4.1.0",
         "plist": "5.2.2",
@@ -133,7 +133,7 @@
         "@opentelemetry/exporter-trace-otlp-http": "0.303.0",
         "@opentelemetry/resources": "3.2.0",
         "@opentelemetry/sdk-trace": "3.2.0",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
         "valibot": "1.6.0",
       },
       "devDependencies": {
@@ -150,7 +150,7 @@
         "@ai/values": "workspace:*",
         "@modelcontextprotocol/sdk": "1.32.3",
         "@valibot/to-json-schema": "1.8.1",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
         "mdast-util-from-markdown": "2.1.0",
         "valibot": "1.6.0",
       },
@@ -165,7 +165,7 @@
       "version": "1.0.0",
       "dependencies": {
         "@valibot/to-json-schema": "1.8.1",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
         "valibot": "1.6.0",
       },
       "devDependencies": {
@@ -632,7 +632,7 @@
 
     "ee-first": ["ee-first@1.1.1", "", {}, "sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow=="],
 
-    "effect": ["effect@4.2.1", "", {}, "sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw=="],
+    "effect": ["effect@4.2.2", "", {}, "sha512-iYBilUlMJY+NaRfUTB9XmljxG4Dm/q7NDTo6CP5qocYvB91+3XzcFtJnVxKHqU09HZ509TxPtQegXad6Uqnrpg=="],
 
     "emoji-regex": ["emoji-regex@10.6.0", "", {}, "sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A=="],
 

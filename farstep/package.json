@@ -42,7 +42,7 @@
     "@valibot/to-json-schema": "1.8.1",
     "dependency-graph": "1.0.0",
     "drizzle-orm": "0.45.4",
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "fast-json-stable-stringify": "2.1.0",
     "leven": "4.1.0",
     "plist": "5.2.2",

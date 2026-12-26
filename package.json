@@ -5,7 +5,7 @@
     "@optique/valibot": "1.4.0",
     "valibot": "1.6.0",
     "vscode-jsonrpc": "10.0.2",
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "@ai/values": "workspace:*",
     "@ai/runtime": "workspace:*",
     "@ai/toolkit": "workspace:*",

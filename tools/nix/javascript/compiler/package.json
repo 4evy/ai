@@ -4,7 +4,7 @@
   "private": true,
   "dependencies": {
     "@optique/core": "1.4.0",
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "valibot": "1.6.0",
     "vite": "8.4.4"
   }
