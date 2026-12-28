@@ -22,7 +22,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-messages.ts b/packages/codi
 diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 --- a/packages/coding-agent/src/modes/rpc/rpc-mode.ts
 +++ b/packages/coding-agent/src/modes/rpc/rpc-mode.ts
-@@ -103,6 +103,7 @@
+@@ -102,6 +102,7 @@
  import { isRpcHostUriResult, RpcHostUriBridge } from "./host-uris";
  import { MAX_RPC_FRAME_BYTES, MAX_RPC_REASSEMBLED_BYTES, RpcFrameEncoder } from "./rpc-frame";
  import { claimRpcInput, readRpcInputFrames } from "./rpc-input";
@@ -30,7 +30,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  import { pageRpcMessages, RPC_MESSAGES_PAGE_BUSY_ERROR, RpcMessagesPageError } from "./rpc-messages";
  import { RpcBtwController } from "./rpc-btw";
  import { RpcGoalController } from "./rpc-goal";
-@@ -1874,7 +1875,9 @@
+@@ -1873,7 +1874,9 @@
  		sessionSettled: () => settleWatcher.isSettled(),
  		settledWithoutRun: () => void settleWatcher.check(),
  	});
@@ -41,7 +41,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  
  	const pendingExtensionRequests = new RpcPendingExtensionRequests();
  	// Plan approvals are approval-flagged selects that name the plan file, so the host can open it.
-@@ -1962,6 +1965,9 @@
+@@ -1961,6 +1964,9 @@
  		}
  
  		get formDialog(): ExtensionUIContext["formDialog"] {
@@ -51,7 +51,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  			return (html, dialogOptions) =>
  				requestRpcFormDialog(
  					this.pendingRequests,
-@@ -2943,15 +2949,18 @@
+@@ -2936,15 +2942,18 @@
  
  			case "get_entries": {
  				try {
@@ -78,7 +78,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  				} catch (err) {
  					return error(id, "get_entries", err instanceof Error ? err.message : String(err), "unknown_since");
  				}
-@@ -3327,7 +3336,8 @@
+@@ -3320,7 +3329,8 @@
  			// =================================================================
  
  			case "get_messages": {
@@ -88,7 +88,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  			}
  
  			case "get_messages_page": {
-@@ -3346,6 +3356,7 @@
+@@ -3339,6 +3349,7 @@
  								messageCount: messages.length,
  							},
  							{ cursor: command.cursor, limit: command.limit },
