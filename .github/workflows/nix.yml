@@ -18,7 +18,8 @@ permissions: {}
 jobs:
   check:
     name: ${{ inputs.task }} (${{ inputs.system }})
-    runs-on: ${{ inputs.system == 'aarch64-darwin' && 'macos-26' || inputs.system == 'aarch64-linux' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
+    # GitHub's standard macOS 27 Arm64 runner uses the Xcode label
+    runs-on: ${{ inputs.system == 'aarch64-darwin' && 'xcode-27' || inputs.system == 'aarch64-linux' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
     timeout-minutes: ${{ inputs.task == 'packages' && 180 || 90 }}
     permissions:
       contents: read
