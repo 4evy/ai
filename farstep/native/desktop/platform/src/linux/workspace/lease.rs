@@ -6,14 +6,23 @@ use backon::Retryable;
 use zbus::OwnedFd;
 use zbus_systemd::systemd1::ManagerProxy;
 
-use super::super::protocol::{Failure, Result};
-use super::bus::{adapter, launch_bus};
+use super::super::protocol::{Failure, MAX_URI_BYTES, Result};
+use super::super::require_sway_session;
+use super::bus::{WorkspacesProxy, session_bus};
 use super::scope::{SCOPE_STOP_WAIT, SCOPE_WAIT, WaitError, manager_bus, scope};
 use super::{Lease, prerequisite};
 
 impl Lease {
-    pub async fn open(bus: zbus::Connection, uri: &str) -> Result<Self> {
-        let adapter = adapter(&bus).await.map_err(prerequisite)?;
+    pub async fn open(uri: &str) -> Result<Self> {
+        require_sway_session()?;
+        if uri.len() > MAX_URI_BYTES {
+            return Err(Failure::new("invalid-request", "URI exceeds limit"));
+        }
+        let uri: ashpd::Uri = uri
+            .parse()
+            .map_err(|error| Failure::new("invalid-request", error))?;
+        let bus = session_bus().await?;
+        let adapter = WorkspacesProxy::new(&bus).await.map_err(prerequisite)?;
         let id = uuid::Uuid::new_v4().to_string();
         let mut profile = tempfile::Builder::new()
             .prefix("omp-gui-")
@@ -34,7 +43,7 @@ impl Lease {
         let _: u32 = adapter
             .open(
                 &id,
-                uri,
+                uri.as_str(),
                 profile.path().to_string_lossy().as_ref(),
                 &environment,
             )
@@ -52,18 +61,14 @@ impl Lease {
     }
 
     pub(super) async fn launch(arguments: &[String]) -> Result<Self> {
+        require_sway_session()?;
         if arguments.is_empty() {
             return Err(Failure::new(
                 "invalid-request",
                 "workspace run requires an executable",
             ));
         }
-        if std::env::var_os("WAYLAND_DISPLAY").is_none() {
-            return Err(prerequisite(
-                "Wayland graphical-session environment is required",
-            ));
-        }
-        let bus = launch_bus().await?;
+        let bus = session_bus().await?;
         let id = uuid::Uuid::new_v4().to_string();
         let duplicate = |fd: std::os::fd::BorrowedFd<'_>| -> Result<OwnedFd> {
             fd.try_clone_to_owned()
@@ -84,7 +89,7 @@ impl Lease {
                 .into_owned(),
         );
         let directory = std::env::current_dir().map_err(prerequisite)?;
-        let _: u32 = adapter(&bus)
+        let _: u32 = WorkspacesProxy::new(&bus)
             .await
             .map_err(prerequisite)?
             .launch(
@@ -105,7 +110,7 @@ impl Lease {
     }
 
     pub(super) async fn status(&self) -> Result<(bool, bool, i32)> {
-        adapter(&self.bus)
+        WorkspacesProxy::new(&self.bus)
             .await
             .map_err(prerequisite)?
             .status(&self.id)
@@ -167,7 +172,9 @@ impl Lease {
         // Stop all descendants while pre-map routing remains installed
         self.signal_scope(rustix::process::Signal::TERM.as_raw())
             .await?;
-        let proxy = adapter(&self.bus).await.map_err(prerequisite)?;
+        let proxy = WorkspacesProxy::new(&self.bus)
+            .await
+            .map_err(prerequisite)?;
         let complete = (|| async {
             if proxy.release(&self.id).await.map_err(prerequisite)? {
                 Ok(())

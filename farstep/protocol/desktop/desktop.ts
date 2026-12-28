@@ -13,13 +13,7 @@ const key = v.pipe(v.string(), v.minLength(1), v.maxLength(1024));
 const duration = v.pipe(v.number(), v.finite(), v.minValue(0));
 const sourceSchema = v.picklist(["monitor", "window"]);
 export const textReceiptSchema = v.strictObject({
-  mechanism: v.picklist([
-    "ei-text",
-    "portal-clipboard",
-    "data-control",
-    "native-unicode",
-    "none",
-  ]),
+  mechanism: v.picklist(["data-control", "native-unicode", "none"]),
   clipboardChanged: v.boolean(),
   submittedBytes: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
   partial: v.boolean(),

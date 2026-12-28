@@ -6,9 +6,10 @@ use zbus::Variant;
 use zbus_systemd::systemd1::ManagerProxy;
 
 use super::super::protocol::{Failure, Result};
-use super::bus::adapter;
+use super::super::require_sway_session;
+use super::bus::{WorkspacesProxy, session_bus};
 use super::scope::{SCOPE_POLL_INTERVAL, SCOPE_WAIT, WaitError, in_scope, manager_bus, scope};
-use super::{Lease, prerequisite, proxy};
+use super::{Lease, prerequisite};
 
 pub(super) fn signal_exit_code(signal: i32) -> i32 {
     128 + signal
@@ -61,6 +62,7 @@ pub async fn run(arguments: &[String]) -> Result<i32> {
 }
 
 pub async fn child(id: &str, arguments: &[String]) -> Result<()> {
+    require_sway_session()?;
     uuid::Uuid::parse_str(id).map_err(prerequisite)?;
     if arguments.is_empty() {
         return Err(Failure::new(
@@ -68,7 +70,7 @@ pub async fn child(id: &str, arguments: &[String]) -> Result<()> {
             "workspace child requires an executable",
         ));
     }
-    let bus = zbus::Connection::session().await.map_err(prerequisite)?;
+    let bus = session_bus().await?;
     let unit = scope(id);
     let mut properties = vec![
         ("PIDs", Variant::new(vec![std::process::id()])),
@@ -105,15 +107,14 @@ pub async fn child(id: &str, arguments: &[String]) -> Result<()> {
     .when(|error| matches!(error, WaitError::Pending))
     .await
     .map_err(|error| error.failure("The user-systemd launch scope did not attach"))?;
-    let _: () = adapter(&bus)
+    let _: () = WorkspacesProxy::new(&bus)
         .await
         .map_err(prerequisite)?
         .ready(id)
         .await
         .map_err(prerequisite)?;
     drop(bus);
-    // The session daemon closes FD 3, so its activation environment must not
-    // advertise that inherited socket to portals or their GTK descendants
+    // Portals on the isolated bus cannot use the caller's inherited Wayland FD
     let mut command = std::process::Command::new("setsid");
     command
         .env_remove("WAYLAND_SOCKET")
@@ -128,27 +129,5 @@ pub async fn child(id: &str, arguments: &[String]) -> Result<()> {
         .args(["workspace", "app", "--"])
         .args(arguments)
         .exec();
-    Err(prerequisite(error))
-}
-
-pub fn app(arguments: &[String]) -> Result<()> {
-    if std::env::var("FARSTEP_WORKSPACE_SOCKET").as_deref() == Ok("proxy") {
-        return proxy::run(arguments);
-    }
-    let Some((executable, arguments)) = arguments.split_first() else {
-        return Err(Failure::new(
-            "invalid-request",
-            "workspace app requires an executable",
-        ));
-    };
-    // Only the direct native app inherits the compositor's trusted socket
-    let mut command = std::process::Command::new(executable);
-    command.args(arguments);
-    if std::env::var("FARSTEP_WORKSPACE_SOCKET").as_deref() == Ok("inherited") {
-        command.env("WAYLAND_SOCKET", "3");
-    } else {
-        command.env_remove("WAYLAND_SOCKET");
-    }
-    let error = command.exec();
     Err(prerequisite(error))
 }

@@ -1,14 +1,12 @@
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
-use std::time::Instant;
 
 use wayland_client::protocol::wl_keyboard;
 use wayland_client::{Connection, Dispatch, QueueHandle};
-use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1;
 use xkbcommon::xkb;
 
+use super::super::keyboard;
 use super::super::protocol::{Failure, Result};
-use super::super::{XKB_KEYCODE_OFFSET, keyboard};
 use super::state::State;
 
 #[derive(Default)]
@@ -17,76 +15,6 @@ pub(super) struct KeyboardMap {
     pub(super) identity: String,
     pub(super) group: usize,
     pub(super) failure: Option<Failure>,
-}
-
-pub(super) struct PrivateKeyboard {
-    keyboard: ZwpVirtualKeyboardV1,
-    state: xkb::State,
-    epoch: Instant,
-}
-
-impl PrivateKeyboard {
-    pub(super) fn new(keyboard: ZwpVirtualKeyboardV1) -> Result<Self> {
-        use std::io::Write;
-        use std::os::fd::AsFd;
-        let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
-        let map = xkb::Keymap::new_from_names(
-            &context,
-            "evdev",
-            "pc105",
-            "us",
-            "",
-            None,
-            xkb::KEYMAP_COMPILE_NO_FLAGS,
-        )
-        .ok_or_else(|| {
-            Failure::new(
-                "missing-protocol",
-                "Private keyboard keymap cannot be compiled",
-            )
-        })?;
-        let keymap = map.get_as_string(xkb::KEYMAP_FORMAT_TEXT_V1);
-        let mut file = tempfile::tempfile().map_err(|error| Failure::new("prerequisite", error))?;
-        file.write_all(keymap.as_bytes())
-            .and_then(|()| file.write_all(b"\0"))
-            .map_err(|error| Failure::new("prerequisite", error))?;
-        keyboard.keymap(
-            xkb::KEYMAP_FORMAT_TEXT_V1,
-            file.as_fd(),
-            keymap.len() as u32 + 1,
-        );
-        Ok(Self {
-            keyboard,
-            state: xkb::State::new(&map),
-            epoch: Instant::now(),
-        })
-    }
-
-    pub(super) fn raw(&mut self, code: u32, pressed: bool) -> Result<()> {
-        let evdev = code
-            .checked_sub(XKB_KEYCODE_OFFSET)
-            .ok_or_else(|| Failure::new("invalid-request", "Private keycode is invalid"))?;
-        self.state.update_key(
-            xkb::Keycode::new(code),
-            if pressed {
-                xkb::KeyDirection::Down
-            } else {
-                xkb::KeyDirection::Up
-            },
-        );
-        self.keyboard.modifiers(
-            self.state.serialize_mods(xkb::STATE_MODS_DEPRESSED),
-            self.state.serialize_mods(xkb::STATE_MODS_LATCHED),
-            self.state.serialize_mods(xkb::STATE_MODS_LOCKED),
-            self.state.serialize_layout(xkb::STATE_LAYOUT_EFFECTIVE),
-        );
-        self.keyboard.key(
-            self.epoch.elapsed().as_millis() as u32,
-            evdev,
-            u32::from(pressed),
-        );
-        Ok(())
-    }
 }
 
 impl Dispatch<wl_keyboard::WlKeyboard, ()> for State {
@@ -157,7 +85,7 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for State {
 }
 
 fn keyboard_layouts(fd: std::os::fd::OwnedFd, size: u32) -> Result<KeyboardMap> {
-    let map = keyboard::keymap(fd, size, "Wayland")?;
+    let map = keyboard::keymap(fd, size)?;
     let layouts = (0..map.num_layouts())
         .map(|layout| {
             let mut symbols = HashMap::<u32, u16>::new();

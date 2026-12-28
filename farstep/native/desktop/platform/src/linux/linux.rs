@@ -5,13 +5,9 @@ mod capture;
 mod clipboard;
 #[path = "direct/direct.rs"]
 mod direct;
-#[path = "eis/eis.rs"]
-mod eis;
 mod error;
 #[path = "keyboard/keyboard.rs"]
 mod keyboard;
-#[path = "nested/nested.rs"]
-mod nested;
 #[path = "portal/portal.rs"]
 mod portal;
 mod protocol;
@@ -33,10 +29,28 @@ use tokio::net::UnixListener;
 use tokio_util::sync::CancellationToken;
 
 const MAX_IDENTITY_BYTES: u64 = 4096;
-const MAX_KEYMAP_BYTES: u32 = 16 * 1024 * 1024;
-// XKB keycodes include an offset from Linux evdev codes
-const XKB_KEYCODE_OFFSET: u32 = 8;
-const PRIVATE_OUTPUT: &str = "HEADLESS-1";
+
+fn require_sway_session() -> Result<()> {
+    if !std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|desktop| {
+        desktop
+            .split(':')
+            .any(|name| name.eq_ignore_ascii_case("sway"))
+    }) {
+        return Err(Failure::new(
+            "unsupported-platform",
+            "Linux desktop requires a Sway session (XDG_CURRENT_DESKTOP=sway)",
+        ));
+    }
+    for variable in ["SWAYSOCK", "WAYLAND_DISPLAY"] {
+        if std::env::var_os(variable).is_none_or(|value| value.is_empty()) {
+            return Err(Failure::new(
+                "unsupported-platform",
+                format!("Sway session environment is missing {variable}"),
+            ));
+        }
+    }
+    Ok(())
+}
 
 pub(super) fn maintenance_gate(
     state: &Path,
@@ -90,24 +104,17 @@ fn private_directory(path: &Path) -> Result<()> {
 }
 
 pub async fn daemon() -> Result<()> {
+    require_sway_session()?;
     let paths = DaemonPaths::prepare()?;
     let installation_id = installation_id(&paths.state)?;
     let socket = paths.runtime.join("desktop.sock");
     prepare_socket(&socket).await?;
-    if nested::cosmic() {
-        return nested::run().await;
-    }
-    if std::env::var("FARSTEP_NESTED_DESKTOP").as_deref() == Ok("cosmic") {
-        direct::Direct::private().await?;
-    }
     let mut broker = broker::Broker::start().await?;
     let listener = listen(&socket)?;
     let shared = Shared::new(backend::Linux, paths.state, installation_id);
     let shutdown = shutdown_signal();
     let broker_failed = serve(&listener, &shared, &shutdown, &mut broker).await?;
-    if let Some(broker) = broker {
-        broker.stop().await;
-    }
+    broker.stop().await;
     let _ = std::fs::remove_file(socket);
     if broker_failed {
         return Err(Failure::new("disconnected", "Workspace broker stopped"));
@@ -192,10 +199,6 @@ fn listen(socket: &Path) -> Result<UnixListener> {
     let listener = UnixListener::bind(socket).map_err(|e| Failure::new("prerequisite", e))?;
     std::fs::set_permissions(socket, std::fs::Permissions::from_mode(0o600))
         .map_err(|e| Failure::new("prerequisite", e))?;
-    if let Some(ready) = std::env::var_os("FARSTEP_NESTED_READY") {
-        std::fs::write(ready, std::process::id().to_string())
-            .map_err(|error| Failure::new("prerequisite", error))?;
-    }
     Ok(listener)
 }
 
@@ -218,17 +221,14 @@ async fn serve(
     listener: &UnixListener,
     shared: &Arc<Shared>,
     shutdown: &CancellationToken,
-    broker: &mut Option<broker::Broker>,
+    broker: &mut broker::Broker,
 ) -> Result<bool> {
     let mut tasks = tokio::task::JoinSet::new();
     let mut broker_failed = false;
     loop {
         tokio::select! {
             _ = shutdown.cancelled() => break,
-            Some(()) = async {
-                broker.as_mut()?.exited().await;
-                Some(())
-            } => {
+            _ = broker.exited() => {
                 broker_failed = true;
                 shutdown.cancel();
                 break;

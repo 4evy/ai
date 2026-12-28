@@ -5,7 +5,7 @@ use farstep_desktop_api::{Backend, DesktopSession, SessionInfo, WorkspaceLease};
 use farstep_protocol::*;
 use tokio_util::sync::CancellationToken;
 
-use super::{portal, session, workspace};
+use super::{direct, portal, require_sway_session, session, workspace};
 
 pub async fn inspect() -> Result<String> {
     serde_json::to_string(&Linux.inspect(None).await?)
@@ -26,25 +26,27 @@ impl Backend for Linux {
     }
 
     async fn inspect(&self, session: Option<SessionInfo>) -> Result<Inspection> {
+        require_sway_session().map_err(Failure::from)?;
         let (discovery, workspace) = tokio::join!(portal::discover(), workspace::backend());
-        let discovery = discovery.map_err(Failure::from)?;
-        let capture = if discovery.private {
-            Ok("private-screencopy")
-        } else if discovery.sources.is_empty() {
-            Err(super::protocol::Failure::new(
-                "missing-protocol",
-                "ScreenCast portal/source unavailable",
-            ))
-        } else {
-            Ok("portal-screencast")
+        let unavailable;
+        let capture = match &discovery {
+            Ok(discovery) if discovery.sources.is_empty() => {
+                unavailable = super::protocol::Failure::new(
+                    "missing-protocol",
+                    "Sway ScreenCast portal/source unavailable; configure xdg-desktop-portal-wlr",
+                );
+                Err(&unavailable)
+            }
+            Ok(_) => Ok(portal::BACKEND),
+            Err(error) => Err(error),
         };
-        let control = capture.as_ref().and(discovery.control.as_ref());
-        let clipboard = control.and(discovery.clipboard.as_ref());
+        let control = capture.and_then(|_| discovery.as_ref()?.control.as_ref().copied());
+        let clipboard = control.and_then(|_| discovery.as_ref()?.clipboard.as_ref().copied());
         let controlled = session.as_ref().is_some_and(|s| s.control);
         Ok(Inspection {
             status: "ok",
             operations: [
-                ("capture", capture.as_ref(), session.is_some()),
+                ("capture", capture, session.is_some()),
                 ("keyboard", control, controlled),
                 ("pointer", control, controlled),
                 (
@@ -52,19 +54,21 @@ impl Backend for Linux {
                     clipboard,
                     session.as_ref().is_some_and(|s| s.clipboard),
                 ),
-                ("open", workspace.as_ref(), workspace.is_ok()),
+                ("open", workspace.as_ref().copied(), workspace.is_ok()),
             ]
             .into_iter()
             .map(|(operation, result, granted)| OperationAvailability {
                 operation,
                 available: result.is_ok(),
-                requestable: result.is_ok_and(|backend| backend.starts_with("portal-")),
+                requestable: result.is_ok_and(|backend| backend == portal::BACKEND),
                 granted,
-                backend: result.ok().map(|name| (*name).to_owned()),
+                backend: result.ok().map(str::to_owned),
                 reason: result.err().map(|error| error.message.clone()),
             })
             .collect(),
-            sources: discovery.sources,
+            sources: discovery
+                .map(|discovery| discovery.sources)
+                .unwrap_or_default(),
             session_id: session.map(|s| s.id),
         })
     }
@@ -83,7 +87,9 @@ impl Backend for Linux {
     }
 
     async fn open(&self, uri: &str) -> Result<Box<dyn WorkspaceLease>> {
-        Ok(Box::new(portal::open(uri).await.map_err(Failure::from)?))
+        Ok(Box::new(
+            workspace::Lease::open(uri).await.map_err(Failure::from)?,
+        ))
     }
 }
 
@@ -98,10 +104,10 @@ impl DesktopSession for session::Session {
     }
 
     fn backend_name(&self) -> &'static str {
-        if matches!(&self.portal.handle, portal::Handle::Private) {
-            "private-sway"
+        if self.control() {
+            direct::BACKEND
         } else {
-            self.portal.backend.name()
+            portal::BACKEND
         }
     }
 
@@ -109,8 +115,7 @@ impl DesktopSession for session::Session {
         SessionInfo {
             id: self.id.clone(),
             control: self.control(),
-            clipboard: self.control()
-                && (self.portal.clipboard.is_some() || self.portal.data_control),
+            clipboard: self.portal.data_control(),
         }
     }
 

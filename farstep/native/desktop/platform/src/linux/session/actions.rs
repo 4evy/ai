@@ -1,11 +1,10 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use super::super::portal::InputBackend;
 use super::super::protocol::*;
 use super::Session;
 
-// Linux input-event button codes used by EI, Wayland and the portal
+// Linux input-event button codes used by the virtual pointer
 const BTN_LEFT: u32 = 0x110;
 const BTN_RIGHT: u32 = 0x111;
 const BTN_MIDDLE: u32 = 0x112;
@@ -25,11 +24,7 @@ impl Session {
         let stopped = self.portal.capture.stopped.clone();
         let capture_generation = self.portal.capture.generation.clone();
         let capture_before = capture_generation.load(Ordering::Acquire);
-        let input_generation = match &self.portal.backend {
-            InputBackend::Eis(e) => Some(e.generation.clone()),
-            InputBackend::Direct(d) => Some(d.generation.clone()),
-            _ => None,
-        };
+        let input_generation = self.portal.input.as_ref().map(|d| d.generation.clone());
         let input_before = input_generation.as_ref().map(|g| g.load(Ordering::Acquire));
         let pointer = input.action.pointer();
         let result = tokio::select! {
@@ -77,7 +72,7 @@ impl Session {
         }
     }
 
-    async fn validate_pointer(&self, input: &Input) -> Result<()> {
+    fn validate_pointer(&self, input: &Input) -> Result<()> {
         if !input.action.pointer() {
             return Ok(());
         }
@@ -105,12 +100,6 @@ impl Session {
                 "mapping-unavailable",
                 "Captured source has no authoritative input geometry",
             ));
-        }
-        if let InputBackend::Eis(eis) = &self.portal.backend {
-            eis.mapping(self.portal.stream.mapping_id().ok_or_else(|| {
-                Failure::new("mapping-unavailable", "Portal omitted EI mapping identity")
-            })?)
-            .await?;
         }
         input
             .action
@@ -150,12 +139,12 @@ impl Session {
             ));
         }
         self.ensure_live()?;
-        self.validate_pointer(&input).await?;
+        self.validate_pointer(&input)?;
         self.validate_drag(&input.action)?;
         if let Action::TypeText(text) = input.action {
             return self.text(text).await.map(Some);
         }
-        let keys = self.keys(input.action.chord()).await?;
+        let keys = self.keys(input.action.chord())?;
         for code in &keys {
             self.key(*code, true).await?;
         }

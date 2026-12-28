@@ -141,17 +141,10 @@ impl FrameObserver {
     }
 }
 
-enum Backend {
-    Nested,
-    PipeWire {
-        pipeline: gst::Pipeline,
-        bus: gst::Bus,
-        _fd: OwnedFd,
-    },
-}
-
 pub struct Capture {
-    backend: Backend,
+    pipeline: gst::Pipeline,
+    bus: gst::Bus,
+    _fd: OwnedFd,
     latest: watch::Sender<Latest>,
     pub generation: Arc<AtomicU64>,
     pub stopped: CancellationToken,
@@ -164,15 +157,6 @@ pub struct Image {
 }
 
 impl Capture {
-    pub fn nested() -> Self {
-        Self {
-            backend: Backend::Nested,
-            latest: watch::Sender::new(Latest::default()),
-            generation: Arc::new(AtomicU64::new(0)),
-            stopped: CancellationToken::new(),
-        }
-    }
-
     pub fn new(fd: OwnedFd, stream: &ashpd::desktop::screencast::Stream) -> Result<Self> {
         gst::init().map_err(|e| Failure::new("prerequisite", e))?;
         // ScreenCast v6 serials stay unique even when PipeWire reuses a node ID
@@ -213,16 +197,15 @@ impl Capture {
                 .build(),
         );
         let capture = Self {
-            backend: Backend::PipeWire {
-                pipeline: pipeline.clone(),
-                bus,
-                _fd: fd,
-            },
+            pipeline,
+            bus,
+            _fd: fd,
             latest,
             generation,
             stopped,
         };
-        pipeline
+        capture
+            .pipeline
             .set_state(gst::State::Playing)
             .map_err(|e| Failure::new("backend-error", e))?;
         Ok(capture)
@@ -237,15 +220,8 @@ impl Capture {
     }
 
     pub fn discard_sample(&self) -> Result<()> {
-        let pipeline = match &self.backend {
-            Backend::Nested => {
-                self.generation.fetch_add(1, Ordering::AcqRel);
-                return Ok(());
-            }
-            Backend::PipeWire { pipeline, .. } => pipeline,
-        };
         // Fence queued buffers by pipeline time, not callback arrival
-        let minimum = pipeline.current_running_time().ok_or_else(|| {
+        let minimum = self.pipeline.current_running_time().ok_or_else(|| {
             Failure::new(
                 "mapping-unavailable",
                 "Capture clock is unavailable after input geometry changed",
@@ -260,18 +236,6 @@ impl Capture {
     }
 
     pub async fn image(&self) -> Result<Image> {
-        if matches!(&self.backend, Backend::Nested) {
-            self.ensure_live()?;
-            let mut image = super::nested::capture::image().await?;
-            self.latest.send_modify(|state| {
-                if state.geometry.as_ref() != Some(&image.geometry) {
-                    state.geometry = Some(image.geometry.clone());
-                    self.generation.fetch_add(1, Ordering::AcqRel);
-                }
-                image.generation = self.generation.load(Ordering::Acquire);
-            });
-            return Ok(image);
-        }
         let mut latest = self.latest.subscribe();
         let (sample, geometry, generation) = tokio::time::timeout(FRAME_TIMEOUT, async {
             let state = latest
@@ -311,10 +275,8 @@ impl Capture {
 
 impl Drop for Capture {
     fn drop(&mut self) {
-        if let Backend::PipeWire { pipeline, bus, .. } = &self.backend {
-            let _ = pipeline.set_state(gst::State::Null);
-            bus.unset_sync_handler();
-        }
+        let _ = self.pipeline.set_state(gst::State::Null);
+        self.bus.unset_sync_handler();
     }
 }
 

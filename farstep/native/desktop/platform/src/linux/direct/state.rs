@@ -11,13 +11,11 @@ use smithay_client_toolkit::{delegate_dispatch2, delegate_registry, registry_han
 use wayland_client::globals::GlobalList;
 use wayland_client::protocol::{wl_keyboard, wl_output, wl_pointer, wl_seat};
 use wayland_client::{Connection, Proxy, QueueHandle};
-use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1;
-use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1;
 use wayland_protocols_wlr::virtual_pointer::v1::client::zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1;
 use wayland_protocols_wlr::virtual_pointer::v1::client::zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1;
 
 use super::super::protocol::{Failure, Result};
-use super::keyboard::{KeyboardMap, PrivateKeyboard};
+use super::keyboard::KeyboardMap;
 use super::{KEYBOARD_SEAT_VERSION, POINTER_VERSION};
 
 pub(super) struct State {
@@ -27,7 +25,6 @@ pub(super) struct State {
     pub(super) selected: Option<wl_output::WlOutput>,
     pub(super) pointer: Option<ZwlrVirtualPointerV1>,
     pub(super) keyboard: Option<Enigo>,
-    pub(super) private_keyboard: Option<PrivateKeyboard>,
     pub(super) physical_keyboard: Option<wl_keyboard::WlKeyboard>,
     pub(super) keymap: Arc<std::sync::Mutex<KeyboardMap>>,
     pub(super) keys: HashSet<u32>,
@@ -50,7 +47,6 @@ impl State {
             selected: None,
             pointer: None,
             keyboard: None,
-            private_keyboard: None,
             physical_keyboard: None,
             keymap,
             keys: HashSet::new(),
@@ -78,31 +74,6 @@ impl State {
                 "missing-protocol",
                 "Direct keyboard requires Wayland seat version 5 or newer",
             ));
-        }
-        Ok(())
-    }
-
-    pub(super) fn initialize_private_keyboard(
-        &mut self,
-        globals: &GlobalList,
-        handle: &QueueHandle<Self>,
-    ) -> Result<()> {
-        // A headless seat acquires its first keymap from the virtual keyboard
-        // Create it before subscribing to the seat's keyboard capabilities
-        if std::env::var("FARSTEP_NESTED_DESKTOP").as_deref() == Ok("cosmic") {
-            let manager: ZwpVirtualKeyboardManagerV1 = globals
-                .bind(handle, 1..=1, ())
-                .map_err(|error| Failure::new("missing-protocol", error))?;
-            let seat = self
-                .seats
-                .seats()
-                .next()
-                .ok_or_else(|| Failure::new("missing-protocol", "Private seat is missing"))?;
-            self.private_keyboard = Some(PrivateKeyboard::new(manager.create_virtual_keyboard(
-                &seat,
-                handle,
-                (),
-            ))?);
         }
         Ok(())
     }
@@ -157,12 +128,9 @@ impl State {
         self.pointer =
             Some(manager.create_virtual_pointer_with_output(None, Some(&output), handle, ()));
         self.selected = Some(output);
-        if self.keyboard.is_none() && self.private_keyboard.is_none() {
-            self.keyboard = Some(
-                Enigo::new(&Settings::default())
-                    .map_err(|e| Failure::new("missing-protocol", e))?,
-            );
-        }
+        self.keyboard = Some(
+            Enigo::new(&Settings::default()).map_err(|e| Failure::new("missing-protocol", e))?,
+        );
         Ok(())
     }
 
@@ -179,9 +147,7 @@ impl State {
             pointer.frame();
         }
         for key in self.keys.drain() {
-            if let Some(keyboard) = &mut self.private_keyboard {
-                let _ = keyboard.raw(key, false);
-            } else if let Some(keyboard) = &mut self.keyboard
+            if let Some(keyboard) = &mut self.keyboard
                 && let Ok(key) = u16::try_from(key)
             {
                 let _ = keyboard.raw(key, Direction::Release);
@@ -252,8 +218,6 @@ impl ProvidesRegistryState for State {
 }
 delegate_dispatch2!(State);
 delegate_registry!(State);
-wayland_client::delegate_noop!(State: ignore ZwpVirtualKeyboardManagerV1);
-wayland_client::delegate_noop!(State: ignore ZwpVirtualKeyboardV1);
 wayland_client::delegate_noop!(State: ignore ZwlrVirtualPointerManagerV1);
 wayland_client::delegate_noop!(State: ignore ZwlrVirtualPointerV1);
 

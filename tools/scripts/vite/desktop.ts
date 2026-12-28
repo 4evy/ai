@@ -7,7 +7,7 @@ import { modes } from "./options.ts";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 
-export function bundleConfig({ entry, qml }: Bundle): InlineConfig {
+export function bundleConfig({ entry }: Bundle): InlineConfig {
   const config: InlineConfig = {
     root: repo,
     configFile: false,
@@ -28,12 +28,11 @@ export function bundleConfig({ entry, qml }: Bundle): InlineConfig {
       target: "esnext",
       lib: {
         entry: join(repo, "farstep/native/desktop/platform/linux/extensions", entry),
-        formats: [qml ? "iife" : "es"],
-        name: "FarstepKWin",
+        formats: ["es"],
       },
       rolldownOptions: {
         preserveEntrySignatures: "strict",
-        external: [/^gi:\/\//, /^resource:\/\//],
+        external: [/^gi:\/\//],
         output: { codeSplitting: false },
       },
     },

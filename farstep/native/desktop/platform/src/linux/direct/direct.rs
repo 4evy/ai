@@ -10,18 +10,18 @@ use smithay_client_toolkit::reexports::calloop::channel;
 use state::State;
 use tokio::sync::{mpsc, oneshot};
 use wayland_client::Connection;
-use wayland_client::globals::registry_queue_init;
+use wayland_client::globals::{Global, registry_queue_init};
 use worker::{InputWorker, Request, WorkerRequest, forward};
 
-use super::PRIVATE_OUTPUT;
 use super::protocol::{Failure, Result};
+
+pub const BACKEND: &str = "compositor-socket";
 
 const POINTER_VERSION: u32 = 2;
 const KEYBOARD_SEAT_VERSION: u32 = 5;
 const INPUT_QUEUE_CAPACITY: usize = 16;
 const ABSOLUTE_EXTENT: u32 = 1_000_000;
 
-#[derive(Clone, Default)]
 pub struct Capabilities {
     pub control: bool,
     pub clipboard: bool,
@@ -45,14 +45,18 @@ pub fn discover() -> Result<Capabilities> {
                 && list.iter().any(|g| {
                     g.interface == "zwlr_virtual_pointer_manager_v1" && g.version >= POINTER_VERSION
                 }),
-            clipboard: list.iter().any(|g| {
-                matches!(
-                    g.interface.as_str(),
-                    "ext_data_control_manager_v1" | "zwlr_data_control_manager_v1"
-                )
-            }),
+            clipboard: data_control(list),
         }
     }))
+}
+
+fn data_control(globals: &[Global]) -> bool {
+    globals.iter().any(|global| {
+        matches!(
+            global.interface.as_str(),
+            "ext_data_control_manager_v1" | "zwlr_data_control_manager_v1"
+        )
+    })
 }
 
 pub enum Command {
@@ -70,19 +74,10 @@ pub struct Direct {
     geometry: Arc<std::sync::Mutex<Option<super::protocol::Geometry>>>,
     keymap: Arc<std::sync::Mutex<KeyboardMap>>,
     pub output_name: String,
+    pub data_control: bool,
 }
 
-static PRIVATE_INPUT: tokio::sync::OnceCell<Arc<Direct>> = tokio::sync::OnceCell::const_new();
-
 impl Direct {
-    pub async fn private() -> Result<Arc<Self>> {
-        // Keep the headless seat's keyboard and keymap alive between sessions
-        PRIVATE_INPUT
-            .get_or_try_init(|| async { Self::connect(PRIVATE_OUTPUT).await.map(Arc::new) })
-            .await
-            .cloned()
-    }
-
     pub async fn connect(output_name: &str) -> Result<Self> {
         let (sender, receiver) = mpsc::channel::<Request>(INPUT_QUEUE_CAPACITY);
         let (commands, source) = channel::channel::<WorkerRequest>();
@@ -102,6 +97,7 @@ impl Direct {
                         geometry: worker.state.geometry.clone(),
                         keymap: worker.state.keymap.clone(),
                         output_name,
+                        data_control: worker.data_control,
                     };
                     worker.run(source, ready, direct);
                 }

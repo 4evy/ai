@@ -1,6 +1,5 @@
 import xml from "./protocol.xml" with { type: "text" };
 export const PATH = "/org/farstep/Workspaces";
-export const SOURCE_HASH = "@SOURCE_HASH@";
 export const XML = xml;
 
 export type LaunchArguments = [

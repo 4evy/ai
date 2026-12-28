@@ -86,7 +86,7 @@
     {
       "name": "desktop-extensions-do-not-depend-on-node",
       "from": {
-        "path": "^farstep/native/desktop/platform/linux/extensions/(gnome|kde|native|nested)/",
+        "path": "^farstep/native/desktop/platform/linux/extensions/(native|shared)/",
         "pathNot": "\\.d\\.ts$"
       },
       "to": {

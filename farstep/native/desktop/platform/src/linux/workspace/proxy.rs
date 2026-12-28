@@ -30,6 +30,7 @@ fn failure(error: impl std::fmt::Display) -> Failure {
 }
 
 pub fn run(arguments: &[String]) -> Result<()> {
+    super::super::require_sway_session()?;
     let (executable, arguments) = arguments
         .split_first()
         .ok_or_else(|| failure("A native application is required"))?;

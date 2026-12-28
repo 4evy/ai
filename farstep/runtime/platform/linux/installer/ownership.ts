@@ -1,34 +1,9 @@
 import { hash } from "node:crypto";
 import { lstat, readFile, readlink, realpath } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { exists } from "#farstep/runtime/state";
-import {
-  KDE_WORKSPACE_FILES,
-  locations,
-  NATIVE_WORKSPACE_FILES,
-  WORKSPACE_EXTENSION_FILES,
-} from "./locations";
+import { locations } from "./locations";
 import type { Generation, InstallationRecord } from "./schemas";
-
-function fileInventory(
-  record: InstallationRecord | undefined,
-  baseFiles: string[],
-  managedFiles: string[],
-) {
-  const files = new Map(record?.files.map((file) => [file.path, file]));
-  if (!record) return files;
-  if (
-    (record.files.length !== baseFiles.length &&
-      record.files.length !== baseFiles.length + WORKSPACE_EXTENSION_FILES.length &&
-      record.files.length !== managedFiles.length - NATIVE_WORKSPACE_FILES.length &&
-      record.files.length !== managedFiles.length) ||
-    files.size !== record.files.length ||
-    baseFiles.some((path) => !files.has(path)) ||
-    record.files.some((file) => !managedFiles.includes(file.path))
-  )
-    throw new Error("Installer record contains an invalid owned-file inventory");
-  return files;
-}
 
 async function assertFile(
   file: string,
@@ -68,44 +43,32 @@ export async function assertOwned(
   record: InstallationRecord | undefined,
 ): Promise<void> {
   const p = locations();
-  const baseFiles = [p.unit, p.descriptor, p.environment];
-  const managedFiles = [
-    ...baseFiles,
-    ...WORKSPACE_EXTENSION_FILES.map((name) => join(p.workspaceExtension, name)),
-    p.kdeUnit,
-    ...KDE_WORKSPACE_FILES.map((name) => join(p.kdeExtension, name)),
-    ...NATIVE_WORKSPACE_FILES.map((name) => join(p.nativeRules, name)),
-  ];
-  const inventory = fileInventory(record, baseFiles, managedFiles);
+  const managedFiles = [p.unit, p.descriptor, p.environment, p.swayRules];
+  const inventory = new Map(record?.files.map((file) => [file.path, file]));
+  if (
+    record &&
+    (record.files.length !== managedFiles.length ||
+      managedFiles.some((file) => !inventory.has(file)))
+  )
+    throw new Error(
+      "Invalid installer file inventory; uninstall earlier releases with their original package",
+    );
   for (const file of managedFiles) await assertFile(file, inventory.get(file));
   for (const [link, generation] of [
     [p.current, record?.current],
     [p.previous, record?.previous],
   ] as const)
     await assertLink(link, generation);
-  for (const [link, unit] of [
-    [p.wants, p.unit],
-    [p.kdeWants, p.kdeUnit],
-  ] as const) {
-    await assertUnitLink(link, unit, record);
-  }
+  if (
+    (await exists(p.wants)) &&
+    (!record ||
+      !(await lstat(p.wants)).isSymbolicLink() ||
+      (await realpath(p.wants)) !== (await realpath(p.unit)))
+  )
+    throw new Error(`Refusing unrelated Sway session unit link: ${p.wants}`);
   for (const generation of [record?.current, record?.previous]) {
     await assertGcRoot(generation, p.roots);
   }
-}
-
-async function assertUnitLink(
-  link: string,
-  unit: string,
-  record: InstallationRecord | undefined,
-): Promise<void> {
-  if (
-    (await exists(link)) &&
-    (!record?.files.some((file) => file.path === unit) ||
-      !(await lstat(link)).isSymbolicLink() ||
-      (await realpath(link)) !== (await realpath(unit)))
-  )
-    throw new Error(`Refusing unrelated graphical-session unit link: ${link}`);
 }
 async function assertGcRoot(
   generation: Generation | undefined,

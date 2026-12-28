@@ -4,12 +4,6 @@
     "erasableSyntaxOnly": false,
     "types": []
   },
-  "include": [
-    "gnome/**/*.ts",
-    "shared/**/*.ts",
-    "kde/**/*.ts",
-    "native/**/*.ts",
-    "nested/**/*.ts"
-  ],
+  "include": ["ambient.d.ts", "shared/**/*.ts", "native/**/*.ts"],
   "exclude": ["**/node_modules/**", "**/dist/**", "**/build/**", "**/tmp/**"]
 }

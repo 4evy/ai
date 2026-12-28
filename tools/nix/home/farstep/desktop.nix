@@ -23,22 +23,27 @@ in
             )
           } ${lib.meta.getExe cfg.package} desktop init
         '';
+    xdg.configFile."farstep/workspaces.conf" = lib.modules.mkIf pkgs.stdenv.hostPlatform.isLinux {
+      source = pkgs.replaceVars "${cfg.package}/share/farstep/native/workspaces.conf" {
+        PACKAGE = "${cfg.package}";
+      };
+    };
     systemd.user.services.farstep-desktop = lib.modules.mkIf pkgs.stdenv.hostPlatform.isLinux {
       Unit = {
         Description = "Farstep desktop service";
-        After = [ "graphical-session.target" ];
-        PartOf = [ "graphical-session.target" ];
+        PartOf = [ "sway-session.target" ];
+        ConditionEnvironment = "SWAYSOCK";
       };
       Service = {
         ExecStart = "${lib.meta.getExe' cfg.package "farstep-desktop"} daemon";
         Environment = lib.attrsets.mapAttrsToList (
           name: value: lib.strings.replaceStrings [ "%" ] [ "%%" ] (builtins.toJSON "${name}=${value}")
-        ) cfg.desktop.environment;
+        ) (cfg.desktop.environment // { XDG_CURRENT_DESKTOP = "sway"; });
         UMask = "0077";
         Restart = "on-failure";
         RestartSec = 2;
       };
-      Install.WantedBy = [ "graphical-session.target" ];
+      Install.WantedBy = [ "sway-session.target" ];
     };
     launchd.agents.farstep-desktop = lib.modules.mkIf pkgs.stdenv.hostPlatform.isDarwin {
       enable = true;

@@ -117,7 +117,6 @@ windows = { workspace = true, features = [
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-async-io.workspace = true
 procfs.workspace = true
 backon = { workspace = true, features = [
   "std",
@@ -131,23 +130,16 @@ derive_more = { workspace = true, features = [
   "into",
 ] }
 async-trait.workspace = true
-ashpd = { workspace = true, features = [
-  "tokio",
-  "remote_desktop",
-  "screencast",
-  "clipboard",
-] }
-reis.workspace = true
+ashpd = { workspace = true, features = ["tokio", "screencast"] }
 gstreamer.workspace = true
 gstreamer-app.workspace = true
 gstreamer-video.workspace = true
 enigo = { workspace = true, features = ["wayland"] }
 wl-clipboard-rs.workspace = true
 wayland-client.workspace = true
-wayland-protocols-misc = { workspace = true, features = ["client"] }
 wayland-protocols-wlr = { workspace = true, features = ["client"] }
 smithay-client-toolkit = { workspace = true, features = ["calloop"] }
-futures-util = { workspace = true, features = ["io"] }
+futures-util.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 zbus = { workspace = true, features = ["tokio", "proxy"] }
 zbus_systemd = { workspace = true, features = ["systemd1", "zbus-async-tokio"] }
@@ -155,9 +147,10 @@ rustix = { workspace = true, features = ["process", "fs", "event", "net"] }
 wl-proxy = { workspace = true, features = [
   "suite-wayland-protocols",
   "suite-wlr-protocols",
-  "suite-external",
-  "suite-hyprland-protocols",
-  "suite-cosmic-protocols",
+  "protocol-drm",
+  "protocol-input_method_unstable_v2",
+  "protocol-org_kde_kwin_server_decoration_v1", # Legacy decoration exposed by Sway
+  "protocol-virtual_keyboard_unstable_v1",
 ] }
 xkbcommon.workspace = true
 tempfile.workspace = true

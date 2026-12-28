@@ -7,52 +7,25 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use ashpd::desktop::clipboard::Clipboard;
-use ashpd::desktop::remote_desktop::RemoteDesktop;
 use ashpd::desktop::screencast::Stream;
-pub use discovery::{discover, missing, open};
-pub use handle::Handle;
+pub use discovery::discover;
+use handle::Handle;
 use setup::CastSetup;
 use tokens::token_path;
 
-use super::eis::Eis;
 use super::protocol::{Failure, Result, Source};
-use super::{PRIVATE_OUTPUT, capture, direct};
+use super::{capture, direct, require_sway_session};
 
 pub const APP_ID: &str = "org.farstep.Farstep";
-
-pub enum InputBackend {
-    None,
-    Eis(Eis),
-    Notify {
-        proxy: Arc<RemoteDesktop>,
-        keys: std::collections::HashSet<u32>,
-        buttons: std::collections::HashSet<u32>,
-    },
-    Direct(Arc<direct::Direct>),
-}
-
-impl InputBackend {
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::None => "portal-screencast",
-            Self::Eis(_) => "portal-eis",
-            Self::Notify { .. } => "portal-notify",
-            Self::Direct(_) => "compositor-socket",
-        }
-    }
-}
+pub const BACKEND: &str = "portal-screencast";
 
 pub struct Portal {
     // Abort observers before dropping the session handle and capture resources
     _monitors: tokio::task::JoinSet<()>,
-    pub handle: Handle,
+    handle: Handle,
     pub stream: Stream,
     pub capture: capture::Capture,
-    pub backend: InputBackend,
-    pub clipboard: Option<Arc<Clipboard>>,
-    pub clipboard_denied: bool,
-    pub data_control: bool,
+    pub input: Option<direct::Direct>,
     pub live: Arc<AtomicBool>,
 }
 
@@ -63,41 +36,39 @@ impl Portal {
         output_name: Option<&str>,
         state: &Path,
     ) -> Result<Self> {
-        if std::env::var("FARSTEP_NESTED_DESKTOP").as_deref() == Ok("cosmic") {
-            if source != Source::Monitor || output_name.is_some_and(|name| name != PRIVATE_OUTPUT) {
+        require_sway_session()?;
+        let output = if control {
+            if source != Source::Monitor {
                 return Err(Failure::new(
                     "mapping-unavailable",
-                    "Private desktop supports only its HEADLESS-1 monitor",
+                    "Direct input cannot bind a window capture",
                 ));
             }
-            let backend = if control {
-                InputBackend::Direct(direct::Direct::private().await?)
-            } else {
-                InputBackend::None
-            };
-            return Ok(Self {
-                handle: Handle::Private,
-                stream: serde_json::from_value(serde_json::json!([0, {}]))
-                    .map_err(|error| Failure::new("backend-error", error))?,
-                capture: capture::Capture::nested(),
-                backend,
-                clipboard: None,
-                clipboard_denied: false,
-                data_control: control && direct::discover()?.clipboard,
-                live: Arc::new(AtomicBool::new(true)),
-                _monitors: tokio::task::JoinSet::new(),
-            });
-        }
+            Some(output_name.filter(|name| !name.is_empty()).ok_or_else(|| {
+                Failure::new(
+                    "mapping-unavailable",
+                    "Direct input requires an explicit outputName selected by the user",
+                )
+            })?)
+        } else {
+            None
+        };
         let token_path = token_path(state, &source, control)?;
         let setup = CastSetup::connect(source).await?;
-        let selected = match setup.select(control, output_name, Some(&token_path)).await {
-            Err(e) if e.code == "invalid-restore-token" => {
-                setup.select(control, output_name, None).await?
-            }
+        let selected = match setup.select(Some(&token_path)).await {
+            Err(e) if e.code == "invalid-restore-token" => setup.select(None).await?,
             result => result?,
         };
-        selected
-            .finish(setup.source_type, &token_path, setup.bus)
-            .await
+        selected.finish(&token_path, setup.bus, output).await
+    }
+
+    pub fn data_control(&self) -> bool {
+        self.input
+            .as_ref()
+            .is_some_and(|direct| direct.data_control)
+    }
+
+    pub(super) async fn close(&self) {
+        self.handle.close().await;
     }
 }

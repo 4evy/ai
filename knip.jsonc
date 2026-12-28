@@ -63,7 +63,8 @@
         "runtime/jobs/broker/main.ts",
         "runtime/sky/linux/service.ts",
         "runtime/platform/macos/package/package.ts",
-        "native/desktop/platform/linux/extensions/{gnome,kde,native,nested}/*.ts"
+        "native/desktop/platform/linux/extensions/ambient.d.ts",
+        "native/desktop/platform/linux/extensions/native/{broker,ready}.ts"
       ],
       "project": [
         "protocol/**/*.ts",
@@ -76,7 +77,7 @@
         "packaging/**/*.ts",
         "native/desktop/platform/linux/extensions/**/*.ts"
       ],
-      // gi/resource are GJS module schemes, not npm packages
+      // gi is a GJS module scheme, not an npm package
       "ignoreDependencies": [
         "@logtape/logtape",
         "@logtape/file",
@@ -85,7 +86,6 @@
         "@opentelemetry/exporter-trace-otlp-http",
         "@valibot/to-json-schema",
         "gi",
-        "resource",
         "@opentelemetry/resources"
       ]
     },

@@ -1,6 +1,7 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
-import type { ManagedLeases } from "./leases/leases";
+import type { SwayRouter } from "../native/sway";
+import { ManagedLeases } from "./leases/leases";
 import { PATH, XML } from "./protocol/protocol";
 import { WorkspaceService } from "./service";
 
@@ -17,8 +18,9 @@ const MISSING_OWNER_ERRORS = new Set([
 ]);
 
 async function loadSignalAdd(): Promise<SignalAdd> {
+  // Older GLib installations expose Unix signals through GLib, not GLibUnix
   try {
-    return (await import("gi://GLibUnix")).default.signal_add;
+    return (await import("gi://GLibUnix")).default.signal_add_full;
   } catch {
     return (GLib as typeof GLib & { unix_signal_add: SignalAdd }).unix_signal_add;
   }
@@ -42,11 +44,7 @@ class WorkspaceBroker {
   private shuttingDown = false;
   private sweepError = "";
 
-  constructor(
-    private readonly leases: ManagedLeases,
-    private readonly compositorName: string | undefined,
-    private readonly stopOnSweepError: boolean,
-  ) {
+  constructor(private readonly leases: ManagedLeases) {
     this.service = Gio.DBusExportedObject.wrapJSObject(
       XML,
       new WorkspaceService(leases),
@@ -86,7 +84,6 @@ class WorkspaceBroker {
   };
 
   private ownerChanged(name: string, newOwner: string): void {
-    if (name === this.compositorName && !newOwner) this.shutdown();
     if (!newOwner)
       for (const lease of this.leases.leases.values()) {
         if (lease.owner !== name) continue;
@@ -116,7 +113,7 @@ class WorkspaceBroker {
       this.leases.sweep();
       this.sweepError = "";
     } catch (error) {
-      if (this.stopOnSweepError && this.leases.leases.size) return this.shutdown();
+      if (this.leases.leases.size) return this.shutdown();
       this.reportSweepError(error);
     }
     return GLib.SOURCE_CONTINUE;
@@ -157,11 +154,7 @@ class WorkspaceBroker {
   }
 }
 
-export async function runBroker(
-  createLeases: (manager: Gio.DBusConnection) => ManagedLeases,
-  compositorName?: string,
-  stopOnSweepError = false,
-) {
+export async function runBroker(router: SwayRouter) {
   const signalAdd = await loadSignalAdd();
   const uid = new Gio.Credentials().get_unix_user();
   const manager = Gio.DBusConnection.new_for_address_sync(
@@ -171,6 +164,5 @@ export async function runBroker(
     null,
     null,
   );
-  const leases = createLeases(manager);
-  new WorkspaceBroker(leases, compositorName, stopOnSweepError).run(signalAdd, manager);
+  new WorkspaceBroker(new ManagedLeases(manager, router)).run(signalAdd, manager);
 }

@@ -14,7 +14,7 @@ import {
 } from "./activation";
 import { assertIdle } from "./busy";
 import { command } from "./command";
-import { KDE_WORKSPACE_UNIT, locations, UNIT } from "./locations";
+import { locations, UNIT } from "./locations";
 import { assertOwned } from "./ownership";
 import { artifact, packageOwnership } from "./packages";
 import type { InstallationRecord, Preparation } from "./schemas";
@@ -112,17 +112,6 @@ async function removeOldRoots(
     await rm(old.current.root, { force: true });
 }
 
-async function prepareDesktopDirectories(
-  p: ReturnType<typeof locations>,
-  manager: InstallationRecord["current"]["manager"],
-): Promise<void> {
-  await privateDirectory(p.data);
-  if (manager === "nix") await privateDirectory(p.roots);
-  await mkdir(dirname(p.unit), { recursive: true });
-  await mkdir(dirname(p.descriptor), { recursive: true });
-  await mkdir(p.workspaceExtension, { recursive: true });
-}
-
 export async function install(
   action: "install" | "upgrade",
   packagePath: string,
@@ -132,7 +121,6 @@ export async function install(
   if (process.platform !== "linux")
     throw new Error("farstep installation requires Linux");
   const identity = await loadIdentity();
-  let workspaceActivationError: string | undefined;
   await installerLock(maintenanceToken, async (preparation) => {
     const prepared = await prepareInstallation(
       action,
@@ -145,7 +133,8 @@ export async function install(
     const { manifest, old, environment, oldOwnership } = prepared;
     await assertIdle(identity.installationId);
     const p = locations();
-    await prepareDesktopDirectories(p, manifest.manager);
+    await privateDirectory(p.data);
+    if (manifest.manager === "nix") await privateDirectory(p.roots);
     const generation = packageGeneration(manifest, packagePath, p.roots);
     const previous =
       oldOwnership?.owned && old?.current.packagePath !== packagePath
@@ -158,12 +147,6 @@ export async function install(
       (await command(["systemctl", "--user", "is-active", UNIT], true)).code === 0;
     const wasEnabled =
       (await command(["systemctl", "--user", "is-enabled", UNIT], true)).code === 0;
-    const kdeWasEnabled =
-      (await command(["systemctl", "--user", "is-enabled", KDE_WORKSPACE_UNIT], true))
-        .code === 0;
-    const kdeWasActive =
-      (await command(["systemctl", "--user", "is-active", KDE_WORKSPACE_UNIT], true))
-        .code === 0;
     if (generation.manager === "nix")
       await command([
         "nix-store",
@@ -174,14 +157,14 @@ export async function install(
         packagePath,
       ]);
     try {
-      workspaceActivationError = await activateDesktop({
+      await activateDesktop({
         p,
         staged,
         generation,
         previous,
         preparation,
         wasActive,
-        graphical: environment.graphical,
+        swayActive: environment.swayActive,
         installationId: identity.installationId,
       });
     } catch (error) {
@@ -194,8 +177,6 @@ export async function install(
           preparation,
           wasActive,
           wasEnabled,
-          kdeWasEnabled,
-          kdeWasActive,
           generation,
           installationId: identity.installationId,
         });
@@ -210,14 +191,5 @@ export async function install(
     await removeOldRoots(old, previous);
   });
   await enableSystem();
-  const result = await status();
-  return workspaceActivationError
-    ? {
-        ...result,
-        workspaceIsolation: {
-          status: "prerequisite",
-          reason: workspaceActivationError,
-        },
-      }
-    : result;
+  return status();
 }

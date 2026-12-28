@@ -52,8 +52,8 @@
   "devDependencies": {
     "@types/bun": "catalog:",
     "typescript": "catalog:",
+    "@girs/giounix-2.0": "5.6.0",
     "@girs/gjs": "5.6.0",
-    "@girs/gnome-shell": "51.0.1",
     "@oai/sky": "file:./sky",
     "vite": "catalog:"
   },
@@ -65,9 +65,7 @@
     "typecheck": "bun x --no-install tsc --noEmit -p tsconfig.json && bun x --no-install tsc --noEmit -p native/desktop/platform/linux/extensions/tsconfig.json",
     "package:native": "bun packaging/build.ts",
     "package:windows": "bun packaging/build.ts --format windows",
-    "build:gnome": "bun run build:extensions --desktop gnome",
     "build:extensions": "bun native/desktop/platform/linux/extensions/build.ts",
-    "build:kde": "bun run build:extensions --desktop kde",
     "build": "bun --bun x --no-install vite build && bun run build:extensions --bundler vite --out dist/extensions"
   }
 }

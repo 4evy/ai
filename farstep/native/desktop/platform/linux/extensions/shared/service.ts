@@ -1,16 +1,16 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import { uriArguments } from "./applications";
+import type { ManagedLeases } from "./leases/leases";
 import { populated, scopePath } from "./processes";
 import {
   errorMessage,
   type LaunchArguments,
   type OpenArguments,
 } from "./protocol/protocol";
-import type { WorkspaceLeases } from "./types";
 
 export class WorkspaceService {
-  constructor(private workspaces: WorkspaceLeases) {}
+  constructor(private workspaces: ManagedLeases) {}
 
   #reply(invocation: Gio.DBusMethodInvocation, operation: () => void): void {
     try {
@@ -22,11 +22,16 @@ export class WorkspaceService {
       );
     }
   }
-  Inspect() {
-    return this.workspaces.inspect();
+  InspectAsync(_parameters: [], invocation: Gio.DBusMethodInvocation) {
+    this.#reply(invocation, () => {
+      invocation.return_value(new GLib.Variant("(s)", [this.workspaces.inspect()]));
+    });
   }
-  Busy() {
-    return this.workspaces.busy();
+
+  BusyAsync(_parameters: [], invocation: Gio.DBusMethodInvocation) {
+    this.#reply(invocation, () => {
+      invocation.return_value(new GLib.Variant("(u)", [this.workspaces.busy()]));
+    });
   }
 
   LaunchAsync(

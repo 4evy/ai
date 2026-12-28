@@ -4,10 +4,10 @@ use std::os::unix::fs::FileExt;
 
 use xkbcommon::xkb;
 
-use super::MAX_KEYMAP_BYTES;
 use super::protocol::{Failure, Result};
 
 const MAX_CHORD_BYTES: usize = 1024;
+const MAX_KEYMAP_BYTES: u32 = 16 * 1024 * 1024;
 
 const KEY_ALIASES: &[(&[&str], &str)] = &[
     (&["ctrl", "control"], "Control_L"),
@@ -20,11 +20,11 @@ const KEY_ALIASES: &[(&[&str], &str)] = &[
     (&["space"], "space"),
 ];
 
-pub fn keymap(fd: OwnedFd, size: u32, backend: &str) -> Result<xkb::Keymap> {
+pub fn keymap(fd: OwnedFd, size: u32) -> Result<xkb::Keymap> {
     if size > MAX_KEYMAP_BYTES {
         return Err(Failure::new(
             "backend-error",
-            format!("{backend} keymap exceeds limit"),
+            "Wayland keymap exceeds limit",
         ));
     }
     // SCM_RIGHTS FDs share offsets; leave the compositor's offset unchanged
@@ -42,12 +42,7 @@ pub fn keymap(fd: OwnedFd, size: u32, backend: &str) -> Result<xkb::Keymap> {
         xkb::KEYMAP_FORMAT_TEXT_V1,
         xkb::KEYMAP_COMPILE_NO_FLAGS,
     )
-    .ok_or_else(|| {
-        Failure::new(
-            "backend-error",
-            format!("Invalid {backend} keyboard keymap"),
-        )
-    })
+    .ok_or_else(|| Failure::new("backend-error", "Invalid Wayland keyboard keymap"))
 }
 
 pub fn chord_symbols(chord: Option<&str>) -> Result<Vec<u32>> {

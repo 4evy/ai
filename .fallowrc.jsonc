@@ -103,26 +103,11 @@
         "type": "fileExists",
         "pattern": "farstep/native/desktop/platform/linux/extensions/shared/service.ts"
       },
-      // GNOME, KWin and GJS launch these files outside the Bun import graph
+      // GJS launches these files outside the Bun import graph
       "entryPointRole": "runtime",
       "entryPoints": [
-        "farstep/native/desktop/platform/linux/extensions/gnome/extension.ts",
-        "farstep/native/desktop/platform/linux/extensions/kde/{main,broker}.ts",
-        "farstep/native/desktop/platform/linux/extensions/native/{broker,ready}.ts",
-        "farstep/native/desktop/platform/linux/extensions/nested/{main,ready}.ts",
-        "farstep/runtime/platform/linux/installer/workspace/settings.js"
-      ],
-      "usedExports": [
-        {
-          "pattern": "farstep/native/desktop/platform/linux/extensions/gnome/extension.ts",
-          "exports": ["default"]
-        },
-        {
-          "pattern": "farstep/native/desktop/platform/linux/extensions/kde/main.ts",
-          "exports": ["createRouter"]
-        }
-      ],
-      "usedClassMembers": [{ "extends": "Extension", "members": ["enable", "disable"] }]
+        "farstep/native/desktop/platform/linux/extensions/native/{broker,ready}.ts"
+      ]
     }
   ],
   "ignorePatterns": [
@@ -174,10 +159,8 @@
       "rules": { "unused-class-members": "off" }
     },
     {
-      // WorkspaceService calls these adapters through WorkspaceLeases
-      // Fallow does not follow those calls back to the concrete implementations
+      // Fallow does not follow WorkspaceService calls through WorkspaceLeases
       "files": [
-        "farstep/native/desktop/platform/linux/extensions/gnome/leases.ts",
         "farstep/native/desktop/platform/linux/extensions/shared/leases/leases.ts"
       ],
       "rules": { "unused-class-members": "off" }

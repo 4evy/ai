@@ -66,8 +66,6 @@ pkgs.mkShell {
         ;
     }
     // lib.attrsets.optionalAttrs (linux && !nativeOnly) {
-      inherit (pkgs.qt6) qtdeclarative;
-      inherit (pkgs.kdePackages) kwin;
       inherit (pkgs) gjs;
     }
   );

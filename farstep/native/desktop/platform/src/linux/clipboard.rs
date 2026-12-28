@@ -1,195 +1,34 @@
 use std::io::{Read, Write};
 use std::process::Stdio;
-use std::sync::Arc;
+use std::sync::Mutex;
 
-use ashpd::desktop::clipboard::SetSelectionOptions;
-use ashpd::desktop::remote_desktop::RemoteDesktop;
 use backon::{BlockingRetryable, ConstantBuilder};
-use futures_util::StreamExt;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio_util::task::AbortOnDropHandle;
 
-use super::portal::{Handle, Portal};
-use super::protocol::{Failure, MAX_REQUEST, Result};
+use super::portal::Portal;
+use super::protocol::{Failure, MAX_REQUEST, Receipt, Result};
 
-const TRANSFER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+pub const BACKEND: &str = "data-control";
+
 const OWNERSHIP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 // Leave time for the worker to report readiness before its parent times out
 const OWNERSHIP_OBSERVATION_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(9);
 const OWNERSHIP_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(10);
 const OWNERSHIP_READY: u8 = 1;
 
-const TEXT_MIME_TYPES: &[&str] = &["text/plain;charset=utf-8", "text/plain", "UTF8_STRING"];
-
-pub enum Owner {
-    Portal { _task: AbortOnDropHandle<()> },
-    DataControl { _child: tokio::process::Child },
+pub struct Owner {
+    _child: tokio::process::Child,
 }
 
-/// Owns the payload for sequential, borrowed portal transfers
-struct PortalPublication {
-    clipboard: Arc<ashpd::desktop::clipboard::Clipboard>,
-    session: Arc<ashpd::desktop::Session<RemoteDesktop>>,
-    expected: serde_json::Value,
-    bytes: Vec<u8>,
-    effects: Arc<std::sync::Mutex<super::protocol::Receipt>>,
-}
-
-impl PortalPublication {
-    fn new(
-        clipboard: &Arc<ashpd::desktop::clipboard::Clipboard>,
-        session: &Arc<ashpd::desktop::Session<RemoteDesktop>>,
-        text: &str,
-        effects: Arc<std::sync::Mutex<super::protocol::Receipt>>,
-    ) -> Result<Self> {
-        let clipboard = clipboard.clone();
-        let session = session.clone();
-        let expected =
-            serde_json::to_value(session.as_ref()).map_err(|e| Failure::new("backend-error", e))?;
-        let bytes = text.as_bytes().to_vec();
-        Ok(Self {
-            clipboard,
-            session,
-            expected,
-            bytes,
-            effects,
-        })
-    }
-
-    async fn publish(self) -> Result<Owner> {
-        let (ready, initialized) = tokio::sync::oneshot::channel();
-        let task = tokio::spawn(self.run(ready));
-        let owner = Owner::Portal {
-            _task: AbortOnDropHandle::new(task),
-        };
-        initialized
-            .await
-            .map_err(|_| Failure::new("disconnected", "Clipboard transfer service ended"))??;
-        Ok(owner)
-    }
-
-    async fn run(self, ready: tokio::sync::oneshot::Sender<Result<()>>) {
-        let subscriptions = async {
-            let transfers = self
-                .clipboard
-                .receive_selection_transfer::<RemoteDesktop>()
-                .await?;
-            let ownership = self
-                .clipboard
-                .receive_selection_owner_changed::<RemoteDesktop>()
-                .await?;
-            if let Ok(mut receipt) = self.effects.lock() {
-                receipt.mechanism = "portal-clipboard";
-                receipt.partial = true;
-            }
-            // Subscribe before publication, including clipboard-manager
-            // reads
-            self.clipboard
-                .set_selection(
-                    &self.session,
-                    SetSelectionOptions::default().set_mime_types(TEXT_MIME_TYPES),
-                )
-                .await?;
-            if let Ok(mut receipt) = self.effects.lock() {
-                receipt.clipboard_changed = true;
-            }
-            Ok::<_, ashpd::Error>((transfers, ownership))
-        }
-        .await;
-        let (transfers, ownership) = match subscriptions {
-            Ok(streams) => {
-                let _ = ready.send(Ok(()));
-                streams
-            }
-            Err(error) => {
-                let _ = ready.send(Err(Failure::from(error)));
-                return;
-            }
-        };
-        futures_util::pin_mut!(transfers, ownership);
-        loop {
-            tokio::select! {
-                request = transfers.next() => {
-                    let Some((target, mime, serial)) = request else {
-                        break;
-                    };
-                    if serde_json::to_value(&target).ok().as_ref() != Some(&self.expected) {
-                        continue;
-                    }
-                    if self.send_selection(&mime, serial)
-                        .await
-                        .is_err()
-                    {
-                        break;
-                    }
-                },
-                changed = ownership.next() => {
-                    let Some((target, changed)) = changed else {
-                        break;
-                    };
-                    if serde_json::to_value(&target).ok().as_ref() == Some(&self.expected)
-                        && changed.session_is_owner() == Some(false)
-                    {
-                        break;
-                    }
-                },
-            }
-        }
-    }
-
-    async fn send_selection(
-        &self,
-        mime: &str,
-        serial: u32,
-    ) -> std::result::Result<(), ashpd::Error> {
-        let supported = TEXT_MIME_TYPES.contains(&mime);
-        let success = if supported {
-            match self.clipboard.selection_write(&self.session, serial).await {
-                Ok(fd) => tokio::time::timeout(TRANSFER_TIMEOUT, transfer(fd.into(), &self.bytes))
-                    .await
-                    .is_ok_and(|r| r.is_ok()),
-                Err(_) => false,
-            }
-        } else {
-            false
-        };
-
-        self.clipboard
-            .selection_write_done(&self.session, serial, success)
-            .await
-    }
-}
-
-pub async fn publish(
-    portal: &Portal,
-    text: &str,
-    effects: Arc<std::sync::Mutex<super::protocol::Receipt>>,
-) -> Result<(Owner, &'static str)> {
-    if let (Some(clipboard), Handle::Remote(session, _)) = (&portal.clipboard, &portal.handle) {
-        let publication = PortalPublication::new(clipboard, session, text, effects)?;
-        return Ok((publication.publish().await?, "portal-clipboard"));
-    }
-    if portal.clipboard_denied {
-        return Err(Failure::new(
-            "denied",
-            "Clipboard access was explicitly denied; data-control fallback is prohibited",
-        ));
-    }
-    if !portal.data_control {
+pub async fn publish(portal: &Portal, text: &str, effects: &Mutex<Receipt>) -> Result<Owner> {
+    if !portal.data_control() {
         return Err(Failure::new(
             "unsupported-text",
-            "No EI text or granted portal/data-control clipboard is available",
+            "Sway data-control clipboard is unavailable",
         ));
     }
-    Ok((publish_data_control(text, &effects).await?, "data-control"))
-}
-
-async fn publish_data_control(
-    text: &str,
-    effects: &Arc<std::sync::Mutex<super::protocol::Receipt>>,
-) -> Result<Owner> {
     if let Ok(mut receipt) = effects.lock() {
-        receipt.mechanism = "data-control";
+        receipt.mechanism = BACKEND;
         receipt.partial = true;
     }
     let executable = std::env::current_exe().map_err(|e| Failure::new("prerequisite", e))?;
@@ -228,16 +67,11 @@ async fn publish_data_control(
     if let Ok(mut receipt) = effects.lock() {
         receipt.clipboard_changed = true;
     }
-    Ok(Owner::DataControl { _child: child })
-}
-
-// Portal transfers can use any pollable Unix FD, not just pipes
-async fn transfer(fd: std::os::fd::OwnedFd, bytes: &[u8]) -> std::io::Result<()> {
-    let mut descriptor = async_io::Async::new(std::fs::File::from(fd))?;
-    futures_util::AsyncWriteExt::write_all(&mut descriptor, bytes).await
+    Ok(Owner { _child: child })
 }
 
 pub fn worker() -> Result<()> {
+    super::require_sway_session()?;
     let mut bytes = Vec::new();
     std::io::stdin()
         .take((MAX_REQUEST + 1) as u64)

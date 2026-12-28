@@ -50,6 +50,7 @@ export async function status() {
   }
   const active =
     (await command(["systemctl", "--user", "is-active", UNIT], true)).code === 0;
+  const desktopReady = active && ownership.owned && !maintenance;
   return {
     installed: true,
     jobsReady: ownership.owned && !maintenance && scriptRunner !== undefined,
@@ -61,7 +62,12 @@ export async function status() {
     packagePath: record.current.packagePath,
     manager: record.current.manager,
     packageOwnership: ownership,
-    workspaceIsolation: await workspaceIsolation(record.current.packagePath),
+    workspaceIsolation: desktopReady
+      ? await workspaceIsolation(record.current.packagePath)
+      : {
+          status: "prerequisite" as const,
+          reason: "Workspace isolation requires an active Farstep Sway service",
+        },
     previous: record.previous
       ? {
           ...record.previous,
@@ -72,9 +78,8 @@ export async function status() {
     status: scriptRunnerError
       ? "script-api-incompatible"
       : installationStatus(maintenance, ownership.owned, active),
-    desktop:
-      active && ownership.owned && !maintenance
-        ? await desktopHealth(identity.installationId, record.current.version)
-        : null,
+    desktop: desktopReady
+      ? await desktopHealth(identity.installationId, record.current.version)
+      : null,
   };
 }

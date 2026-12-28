@@ -60,7 +60,6 @@ let
     }
     // pkgs.lib.attrsets.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
       farstep-extensions = self.callPackage ../../../farstep/nix/extensions.nix { };
-      farstep-kde-bridge = self.callPackage ../../../farstep/nix/bridge.nix { };
     }
     //
       pkgs.lib.attrsets.optionalAttrs

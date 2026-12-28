@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { errorMessage } from "@ai/values/error/error";
 import { claimUpgradeOperation } from "#farstep/runtime/installer/shared";
 import { atomicWrite, loadIdentity, privateDirectory } from "#farstep/runtime/state";
-import { healthyDesktop } from "./activation";
+import { healthyDesktop, swaySessionActive } from "./activation";
 import { assertIdle } from "./busy";
 import { command } from "./command";
 import { locations, UNIT } from "./locations";
@@ -91,7 +91,7 @@ export async function cancelUpgrade(maintenanceToken: string) {
     try {
       if (preparation.wasEnabled)
         await command(["systemctl", "--user", "enable", UNIT]);
-      if (preparation.wasActive) {
+      if (preparation.wasActive && (await swaySessionActive())) {
         await command(["systemctl", "--user", "start", UNIT]);
         const identity = await loadIdentity();
         await healthyDesktop(identity.installationId, record.current.version);

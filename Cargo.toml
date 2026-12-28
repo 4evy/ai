@@ -22,7 +22,6 @@ license = "MIT"
 # Update transitive pins with cargo update
 apple-cf = { version = "=0.12.0", default-features = false }
 ashpd = { version = "=0.14.3", default-features = false }
-async-io = "=2.7.0"
 async-trait = "=0.1.92"
 axuielement = "=0.11.0"
 backon = { version = "=1.7.1", default-features = false }
@@ -53,7 +52,6 @@ objc2-foundation = { version = "=0.3.2", default-features = false }
 png = "=0.18.1"
 procfs = { version = "=0.18.0", default-features = false }
 process-wrap = { version = "=11.1.0", default-features = false }
-reis = "=0.7.1"
 rmcp = { version = "=3.17.0", default-features = false }
 rustix = "=1.1.7"
 schemars = "=1.2.3"
@@ -67,7 +65,6 @@ tokio = "=1.55.0"
 tokio-util = "=0.7.20"
 uuid = "=1.30.0"
 wayland-client = "=0.31.15"
-wayland-protocols-misc = "=0.3.12"
 wayland-protocols-wlr = "=0.3.12"
 win-custody = "=0.1.7"
 windows = "=0.101.0"

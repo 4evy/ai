@@ -10,7 +10,7 @@ use wayland_client::{Connection, EventQueue};
 
 use super::super::protocol::{Failure, Result};
 use super::state::State;
-use super::{ABSOLUTE_EXTENT, Command, Direct};
+use super::{ABSOLUTE_EXTENT, Command, Direct, data_control};
 
 pub(super) type Request = (Command, oneshot::Sender<Result<()>>);
 pub(super) type WorkerRequest = (Request, oneshot::Sender<()>);
@@ -19,6 +19,7 @@ pub(super) struct InputWorker {
     connection: Connection,
     queue: EventQueue<State>,
     pub(super) state: State,
+    pub(super) data_control: bool,
 }
 
 impl InputWorker {
@@ -30,7 +31,6 @@ impl InputWorker {
         let handle = queue.handle();
         let mut state = State::new(&globals, &handle);
         state.validate_seat()?;
-        state.initialize_private_keyboard(&globals, &handle)?;
         queue
             .roundtrip(&mut state)
             .map_err(|e| Failure::new("disconnected", e))?;
@@ -49,6 +49,7 @@ impl InputWorker {
             connection,
             queue,
             state,
+            data_control: globals.contents().with_list(|list| data_control(list)),
         })
     }
 
@@ -62,6 +63,7 @@ impl InputWorker {
             connection,
             queue,
             mut state,
+            ..
         } = self;
         let events = (|| -> Result<EventLoop<State>> {
             let events =
@@ -205,25 +207,20 @@ fn apply(state: &mut State, command: Command) -> Result<()> {
             } else {
                 state.keys.remove(&code);
             }
-            if let Some(keyboard) = &mut state.private_keyboard {
-                keyboard.raw(code, pressed)?;
-            } else {
-                state
-                    .keyboard
-                    .as_mut()
-                    .ok_or_else(|| Failure::new("disconnected", "Keyboard unavailable"))?
-                    .raw(
-                        u16::try_from(code).map_err(|_| {
-                            Failure::new("invalid-request", "Invalid keyboard keycode")
-                        })?,
-                        if pressed {
-                            Direction::Press
-                        } else {
-                            Direction::Release
-                        },
-                    )
-                    .map_err(|e| Failure::new("partial-input", e))?;
-            }
+            state
+                .keyboard
+                .as_mut()
+                .ok_or_else(|| Failure::new("disconnected", "Keyboard unavailable"))?
+                .raw(
+                    u16::try_from(code)
+                        .map_err(|_| Failure::new("invalid-request", "Invalid keyboard keycode"))?,
+                    if pressed {
+                        Direction::Press
+                    } else {
+                        Direction::Release
+                    },
+                )
+                .map_err(|e| Failure::new("partial-input", e))?;
         }
         Command::Release => state.release(),
     }

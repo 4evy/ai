@@ -20,19 +20,26 @@ capabilities, obtain consent, and capture the selected monitor or window.
 5. Call `release` to close control and release held input. Workspace leases
    remain active.
 
-## Check Wayland support
+## Check Sway support on Linux
 
-Check `sources` and each operation's `reason` before requesting access. Run
-`farstep-desktop inspect` in the graphical session for a local check without
-opening a session or prompting.
-ScreenCast alone can capture without input. RemoteDesktop must offer both a
-keyboard and a pointer. A compositor-socket backend needs a monitor and the
-user's exact `outputName`, not a window. The private COSMIC desktop uses only
-`HEADLESS-1`. Clipboard support is separate; capture never grants paste access.
+Farstep supports only Sway for Linux desktop access. Jobs and file operations
+don't need a graphical session. The desktop service requires an active
+`sway-session.target` and `SWAYSOCK` and `WAYLAND_DISPLAY` in the systemd user
+manager's environment.
 
-Workspace availability comes from the compositor adapter, not the capture
-portal. If `open` is unavailable, check its reported prerequisite rather than
-repeating the portal prompt.
+Run `farstep-desktop inspect` in the Sway session to check `sources` and each
+operation's `reason` without prompting. Capture uses the ScreenCast portal
+(for example, `xdg-desktop-portal-wlr`). Control uses Sway's Wayland protocols
+and requires a monitor and the user's exact `outputName`, not a window.
+Clipboard support is separate; capture never grants paste access.
+
+Workspace launch doesn't depend on the capture portal. Install the Farstep
+workspace rules, then put `include "/absolute/path/to/farstep/workspaces.conf"`
+as the first non-comment line of your Sway config and reload it. The installer
+and Home Manager put the rules under `$XDG_CONFIG_HOME/farstep` (normally
+`~/.config/farstep`).
+If `open` is unavailable, check its reported prerequisite instead of repeating
+the portal prompt.
 
 ## Open and release a managed workspace
 

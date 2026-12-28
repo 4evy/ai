@@ -1,44 +1,31 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
+import type { SwayRouter } from "../../native/sway";
 import { prepareLaunch } from "../launcher";
 import { populated, stop, watchExit } from "../processes";
 import type { ProcessLease } from "../types";
-
-export interface CompositorRouter {
-  call(operation: string, request: { id: string; pid: number }): string;
-  environment?: Record<string, string>;
-  environmentForLease?(id: string): Record<string, string>;
-}
 
 export class ManagedLeases {
   readonly leases = new Map<string, ProcessLease>();
   constructor(
     private manager: Gio.DBusConnection,
-    private router: CompositorRouter,
+    private router: SwayRouter,
   ) {}
 
-  compositor(operation: string, id = "", pid = 0) {
-    return this.router.call(operation, { id, pid });
-  }
-
   ready(lease: ProcessLease) {
-    this.compositor("Attach", lease.id, lease.pid);
+    this.router.ready(lease.id);
   }
 
   sweep() {
-    const compositor = JSON.parse(this.compositor("Inspect")) as {
-      leases: { id: string; released: boolean }[];
-    };
+    if (!this.router.hasLeases) return;
+    const compositor = this.router.inspect();
     for (const item of compositor.leases)
-      if (item.released && !this.leases.has(item.id))
-        this.compositor("Release", item.id);
+      if (item.released && !this.leases.has(item.id)) this.router.release(item.id);
     for (const [id, lease] of this.leases) if (lease.released) this.remove(id, lease);
   }
 
   inspect() {
-    const compositor = JSON.parse(this.compositor("Inspect")) as {
-      leases: { id: string }[];
-    };
+    const compositor = this.router.inspect();
     return JSON.stringify({
       ...compositor,
       leases: compositor.leases.map((item) => ({
@@ -50,9 +37,8 @@ export class ManagedLeases {
   }
 
   busy() {
-    const compositor = JSON.parse(this.compositor("Inspect")) as {
-      leases: { id: string; windows: unknown[] }[];
-    };
+    if (!this.router.hasLeases) return 0;
+    const compositor = this.router.inspect();
     return compositor.leases.filter((item) => {
       const lease = this.leases.get(item.id);
       return item.windows.length || (lease && (!lease.exited || populated(lease)));
@@ -77,20 +63,11 @@ export class ManagedLeases {
       fds,
     );
     try {
-      prepared.launcher.setenv(
-        "FARSTEP_WORKSPACE_SERVICE",
-        "org.farstep.Workspaces",
-        true,
-      );
-      prepared.launcher.setenv("FARSTEP_WORKSPACE_SOCKET", "display", true);
-      for (const [key, value] of Object.entries(this.router.environment ?? {}))
+      for (const [key, value] of Object.entries(this.router.environment))
         prepared.launcher.setenv(key, value, true);
-      this.compositor("Reserve", id);
+      const label = this.router.reserve(id);
       try {
-        for (const [key, value] of Object.entries(
-          this.router.environmentForLease?.(id) ?? {},
-        ))
-          prepared.launcher.setenv(key, value, true);
+        prepared.launcher.setenv("FARSTEP_WORKSPACE_LABEL", label, true);
         const process = prepared.launcher.spawnv(prepared.arguments);
         const pid = Number(process.get_identifier());
         const lease: ProcessLease = {
@@ -111,7 +88,7 @@ export class ManagedLeases {
         });
         invocation.return_value(new GLib.Variant("(u)", [pid]));
       } catch (error) {
-        this.compositor("Release", id);
+        this.router.release(id);
         throw error;
       }
     } finally {
@@ -131,53 +108,43 @@ export class ManagedLeases {
   }
 
   private removeSocket(id: string): void {
-    if (this.router.environment?.FARSTEP_WORKSPACE_SOCKET === "proxy") {
-      // SIGKILL bypasses the proxy's normal socket cleanup
-      const directory = Gio.File.new_for_path(
-        `${GLib.get_user_runtime_dir()}/farstep/workspaces/${id}`,
+    // SIGKILL bypasses the proxy's normal socket cleanup
+    const directory = Gio.File.new_for_path(
+      `${GLib.get_user_runtime_dir()}/farstep/workspaces/${id}`,
+    );
+    try {
+      if (!directory.query_exists(null)) return;
+      const uid = new Gio.Credentials().get_unix_user();
+      const flags = Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS;
+      const info = directory.query_info(
+        "standard::type,unix::uid,unix::mode",
+        flags,
+        null,
       );
-      try {
-        if (!directory.query_exists(null)) return;
-        {
-          const info = directory.query_info(
-            "standard::type,unix::uid,unix::mode",
-            Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
-            null,
-          );
-          if (
-            info.get_file_type() !== Gio.FileType.DIRECTORY ||
-            info.get_attribute_uint32("unix::uid") !==
-              new Gio.Credentials().get_unix_user() ||
-            (info.get_attribute_uint32("unix::mode") & 0o077) !== 0
-          )
-            return;
-          {
-            const socket = directory.get_child("wayland");
-            if (socket.query_exists(null)) {
-              const socketInfo = socket.query_info(
-                "unix::uid,unix::mode",
-                Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
-                null,
-              );
-              if (
-                socketInfo.get_attribute_uint32("unix::uid") ===
-                  new Gio.Credentials().get_unix_user() &&
-                (socketInfo.get_attribute_uint32("unix::mode") & 0o170000) === 0o140000
-              )
-                socket.delete(null);
-            }
-            directory.delete(null);
-          }
-        }
-      } catch (error) {
-        console.warn(`Workspace socket cleanup deferred: ${String(error)}`);
+      if (
+        info.get_file_type() !== Gio.FileType.DIRECTORY ||
+        info.get_attribute_uint32("unix::uid") !== uid ||
+        (info.get_attribute_uint32("unix::mode") & 0o077) !== 0
+      )
+        return;
+      const socket = directory.get_child("wayland");
+      if (socket.query_exists(null)) {
+        const info = socket.query_info("unix::uid,unix::mode", flags, null);
+        if (
+          info.get_attribute_uint32("unix::uid") === uid &&
+          (info.get_attribute_uint32("unix::mode") & 0o170000) === 0o140000
+        )
+          socket.delete(null);
       }
+      directory.delete(null);
+    } catch (error) {
+      console.warn(`Workspace socket cleanup deferred: ${String(error)}`);
     }
   }
 
   remove(id: string, lease: ProcessLease) {
     if (!lease.exited || populated(lease)) return false;
-    if (this.compositor("Release", id) !== "true") return false;
+    if (!this.router.release(id)) return false;
     this.removeSocket(id);
     this.leases.delete(id);
     return true;

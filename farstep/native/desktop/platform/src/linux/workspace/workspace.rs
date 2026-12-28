@@ -5,7 +5,8 @@ mod proxy;
 mod scope;
 
 pub use bus::{backend, busy, inspect};
-pub use launch::{app, child, run};
+pub use launch::{child, run};
+pub use proxy::run as app;
 
 use super::protocol::Failure;
 
@@ -19,8 +20,8 @@ fn prerequisite(error: impl std::fmt::Display) -> Failure {
     Failure::new(
         "prerequisite",
         format!(
-            "Workspace isolation is unavailable: {error}; enable the Farstep adapter for this \
-             compositor (GNOME needs static workspaces on every monitor)"
+            "Sway workspace isolation is unavailable: {error}; enable the Farstep workspace rules \
+             and desktop service in Sway"
         ),
     )
 }

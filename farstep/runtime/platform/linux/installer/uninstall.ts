@@ -6,14 +6,7 @@ import { assertIdle } from "./busy";
 import { command } from "./command";
 import { locations, UNIT } from "./locations";
 import { assertOwned } from "./ownership";
-import type { InstallationRecord } from "./schemas";
-
 import { installed, installerLock } from "./state";
-import {
-  GNOME_SHELL_VERSION,
-  kdeExtensionEnabled,
-  workspaceExtensionEnabled,
-} from "./workspace/workspace";
 
 async function assertTokenDirectory(tokens: string): Promise<void> {
   if (await exists(tokens)) {
@@ -28,22 +21,6 @@ async function assertTokenDirectory(tokens: string): Promise<void> {
   }
 }
 
-async function disableWorkspaceExtensions(
-  record: InstallationRecord,
-  p: ReturnType<typeof locations>,
-): Promise<void> {
-  if (record.files.some((file) => file.path.startsWith(`${p.workspaceExtension}/`))) {
-    const shell = await command(GNOME_SHELL_VERSION, true);
-    try {
-      await workspaceExtensionEnabled(false);
-    } catch (error) {
-      if (shell.code === 0) throw error;
-    }
-  }
-  if (record.files.some((file) => file.path === p.kdeUnit))
-    await kdeExtensionEnabled(false);
-}
-
 export async function uninstall(maintenanceToken?: string) {
   return installerLock(maintenanceToken, async () => {
     const record = await installed();
@@ -56,7 +33,6 @@ export async function uninstall(maintenanceToken?: string) {
     await assertTokenDirectory(tokens);
     await disableSystem();
     await command(["systemctl", "--user", "disable", "--now", UNIT]);
-    await disableWorkspaceExtensions(record, p);
     await rm(tokens, { recursive: true, force: true });
     for (const file of record.files) await rm(file.path);
     for (const path of [

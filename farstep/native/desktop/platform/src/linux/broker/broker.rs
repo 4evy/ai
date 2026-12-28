@@ -11,17 +11,7 @@ const STOP_TIMEOUT: Duration = Duration::from_secs(4);
 pub struct Broker(tokio::process::Child);
 
 impl Broker {
-    pub async fn start() -> Result<Option<Self>> {
-        let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
-        if std::env::var("FARSTEP_NESTED_DESKTOP").as_deref() == Ok("cosmic")
-            || !desktop.split(':').any(|name| {
-                ["sway", "niri", "hyprland"]
-                    .iter()
-                    .any(|native| name.eq_ignore_ascii_case(native))
-            })
-        {
-            return Ok(None);
-        }
+    pub async fn start() -> Result<Self> {
         let bus = zbus::Connection::session().await.map_err(failure)?;
         let names = zbus::fdo::DBusProxy::new(&bus).await.map_err(failure)?;
         let mut owners = names
@@ -62,7 +52,7 @@ impl Broker {
                 Err(failure("Workspace broker readiness subscription ended"))
             }) => ready.map_err(|_| failure("Workspace broker did not acquire its session bus name"))??,
         }
-        Ok(Some(broker))
+        Ok(broker)
     }
 
     pub async fn exited(&mut self) {

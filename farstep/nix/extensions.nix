@@ -14,7 +14,7 @@ stdenvNoCC.mkDerivation {
   inherit (metadata) version;
   src = source [
     ../../tsconfig.json
-    (lib.fileset.difference ../native/desktop/platform/linux/extensions ../native/desktop/platform/linux/extensions/kde/bridge)
+    ../native/desktop/platform/linux/extensions
     ../../tools/scripts/vite/desktop.ts
     ../../tools/scripts/vite/options.ts
     # The builder's Effect runtime is independent of compiled workspace code
@@ -47,7 +47,7 @@ stdenvNoCC.mkDerivation {
   '';
 
   meta = {
-    description = "Farstep Linux desktop workspace extensions";
+    description = "Farstep Sway workspace broker and routing rules";
     homepage = "https://github.com/4evy/ai";
     license = lib.licenses.mit;
     maintainers = [ lib.maintainers._4evy ];

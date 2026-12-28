@@ -11,18 +11,17 @@ enum Cli {
     /// Query and control systemd through its native D-Bus interfaces
     Systemd(systemd::Command),
     #[cfg(feature = "desktop")]
-    /// Serve desktop tools over the private Unix socket
+    /// Serve Sway desktop tools over the private Unix socket
     Daemon,
     #[cfg(feature = "desktop")]
-    /// Inspect Wayland capabilities without starting a session or requesting
-    /// access
+    /// Inspect Sway desktop capabilities without requesting portal consent
     Inspect,
     #[cfg(feature = "desktop")]
     /// Clipboard ownership helpers
     #[command(subcommand)]
     Clipboard(Clipboard),
     #[cfg(feature = "desktop")]
-    /// Inspect and control isolated desktop workspaces
+    /// Inspect and control isolated Sway workspaces
     #[command(subcommand)]
     Workspace(Workspace),
 }
@@ -37,15 +36,14 @@ enum Clipboard {
 #[cfg(feature = "desktop")]
 #[derive(clap::Subcommand)]
 enum Workspace {
-    /// Run a command in an isolated desktop workspace
+    /// Run a command in an isolated Sway workspace
     Run {
         #[arg(last = true, required = true, num_args = 1.., value_name = "EXECUTABLE [ARGUMENTS]")]
         arguments: Vec<String>,
     },
-    /// Inspect the active workspace adapter, including the private COSMIC
-    /// desktop
+    /// Inspect the Sway workspace broker and its leases
     Inspect,
-    /// Count live workspace scopes, including the private COSMIC desktop
+    /// Count live Sway workspace scopes
     Busy,
     /// Attach to the workspace scope and exec the isolated command
     Child {
@@ -53,7 +51,7 @@ enum Workspace {
         #[arg(last = true, required = true, num_args = 1.., value_name = "EXECUTABLE [ARGUMENTS]")]
         arguments: Vec<String>,
     },
-    /// Restore the trusted socket only after the private bus daemon starts
+    /// Launch through the scoped Wayland proxy after the private bus starts
     #[command(hide = true)]
     App {
         #[arg(last = true, required = true, num_args = 1.., value_name = "EXECUTABLE [ARGUMENTS]")]

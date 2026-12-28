@@ -5,7 +5,7 @@ mod text;
 
 use std::sync::atomic::Ordering;
 
-use super::portal::{InputBackend, Portal};
+use super::portal::Portal;
 use super::protocol::*;
 use super::{capture, clipboard};
 
@@ -66,15 +66,14 @@ impl Session {
     }
 
     pub fn control(&self) -> bool {
-        !matches!(self.portal.backend, InputBackend::None)
+        self.portal.input.is_some()
     }
 
     fn input_generation(&self) -> u64 {
-        match &self.portal.backend {
-            InputBackend::Eis(e) => e.generation.load(Ordering::Acquire),
-            InputBackend::Direct(d) => d.generation.load(Ordering::Acquire),
-            _ => 0,
-        }
+        self.portal
+            .input
+            .as_ref()
+            .map_or(0, |direct| direct.generation.load(Ordering::Acquire))
     }
 
     fn ensure_live(&self) -> Result<()> {
@@ -105,6 +104,6 @@ impl Session {
     pub async fn close(&mut self) {
         self.release_input().await;
         self.clipboard = None;
-        self.portal.handle.close().await;
+        self.portal.close().await;
     }
 }

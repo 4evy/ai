@@ -1,14 +1,13 @@
 use std::sync::atomic::Ordering;
 
 use super::super::capture;
-use super::super::portal::{Handle, InputBackend};
 use super::super::protocol::*;
 use super::{Latest, Session};
 
 impl Session {
     pub async fn capture(&mut self) -> Result<(Frame, Vec<u8>)> {
         let (image, input_generation) = self.capture_image().await?;
-        let base = self.base_geometry(image.generation).await?;
+        let base = self.base_geometry()?;
         if let Err(error) = self.ensure_live() {
             self.invalidate().await;
             return Err(error);
@@ -33,17 +32,14 @@ impl Session {
             height: f64::from(image.geometry.height) / f64::from(image.geometry.full_height)
                 * base.height,
         });
-        let mapping_id = match &self.portal.backend {
-            InputBackend::Direct(d) => Some(format!("wayland-output:{}", d.output_name)),
-            _ => self.portal.stream.mapping_id().map(str::to_owned),
-        };
+        let mapping_id = self
+            .portal
+            .input
+            .as_ref()
+            .map(|direct| format!("wayland-output:{}", direct.output_name));
         let frame = Frame {
             session_id: self.id.clone(),
-            stream_id: if matches!(&self.portal.handle, Handle::Private) {
-                "private:HEADLESS-1".into()
-            } else {
-                self.portal.stream.pipe_wire_node_id().to_string()
-            },
+            stream_id: self.portal.stream.pipe_wire_node_id().to_string(),
             frame_id: uuid::Uuid::new_v4().to_string(),
             source: self.source.clone(),
             width: image.geometry.width,
@@ -89,19 +85,10 @@ impl Session {
         Ok((image, input_generation))
     }
 
-    async fn base_geometry(&self, generation: u64) -> Result<Option<Geometry>> {
-        Ok(match &self.portal.backend {
-            InputBackend::Direct(direct) => Some(direct.geometry()?),
-            InputBackend::Eis(eis) => match self.portal.stream.mapping_id() {
-                Some(mapping) => match eis.geometry(mapping).await {
-                    Ok(geometry) => Some(geometry),
-                    Err(error) if error.code == "mapping-unavailable" => None,
-                    Err(error) => return Err(error),
-                },
-                None => None,
-            },
-            InputBackend::Notify { .. } if generation > 1 => None,
-            _ => self
+    fn base_geometry(&self) -> Result<Option<Geometry>> {
+        Ok(match &self.portal.input {
+            Some(direct) => Some(direct.geometry()?),
+            None => self
                 .portal
                 .stream
                 .size()
