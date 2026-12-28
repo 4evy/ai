@@ -57,19 +57,19 @@ diff --git a/packages/coding-agent/src/tools/tool-commands.ts b/packages/coding-
 diff --git a/packages/coding-agent/src/ui/styles/tools/bash.ts b/packages/coding-agent/src/ui/styles/tools/bash.ts
 --- a/packages/coding-agent/src/ui/styles/tools/bash.ts
 +++ b/packages/coding-agent/src/ui/styles/tools/bash.ts
-@@ -22,5 +22,4 @@
+@@ -23,5 +23,4 @@
  import {
  	bracketed,
 -	capLines,
  	frameInner,
  	frameRows,
-@@ -35,4 +34,5 @@
+@@ -36,4 +35,5 @@
  import { shellVizRows } from "./shell-viz";
- import { toolCommandRows } from "./tool-command";
+ import { toolCommandBlock } from "./tool-command";
 +import { sourcePreview } from "./tool-preview";
  
  /** A child of `node` by key, searched depth-first. */
-@@ -96,5 +96,7 @@
+@@ -97,5 +97,7 @@
  		lines = commandLines(theme, body, commandPrefix);
  	}
 -	const inputRows = expanded ? lines : capLines(theme, lines, PREVIEW_WINDOW_ROWS);
@@ -78,7 +78,7 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/bash.ts b/packages/coding
 +		: sourcePreview(theme, lines, term.codeMaxLines ?? PREVIEW_WINDOW_ROWS, frameInner(width), term.codeMaxLines === undefined);
  	const outcome = term.outcome;
  	const title = typeof props.title === "string" ? props.title : "";
-@@ -106,7 +108,17 @@
+@@ -107,7 +109,17 @@
  				? theme.fg("accent", theme.symbols.symbol("tool.bash"))
  				: statusIcon(cx, outcome === "running" ? "pending" : outcome === "warning" ? "warning" : "error");
 -		const line: StatusLine = { glyph, title, ...(term.intent ? { description: term.intent } : {}) };

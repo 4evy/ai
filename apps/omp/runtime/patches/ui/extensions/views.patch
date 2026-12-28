@@ -46,7 +46,7 @@ diff --git a/packages/coding-agent/src/extensibility/extensions/types.ts b/packa
 diff --git a/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts b/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts
 --- a/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/extension-ui-controller.ts
-@@ -292,6 +292,7 @@
+@@ -298,6 +298,7 @@
  				this.ctx.composer.insertText(text);
  			},
  			getEditorText: () => this.ctx.composer.text(),

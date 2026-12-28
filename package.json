@@ -5,28 +5,28 @@
     "@optique/valibot": "1.4.0",
     "valibot": "1.6.0",
     "vscode-jsonrpc": "10.0.2",
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "@ai/values": "workspace:*",
     "@ai/runtime": "workspace:*",
     "@ai/toolkit": "workspace:*",
-    "diff": "9.0.0",
+    "diff": "10.0.1",
     "atomically": "2.1.1",
-    "@oh-my-pi/pi-utils": "19.8.12"
+    "@oh-my-pi/pi-utils": "19.8.14"
   },
   "devDependencies": {
     "@actions/core": "3.0.1",
     "@actions/exec": "3.0.0",
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@types/bun": "catalog:",
     "farstep": "workspace:*",
-    "knip": "6.57.0",
+    "knip": "6.58.0",
     "omp-agent-runtime": "workspace:*",
     "typescript": "catalog:",
     "vite": "catalog:"
   },
   "patchedDependencies": {
-    "@oh-my-pi/pi-coding-agent@19.8.12": "apps/omp/runtime/npm/agent/agent.patch",
-    "@oh-my-pi/pi-tui@19.8.12": "apps/omp/runtime/npm/tui/tui.patch"
+    "@oh-my-pi/pi-coding-agent@19.8.14": "apps/omp/runtime/npm/agent/agent.patch",
+    "@oh-my-pi/pi-tui@19.8.14": "apps/omp/runtime/npm/tui/tui.patch"
   },
   "overrides": {
     "puppeteer-core": "26.3.0"
@@ -45,7 +45,7 @@
     "catalog": {
       "@types/bun": "1.5.0",
       "typescript": "7.2.0-dev.20261217.1",
-      "vite": "8.4.4"
+      "vite": "8.4.6"
     }
   },
   "scripts": {

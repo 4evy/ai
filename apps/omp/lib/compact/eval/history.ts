@@ -1,6 +1,5 @@
 import type { EvalStatusEvent } from "@oh-my-pi/pi-coding-agent/tools/details/eval";
 import { formatMCPProgress } from "@oh-my-pi/pi-coding-agent/tools/details/mcp";
-import { splitPathAndSel } from "@oh-my-pi/pi-coding-agent/tools/details/read";
 import { parseMCPProgress } from "@oh-my-pi/pi-coding-agent/tools/mcp-progress";
 import { expandKeyLabel } from "@oh-my-pi/pi-coding-agent/ui/keys/hints";
 import {
@@ -12,7 +11,7 @@ import type { EvalStatusRenderer } from "@oh-my-pi/pi-coding-agent/ui/tools/eval
 import type { JSXNode } from "@oh-my-pi/pi-tui";
 import { jsx } from "@oh-my-pi/pi-tui/jsx-runtime";
 import { replaceTabs, truncate } from "@oh-my-pi/pi-tui/text/width";
-import { flattenLine, sanitizeText } from "@oh-my-pi/pi-utils";
+import { flattenLine, sanitizeText, splitPathAndSel } from "@oh-my-pi/pi-utils";
 import type { TspSpan } from "@oh-my-pi/pi-wire";
 
 /** Notices stay visible even when newer routine events follow them */

@@ -200,17 +200,20 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/legacy.ts b/packages/codi
 +import { frameInner, frameRows } from "./frame";
  import { defineToolLook, toolProps } from "./look";
  
-@@ -18,10 +19,9 @@
+@@ -19,10 +20,11 @@
  	const term = toolProps(node).term as Partial<LegacyTerm> | undefined;
  	const width = cx.width;
 -	const inner = term?.boxed ? Math.max(1, width - 2) : width;
 +	const inner = term?.boxed ? Math.max(1, frameInner(width)) : width;
- 	const lines = legacyPartRows(cx, term?.parts ?? [], inner);
- 	if (lines.length === 0) return EMPTY_BLOCK;
- 	if (!term?.boxed) return { rows: lines };
+ 	const block = paintLegacyParts(cx, term?.parts ?? [], inner);
+ 	if (!term?.boxed || block.rows.length === 0) return block;
 -	const key = tint(toolProps(node));
--	return { rows: ["", ...lines.map(line => ` ${line}`), ""].map(row => tintRow(cx.theme, key, row, width)) };
-+	return { rows: frameRows(cx.theme, width, { sections: [{ lines }], border: toolBorder(toolProps(node)) }) };
+-	const rows = ["", ...block.rows.map(line => ` ${line}`), ""].map(row => tintRow(cx.theme, key, row, width));
+-	return { rows, ...offsetBlock(block, 1, 1) };
++	return {
++		rows: frameRows(cx.theme, width, { sections: [{ lines: block.rows }], border: toolBorder(toolProps(node)) }),
++		...offsetBlock(block, 1, 2),
++	};
  }
  
 diff --git a/packages/coding-agent/src/ui/styles/tools/look.ts b/packages/coding-agent/src/ui/styles/tools/look.ts
@@ -231,9 +234,9 @@ diff --git a/packages/coding-agent/src/ui/styles/tools/tool-command.ts b/package
  import type { ToolCommandTerm } from "../../tools/tool-command";
 -import { defaultCard, defaultCardRows, tint } from "./default";
 +import { defaultCard, defaultCardRows, toolBorder } from "./default";
- import { legacyPartRows } from "./legacy";
+ import { paintLegacyParts } from "./legacy";
  import { statusGlyph, statusIcon, statusLine, toolIcon } from "./frame";
-@@ -64,5 +64,5 @@
+@@ -65,5 +65,5 @@
  			glyph: statusGlyph(node, cx),
  			title: styledText(cx.theme, props.title),
 -			tint: tint(props),
@@ -332,13 +335,13 @@ diff --git a/packages/coding-agent/src/ui/styles/transcript/read-group.ts b/pack
 diff --git a/packages/coding-agent/src/ui/transcript/read-group.tsx b/packages/coding-agent/src/ui/transcript/read-group.tsx
 --- a/packages/coding-agent/src/ui/transcript/read-group.tsx
 +++ b/packages/coding-agent/src/ui/transcript/read-group.tsx
-@@ -786,4 +786,5 @@
+@@ -785,4 +785,5 @@
  	/** `?q` queries and `:sel` after the path. */
  	readonly selectors: string;
 +	readonly error?: string;
  	readonly correctedFrom?: string;
  	readonly conflicts?: number;
-@@ -867,6 +868,8 @@
+@@ -866,6 +867,8 @@
  	const conflicts = rowConflicts(row);
  	const link = termLink(row);
 +	const status = rowStatus(row);
@@ -348,21 +351,21 @@ diff --git a/packages/coding-agent/src/ui/transcript/read-group.tsx b/packages/c
 +		...(status === "error" ? { error: rowError(row) } : {}),
  		...pathParts(row),
  		...(corrected ? { correctedFrom: shortenPath(corrected) } : {}),
-@@ -999,5 +1002,5 @@
+@@ -998,5 +1001,5 @@
  
  /**
 - * The reads as one inline `tool`: one file heads `Read path:13-36` (a
 + * The reads as one framed `tool`: one file heads `Read path:13-36` (a
   * failure's message after it); several `Read a.ts, b.rs` over a row per file
   * and a section per previewed read. The node stays across updates of its
-@@ -1020,5 +1023,5 @@
+@@ -1019,5 +1022,5 @@
  			title="Read"
  			status={prop("status")}
 -			frame="inline"
 +			frame={props.compact ? "inline" : "card"}
  			collapsible={prop("collapsible")}
  			collapsed={prop("collapsed")}
-@@ -1143,5 +1146,5 @@
+@@ -1142,5 +1145,5 @@
  		tone: status === "error" ? ("error" as const) : undefined,
  		hidden,
 -		term,

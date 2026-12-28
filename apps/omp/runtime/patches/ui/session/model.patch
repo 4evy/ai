@@ -25,7 +25,7 @@ diff --git a/packages/coding-agent/src/session/model-controls.ts b/packages/codi
 diff --git a/packages/coding-agent/src/session/agent-session.ts b/packages/coding-agent/src/session/agent-session.ts
 --- a/packages/coding-agent/src/session/agent-session.ts
 +++ b/packages/coding-agent/src/session/agent-session.ts
-@@ -16100,6 +16100,22 @@
+@@ -16158,6 +16158,22 @@
  		await this.#models.setModelTemporary(model, thinkingLevel, options);
  	}
  
@@ -71,7 +71,7 @@ diff --git a/packages/coding-agent/src/modes/controllers/extension-ui-controller
  import { getSessionSlashCommands } from "../../extensibility/extensions/get-commands-handler";
  import { extensionLinkClicksAvailable } from "../../extensibility/extensions/link-clicks";
  import type { ExtensionHostUIContext } from "../../extensibility/extensions/runner";
-@@ -398,12 +399,7 @@
+@@ -404,12 +405,7 @@
  			getActiveTools: () => session.getEnabledToolNames(),
  			getAllTools: () => session.getAllToolInfos(),
  			setActiveTools: toolNames => session.setActiveToolsByName(toolNames),

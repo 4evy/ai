@@ -5,7 +5,7 @@
   "devDependencies": {
     "@nodelib/fs.walk": "3.0.1",
     "@optique/core": "1.4.0",
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "oxc-parser": "0.164.0",
     "oxc-resolver": "11.25.1"
   }
