@@ -42,7 +42,7 @@ adds missing records to `~/.blaze/toolchain`. Blaze's compiler cannot
 check the full macOS workspace (Swift bridge build scripts and `rmcp` macro
 expansions). Use Cargo for definitive checks and Nix for releases.
 
-[blaze-release]: https://redirect.github.com/indexable-inc/blaze/releases/tag/v0.20261203.1
+[blaze-release]: https://redirect.github.com/indexable-inc/blaze/releases/tag/v0.20261222.2
 
 ### Find a command
 
