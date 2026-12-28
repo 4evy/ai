@@ -417,6 +417,12 @@ desktop separately. On nix-darwin, set `programs.ai.user.enable` and declare the
 primary user's home. See [options](../tools/nix/common/common.nix) and the
 [Darwin adapter](../tools/nix/darwin/darwin.nix).
 
+On Linux, Farstep desktop starts only with Sway. Use a Sway session that
+starts `sway-session.target` and imports `SWAYSOCK` and `WAYLAND_DISPLAY` into
+the systemd user manager. If the previous installer recorded files for
+retired desktop adapters, uninstall with that release before installing the
+Sway-only package. Farstep jobs and file tools don't require Sway.
+
 Override `programs.ai.package` to replace the launcher and its data without
 replacing the Farstep or ChatGPT packages. Activation preserves undeclared
 writable settings. `just config generate` and `just config export` stage
@@ -447,14 +453,13 @@ assembly separately:
 | `farstep-javascript`         | Runtime assembly of Farstep modules, shared packages, and external dependencies       |
 | `farstep-desktop`            | Native desktop executable, desktop runtime, and Rust protocol                         |
 | `farstep-service`            | Privileged service executable without desktop implementations                         |
-| `farstep-extensions`         | Linux desktop JavaScript extensions, excluding the KDE C++ bridge                     |
-| `farstep-kde-bridge`         | Independently compiled KWin QML plugin                                                |
+| `farstep-extensions`         | Sway workspace broker and rules                                                       |
 | `farstep`                    | Platform launchers, native executables, desktop assets, and optional Sky payload      |
 | `ai-app-modules`             | Root tooling and app compilation, without recompiling shared packages or Farstep      |
 | `ai-javascript`              | Aggregate distribution assembled from app, shared, and Farstep outputs                |
 
 Other installable outputs include `ai-tools`, `ai-configs`, `farstep-sky`,
-and `chatgpt`. The extensions and KDE bridge are Linux-only.
+and `chatgpt`. The Sway workspace broker is Linux-only.
 
 - **Pick the narrowest build.** `just nix build farstep-service --no-link`
   needs neither desktop nor JavaScript. Use `farstep-javascript` to exercise
@@ -487,7 +492,7 @@ and `chatgpt`. The extensions and KDE bridge are Linux-only.
 | ------------------------------------------- | ----------------------------------------------------- |
 | Check or regenerate OMP patches             | `just omp patches check`, `just omp patches sync`     |
 | Update OMP's pinned release                 | `just omp update VERSION`                             |
-| Bundle Linux desktop extensions             | `just farstep extensions --out .generated/extensions` |
+| Bundle the Sway workspace broker            | `just farstep extensions --out .generated/extensions` |
 | Build native Rust code                      | `just rust build --release`, `just rust test`         |
 | Package Farstep                             | `just farstep package --help`                         |
 | Configure ChatGPT plugins and policy        | `ai chatgpt configure`                                |
@@ -550,7 +555,7 @@ and `chatgpt`. The extensions and KDE bridge are Linux-only.
   `goal.continuationModes` in the host's `--config` overlay, not globally.
 - **Forms:** super.engineering Chat UI displays `ask` fields one at a time as
   native prompts. The
-  [compatibility patch](../apps/omp/runtime/patches/ui/super/dialog.patch)
+  [compatibility patch](../apps/omp/runtime/patches/ui/rpc/display.patch)
   preserves OMP's named return values.
 
 ### Deploy Farstep, ChatGPT, or Ghidra

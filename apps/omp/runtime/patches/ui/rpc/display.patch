@@ -35,13 +35,23 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  		settledWithoutRun: () => void settleWatcher.check(),
  	});
 -	const sessionEvents = new RpcSessionEventForwarder(output);
-+	const display =
-+		setToolUIContext && process.env.SUPER_ENGINEERING_MANAGED_AGENT === "1" ? new RpcThoughtDisplay() : undefined;
++	const managedSuperUI = !!setToolUIContext && process.env.SUPER_ENGINEERING_MANAGED_AGENT === "1";
++	const display = managedSuperUI ? new RpcThoughtDisplay() : undefined;
 +	const sessionEvents = new RpcSessionEventForwarder(output, display);
  
  	const pendingExtensionRequests = new RpcPendingExtensionRequests();
  	// Plan approvals are approval-flagged selects that name the plan file, so the host can open it.
-@@ -2943,15 +2946,18 @@
+@@ -1962,6 +1965,9 @@
+ 		}
+ 
+ 		get formDialog(): ExtensionUIContext["formDialog"] {
++			// Leave forms unavailable so AskTool falls back to named field prompts
++			if (managedSuperUI) return undefined;
++
+ 			return (html, dialogOptions) =>
+ 				requestRpcFormDialog(
+ 					this.pendingRequests,
+@@ -2943,15 +2949,18 @@
  
  			case "get_entries": {
  				try {
@@ -68,7 +78,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  				} catch (err) {
  					return error(id, "get_entries", err instanceof Error ? err.message : String(err), "unknown_since");
  				}
-@@ -3327,7 +3333,8 @@
+@@ -3327,7 +3336,8 @@
  			// =================================================================
  
  			case "get_messages": {
@@ -78,7 +88,7 @@ diff --git a/packages/coding-agent/src/modes/rpc/rpc-mode.ts b/packages/coding-a
  			}
  
  			case "get_messages_page": {
-@@ -3346,6 +3353,7 @@
+@@ -3346,6 +3356,7 @@
  								messageCount: messages.length,
  							},
  							{ cursor: command.cursor, limit: command.limit },

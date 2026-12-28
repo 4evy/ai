@@ -301,15 +301,6 @@ diff --git a/packages/coding-agent/src/ui/dock/subagents.tsx b/packages/coding-a
 diff --git a/packages/coding-agent/src/ui/tools/todo.tsx b/packages/coding-agent/src/ui/tools/todo.tsx
 --- a/packages/coding-agent/src/ui/tools/todo.tsx
 +++ b/packages/coding-agent/src/ui/tools/todo.tsx
-@@ -14,7 +14,7 @@
-  */
- import { signal } from "@oh-my-pi/pi-tui";
- import type { TspChecklistItem, TspChecklistPhase } from "@oh-my-pi/pi-wire";
--import { todoMatchesAnyDescription, todoTaskTargets } from "../../tools/details/todo";
-+import { isClosedTodo, todoMatchesAnyDescription, todoTaskTargets } from "../../tools/details/todo";
- import type { ToolPresenter, ToolView } from "./contract";
- import { cleanText, countText, ErrorText, NoteText } from "./agent-common";
- import { resultText } from "./default";
 @@ -25,6 +25,7 @@
  export interface TodoItem {
  	readonly content: string;
@@ -318,49 +309,14 @@ diff --git a/packages/coding-agent/src/ui/tools/todo.tsx b/packages/coding-agent
  }
  
  export interface TodoPhase {
-@@ -87,10 +88,6 @@
- 	return parts.join(" ");
- }
- 
--function isClosed(task: TodoItem): boolean {
--	return task.status === "completed" || task.status === "abandoned";
--}
--
- /** Phases the update touched (ids), or undefined to show every phase in full. */
- function touchedPhases(
- 	args: TodoArgs | undefined,
-@@ -132,12 +129,16 @@
- 	return phases.map((phase, p) => ({
- 		id: `p${p}`,
- 		title: cleanText(phase.name),
--		items: phase.tasks.map((task, t) => ({
--			id: `p${p}.${t}`,
--			text: cleanText(task.content),
--			status: matched(task) ? "active" : STATUS[task.status],
--		})),
--		collapsed: phase.tasks.length > 0 && phase.tasks.every(isClosed),
-+		items: phase.tasks.map((task, t) => {
-+			const note = task.notes?.at(-1);
-+			return {
-+				id: `p${p}.${t}`,
-+				text: cleanText(task.content),
-+				status: matched(task) ? "active" : STATUS[task.status],
-+				...(note !== undefined ? { note: cleanText(note) } : {}),
-+			};
-+		}),
-+		collapsed: phase.tasks.length > 0 && phase.tasks.every(isClosedTodo),
+@@ -136,6 +137,7 @@
+ 			id: `p${p}.${t}`,
+ 			text: cleanText(task.content),
+ 			status: matched(task) ? "active" : STATUS[task.status],
++			note: task.notes?.length ? cleanText(task.notes.at(-1)!) : undefined,
+ 		})),
+ 		collapsed: phase.tasks.length > 0 && phase.tasks.every(isClosed),
  	}));
- }
- 
-@@ -170,7 +171,7 @@
- 				head: { title: "Todo" },
- 				body: <NoteText message={resultText(result) || "No todos"} />,
- 			};
--		const closed = phases.reduce((sum, phase) => sum + phase.tasks.filter(isClosed).length, 0);
-+		const closed = phases.reduce((sum, phase) => sum + phase.tasks.filter(isClosedTodo).length, 0);
- 		const struck: string[] = [];
- 		for (const done of details.completedTasks ?? []) {
- 			phases.forEach((phase, p) => {
 diff --git a/packages/coding-agent/src/ui/styles/dock/todo.ts b/packages/coding-agent/src/ui/styles/dock/todo.ts
 --- a/packages/coding-agent/src/ui/styles/dock/todo.ts
 +++ b/packages/coding-agent/src/ui/styles/dock/todo.ts

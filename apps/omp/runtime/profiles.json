@@ -13,7 +13,6 @@
       "ui/tools/cards.patch",
       "ui/clipboard.patch",
       "ui/rpc/display.patch",
-      "ui/super/dialog.patch",
       "ui/session/model.patch",
       "ui/ribbon.patch",
       "ui/extensions/views.patch"

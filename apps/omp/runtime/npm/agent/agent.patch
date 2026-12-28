@@ -3888,15 +3888,6 @@ diff --git a/src/ui/tools/bash.tsx b/src/ui/tools/bash.tsx
  /** Collapsed output rows of a shell result. */
  const DEFAULT_PREVIEW_LINES = 10;
  
-@@ -290,7 +310,7 @@
- 	}
- 	if (isPartial) return "running";
- 	if (details?.timedOut === true) return "timed-out";
--	if (isError || (details?.exitCode !== undefined && details.exitCode !== 0)) return "failed";
-+	if (isError) return "failed";
- 	return "done";
- }
- 
 @@ -328,6 +348,8 @@
  	contextTimeout: number | undefined,
  	artifactId: string | undefined,
