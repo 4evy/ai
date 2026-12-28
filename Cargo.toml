@@ -22,7 +22,7 @@ license = "MIT"
 # Update transitive pins with cargo update
 apple-cf = { version = "=0.12.0", default-features = false }
 ashpd = { version = "=0.14.3", default-features = false }
-async-trait = "=0.1.92"
+async-trait = "=0.1.95"
 axuielement = "=0.11.0"
 backon = { version = "=1.7.1", default-features = false }
 base64 = "=0.23.1"
@@ -61,7 +61,7 @@ serde = "=1.0.230"
 serde_json = "=1.0.157"
 smithay-client-toolkit = { version = "=0.21.1", default-features = false }
 tempfile = "=3.27.0"
-tokio = "=1.55.0"
+tokio = "=1.55.1"
 tokio-util = "=0.7.20"
 uuid = "=1.30.0"
 wayland-client = "=0.31.15"
