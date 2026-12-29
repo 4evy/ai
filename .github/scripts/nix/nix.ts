@@ -1,3 +1,4 @@
+import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { choice, run } from "../run/run.ts";
 
@@ -81,14 +82,17 @@ switch (task) {
     const temporary = process.env.RUNNER_TEMP;
     if (!temporary) throw new Error("RUNNER_TEMP is required for package builds");
     // Give Nix the whole graph so independent builds can overlap
-    const packages = [
+    const smokePackages = [
       "ai-configs",
       "farstep",
       "ai-javascript",
       "farstep-desktop",
       "farstep-service",
     ];
+    const releasePackages = ["ai-tools", "farstep-without-sky"];
     const prefix = join(temporary, "package");
+    // Nix numbers out-links by installable, omitting the suffix for index 0
+    const outLink = (index: number) => (index === 0 ? prefix : `${prefix}-${index}`);
     await run([
       "nix",
       "build",
@@ -96,11 +100,12 @@ switch (task) {
       "--print-build-logs",
       "--out-link",
       prefix,
-      ...packages.map((name) => `.#packages.${system}.${name}`),
+      ...[...smokePackages, ...releasePackages].map(
+        (name) => `.#packages.${system}.${name}`,
+      ),
     ]);
-    for (const [index, name] of packages.entries()) {
-      // Nix numbers out-links by installable, omitting the suffix for index 0
-      const artifact = index === 0 ? prefix : `${prefix}-${index}`;
+    for (const [index, name] of smokePackages.entries()) {
+      const artifact = outLink(index);
       if (name === "farstep-desktop" || name === "farstep-service") {
         await run([join(artifact, "bin", name), "--help"]);
       } else if (name === "ai-configs") {
@@ -118,6 +123,14 @@ switch (task) {
             throw new Error(`Missing configuration artifact: ${file.path}`);
         }
       }
+    }
+    if (process.env.STAGE_RELEASE_CACHE === "true") {
+      const paths = await Promise.all(
+        releasePackages.map((_, index) =>
+          realpath(outLink(smokePackages.length + index)),
+        ),
+      );
+      await Bun.write(join(temporary, "release-paths"), `${paths.join("\n")}\n`);
     }
     break;
   }

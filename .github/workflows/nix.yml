@@ -18,8 +18,8 @@ permissions: {}
 jobs:
   check:
     name: ${{ inputs.task }} (${{ inputs.system }})
-    # GitHub's standard macOS 27 Arm64 runner uses the Xcode label
-    runs-on: ${{ inputs.system == 'aarch64-darwin' && 'xcode-27' || inputs.system == 'aarch64-linux' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
+    # Use the stable Arm64 pool; Xcode 27 jobs have gone unassigned
+    runs-on: ${{ inputs.system == 'aarch64-darwin' && 'macos-26' || inputs.system == 'aarch64-linux' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
     timeout-minutes: ${{ inputs.task == 'packages' && 180 || 90 }}
     permissions:
       contents: read
@@ -52,15 +52,13 @@ jobs:
         env:
           TASK: ${{ inputs.task }}
           NIX_SYSTEM: ${{ inputs.system }}
+          STAGE_RELEASE_CACHE: ${{ inputs.release }}
         run: bun --no-install .github/scripts/nix/nix.ts
-      - name: Build and sign release cache
+      - name: Sign release cache
         if: inputs.release
         env:
           NIX_SYSTEM: ${{ inputs.system }}
-        run: |
-          prefix=.#packages.$NIX_SYSTEM
-          nix build --no-update-lock-file --print-build-logs --no-link --print-out-paths \
-            "$prefix.ai-tools" "$prefix.farstep-without-sky" | bash .github/scripts/nix/cache.sh
+        run: bash .github/scripts/nix/cache.sh < "$RUNNER_TEMP/release-paths"
       - name: Stage release cache
         if: inputs.release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

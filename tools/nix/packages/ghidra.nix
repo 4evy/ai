@@ -28,18 +28,35 @@ let
     modules = [
       ghidra-nix.homeManagerModules.default
       (
-        { ghidraPackages, ... }:
+        { config, ghidraPackages, ... }:
+        let
+          cfg = config.programs.ghidra;
+          ghidra = cfg.basePackage;
+          # Match the installed wheel's name while using the selected Ghidra modules
+          reva =
+            (ghidraPackages.ghidra-reva-mcp.override {
+              inherit ghidra;
+              jdk25 = ghidra.jdk;
+              inherit (ghidra.pythonPackages) pyghidra;
+              reva = cfg.ai.extensionPackages.reva;
+              moduleRoot = (ghidra.withExtensions (_: cfg.package.selectedExtensions)).moduleRoot;
+            }).overridePythonAttrs
+              { pname = "reverse-engineering-assistant"; };
+        in
         {
-          programs.ghidra.package = ghidraPackages.ghidra.overrideAttrs (previous: {
-            postInstall = (previous.postInstall or "") + ''
-              # Exclude release JARs by their client paths before resolving symlinks
-              script="$out/lib/ghidra/support/buildExtension.gradle"
-              substitute "$script" "$TMPDIR/buildExtension.gradle" \
-                --replace-fail 'fileAbsPath.startsWith(ghidraInstallDir)' \
-                  'fileTreeElement.file.toPath().startsWith(ghidraInstallDir) || fileAbsPath.startsWith(ghidraInstallDir)'
-              mv -f "$TMPDIR/buildExtension.gradle" "$script"
-            '';
-          });
+          programs.ghidra = {
+            ai.servers.reva.command = lib.getExe reva;
+            package = ghidraPackages.ghidra.overrideAttrs (previous: {
+              postInstall = (previous.postInstall or "") + ''
+                # Exclude release JARs by their client paths before resolving symlinks
+                script="$out/lib/ghidra/support/buildExtension.gradle"
+                substitute "$script" "$TMPDIR/buildExtension.gradle" \
+                  --replace-fail 'fileAbsPath.startsWith(ghidraInstallDir)' \
+                    'fileTreeElement.file.toPath().startsWith(ghidraInstallDir) || fileAbsPath.startsWith(ghidraInstallDir)'
+                mv -f "$TMPDIR/buildExtension.gradle" "$script"
+              '';
+            });
+          };
         }
       )
       {
