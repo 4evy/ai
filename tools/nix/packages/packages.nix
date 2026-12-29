@@ -9,18 +9,7 @@
 pkgs:
 let
   shareOmpNatives = pkgs.callPackage ../javascript/dependencies/share-omp-natives.nix { };
-  bunTools = bun2nix.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
-    # Bun 1.4 keeps the package records compatible but advances the lock version
-    postPatch = (old.postPatch or "") + ''
-      substituteInPlace src/lib.rs \
-        --replace-fail 'if lockfile.lockfile_version != 1 {' \
-          'if !(1..=2).contains(&lockfile.lockfile_version) {'
-    '';
-    meta = old.meta // {
-      description = "Converter from Bun lockfiles to Nix expressions";
-      maintainers = [ pkgs.lib.maintainers._4evy ];
-    };
-  });
+  bunTools = pkgs.callPackage ../javascript/dependencies/bun2nix.nix { inherit bun2nix; };
   scope = pkgs.lib.makeScope pkgs.newScope (
     self:
     {
