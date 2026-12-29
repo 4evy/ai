@@ -404,9 +404,7 @@ tools or `ai update TOOL` for one; preview package changes with `--dry-run`. See
 Nix builds use the official NixOS cache. The flake also offers the
 [Nix Community cache](https://nix-community.org/cache/) for dependencies not
 in the official cache. On a multi-user install, [configure the Nix
-daemon][nix-cache] if it does not already allow the cache. The [GitHub Actions
-cache](../.github/workflows/nix.yml) is separate and only shares builds
-between CI jobs.
+daemon][nix-cache] if it does not already allow the cache.
 
 [nix-cache]: https://nix.dev/guides/recipes/add-binary-cache.html
 
@@ -595,7 +593,8 @@ Renovate uses temporary `renovate-checked/` branches, not pull requests. The
 runner dispatches
 [dependency checks](../.github/workflows/dependency-checks.yml) on each new
 revision because bot-token pushes do not trigger push workflows. On a later run,
-Renovate fast-forwards `master` to a passing revision. Failed checks or artifact
+Renovate fast-forwards `master` to a passing revision and dispatches its package
+release because that push does not start workflows. Failed checks or artifact
 regeneration leave the update off `master`; inspect the branch run and the
 Dependency Dashboard. Update workflow pins separately.
 

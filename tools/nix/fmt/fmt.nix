@@ -47,7 +47,13 @@ in
     taplo.enable = true;
     clang-format.enable = true;
     google-java-format.enable = true;
-    cmake-format.enable = true;
+    cmake-format = {
+      enable = true;
+      # The pinned wheel installs cmakelang metadata, not cmake-format
+      package = pkgs.cmake-format.overridePythonAttrs (
+        previous: lib.optionalAttrs ((previous.format or null) == "wheel") { pname = "cmakelang"; }
+      );
+    };
     qmlformat.enable = true;
     yamlfmt.enable = true;
   };

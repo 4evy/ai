@@ -7,6 +7,21 @@
 let
   inherit (pkgs) lib;
   inherit (pkgs.stdenv.hostPlatform) isDarwin system;
+  # Share the Darwin SDK; Linux uses the upstream build pin
+  ghidraPkgs =
+    if isDarwin then
+      nixpkgs.legacyPackages.${system}
+    else
+      import ghidra-nix.inputs.nixpkgs {
+        inherit system;
+        config = { };
+      };
+  # Keep the distribution name that Binwalk's UEFI extractor installs
+  fixedGhidraPkgs = ghidraPkgs.extend (
+    _: prev: {
+      uefi-firmware-parser = prev.python3Packages.toPythonApplication prev.python3Packages.uefi-firmware;
+    }
+  );
   # Consume the upstream package selection without activating another user home
   profile = home-manager.lib.homeManagerConfiguration {
     inherit pkgs;
@@ -28,8 +43,7 @@ let
         }
       )
       {
-        # Share the Darwin SDK; Linux uses the upstream build pin
-        _module.args.ghidraPkgs = lib.mkIf isDarwin nixpkgs.legacyPackages.${system};
+        _module.args.ghidraPkgs = fixedGhidraPkgs;
         home = {
           username = "ghidra";
           homeDirectory = "/var/empty";

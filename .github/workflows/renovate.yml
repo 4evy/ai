@@ -33,15 +33,33 @@ jobs:
           LOG_LEVEL: ${{ runner.debug && 'debug' || 'info' }}
         run: bun .github/scripts/renovate/renovate.ts
   validate:
-    name: Dispatch checks for new branch revisions
+    name: Dispatch releases and dependency checks
     needs: renovate
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
-      actions: write # Dispatch validation despite GITHUB_TOKEN push suppression
+      actions: write # Dispatch validation and releases despite GITHUB_TOKEN push suppression
       statuses: read # Skip revisions whose generated artifacts failed
     steps:
+      - name: Publish checked master revisions without push runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha=$(gh api "repos/$GH_REPO/git/ref/heads/master" --jq .object.sha)
+          checked=$(gh api --method GET "repos/$GH_REPO/actions/workflows/dependency-checks.yml/runs" \
+            -f head_sha="$sha" -f event=workflow_dispatch -f status=success --jq '.total_count')
+          if [[ "$checked" == 0 ]]; then
+            exit 0
+          fi
+          runs=$(gh api --method GET "repos/$GH_REPO/actions/workflows/packages.yml/runs" \
+            -f branch=master -f head_sha="$sha" -f per_page=100 \
+            --jq '[.workflow_runs[] | select(.event == "push" or .display_title == ("Publish " + .head_sha))] | length')
+          if [[ "$runs" == 0 ]]; then
+            gh workflow run packages.yml --ref master -f publish-sha="$sha"
+          fi
       - name: Check each revision once
         env:
           GH_TOKEN: ${{ github.token }}
