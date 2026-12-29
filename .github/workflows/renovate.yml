@@ -40,26 +40,56 @@ jobs:
     permissions:
       contents: read
       actions: write # Dispatch validation and releases despite GITHUB_TOKEN push suppression
+      checks: read # Distinguish an unavailable runner from a failed build
       statuses: read # Skip revisions whose generated artifacts failed
     steps:
-      - name: Publish checked master revisions without push runs
+      - name: Dispatch or recover the checked master release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           sha=$(gh api "repos/$GH_REPO/git/ref/heads/master" --jq .object.sha)
-          checked=$(gh api --method GET "repos/$GH_REPO/actions/workflows/dependency-checks.yml/runs" \
-            -f head_sha="$sha" -f event=workflow_dispatch -f status=success --jq '.total_count')
+          current=$(gh api --method GET "repos/$GH_REPO/actions/workflows/packages.yml/runs" \
+            -f branch=master -f head_sha="$sha" -f per_page=100 \
+            --jq 'first(.workflow_runs[] | select(.event == "push" or .display_title == ("Publish " + .head_sha))) // empty | [.id, .event, .conclusion] | @tsv')
+          IFS=$'\t' read -r run event conclusion <<< "$current"
+          if [[ -n "$run" && "$conclusion" != failure ]]; then
+            exit 0
+          fi
+          validation=dependency-checks.yml
+          trigger=workflow_dispatch
+          if [[ "$event" == push ]]; then
+            validation=ci.yml
+            trigger=push
+          fi
+          checked=$(gh api --method GET "repos/$GH_REPO/actions/workflows/$validation/runs" \
+            -f head_sha="$sha" -f event="$trigger" -f status=success --jq '.total_count')
           if [[ "$checked" == 0 ]]; then
             exit 0
           fi
-          runs=$(gh api --method GET "repos/$GH_REPO/actions/workflows/packages.yml/runs" \
-            -f branch=master -f head_sha="$sha" -f per_page=100 \
-            --jq '[.workflow_runs[] | select(.event == "push" or .display_title == ("Publish " + .head_sha))] | length')
-          if [[ "$runs" == 0 ]]; then
-            gh workflow run packages.yml --ref master -f publish-sha="$sha"
+          if [[ -n "$run" ]]; then
+            failures=$(gh api --paginate "repos/$GH_REPO/actions/runs/$run/jobs?filter=latest" \
+              --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")')
+            mac=$(jq -sr 'if length == 1 and (.[0] | .conclusion == "cancelled" and .runner_name == "" and (.name | endswith("(aarch64-darwin)"))) then .[0].id else empty end' <<< "$failures")
+            if [[ -z "$mac" ]]; then
+              exit 0
+            fi
+            unassigned=$(gh api --paginate "repos/$GH_REPO/check-runs/$mac/annotations" \
+              --jq '.[] | select(.message | startswith("The job was not acquired by Runner of type hosted")) | .annotation_level')
+            if [[ -z "$unassigned" ]]; then
+              exit 0
+            fi
+            # Keep enough artifact lifetime for the macOS and publish job timeouts
+            caches=$(gh api --paginate "repos/$GH_REPO/actions/runs/$run/artifacts" \
+              --jq '.artifacts[] | select((.expired | not) and (.expires_at | fromdateiso8601) > now + 4*60*60) | .name')
+            if grep -Fxq release-cache-x86_64-linux <<< "$caches" &&
+              grep -Fxq release-cache-aarch64-linux <<< "$caches"; then
+              gh run rerun "$run" --job "$mac"
+              exit 0
+            fi
           fi
+          gh workflow run packages.yml --ref master -f publish-sha="$sha"
       - name: Check each revision once
         env:
           GH_TOKEN: ${{ github.token }}
