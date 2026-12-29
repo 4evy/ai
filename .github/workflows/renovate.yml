@@ -83,7 +83,10 @@ jobs:
             while IFS=$'\t' read -r run branch sha; do
               [[ -n "$run" ]] || continue
               if [[ "${heads[$branch]-}" != "$sha" ]]; then
-                if ! gh run cancel "$run" && [[ $(gh run view "$run" --json status --jq .status) != completed ]]; then
+                if response=$(gh api --method POST "repos/$GH_REPO/actions/runs/$run/cancel" 2>&1); then
+                  echo "Requested cancellation of superseded run $run"
+                elif [[ "$response" != *"(HTTP 409)" ]]; then
+                  printf '%s\n' "$response" >&2
                   exit 1
                 fi
               fi
