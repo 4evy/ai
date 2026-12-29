@@ -52,12 +52,27 @@ in
             lib.filterAttrs (_: package: package.meta ? mainProgram) (removeAttrs config.packages [ "bun2nix" ])
           );
 
-      checks = removeAttrs config.packages [
-        "default"
-        "bun"
-        "bun2nix"
-        "farstep-without-sky"
-        "powershell-analyzer"
-      ];
+      checks =
+        removeAttrs config.packages [
+          "default"
+          "bun"
+          "bun2nix"
+          "farstep-without-sky"
+          "powershell-analyzer"
+        ]
+        // {
+          # Keep stable names even when two outputs share a store path
+          platform-packages = pkgs.linkFarm "ai-platform-packages" {
+            inherit (config.packages)
+              ai-configs
+              ai-javascript
+              farstep
+              farstep-desktop
+              farstep-service
+              ;
+            "release/ai-tools" = config.packages.ai-tools;
+            "release/farstep-without-sky" = config.packages.farstep-without-sky;
+          };
+        };
     };
 }

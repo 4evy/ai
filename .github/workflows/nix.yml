@@ -52,13 +52,12 @@ jobs:
         env:
           TASK: ${{ inputs.task }}
           NIX_SYSTEM: ${{ inputs.system }}
-          STAGE_RELEASE_CACHE: ${{ inputs.release }}
         run: bun --no-install .github/scripts/nix/nix.ts
       - name: Sign release cache
         if: inputs.release
         env:
           NIX_SYSTEM: ${{ inputs.system }}
-        run: bash .github/scripts/nix/cache.sh < "$RUNNER_TEMP/release-paths"
+        run: readlink "$RUNNER_TEMP"/packages/release/* | bash .github/scripts/nix/cache.sh
       - name: Stage release cache
         if: inputs.release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

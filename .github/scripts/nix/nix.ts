@@ -1,4 +1,3 @@
-import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { choice, run } from "../run/run.ts";
 
@@ -81,56 +80,31 @@ switch (task) {
   case "packages": {
     const temporary = process.env.RUNNER_TEMP;
     if (!temporary) throw new Error("RUNNER_TEMP is required for package builds");
-    // Give Nix the whole graph so independent builds can overlap
-    const smokePackages = [
-      "ai-configs",
-      "farstep",
-      "ai-javascript",
-      "farstep-desktop",
-      "farstep-service",
-    ];
-    const releasePackages = ["ai-tools", "farstep-without-sky"];
-    const prefix = join(temporary, "package");
-    // Nix numbers out-links by installable, omitting the suffix for index 0
-    const outLink = (index: number) => (index === 0 ? prefix : `${prefix}-${index}`);
+    const packages = join(temporary, "packages");
     await run([
       "nix",
       "build",
       "--no-update-lock-file",
       "--print-build-logs",
       "--out-link",
-      prefix,
-      ...[...smokePackages, ...releasePackages].map(
-        (name) => `.#packages.${system}.${name}`,
-      ),
+      packages,
+      `.#checks.${system}.platform-packages`,
     ]);
-    for (const [index, name] of smokePackages.entries()) {
-      const artifact = outLink(index);
-      if (name === "farstep-desktop" || name === "farstep-service") {
-        await run([join(artifact, "bin", name), "--help"]);
-      } else if (name === "ai-configs") {
-        const manifest = await Bun.file(join(artifact, "manifest.json")).json();
-        if (
-          manifest?.version !== 1 ||
-          !Array.isArray(manifest.files) ||
-          !manifest.files.length
-        )
-          throw new Error("Invalid configuration manifest");
-        for (const file of manifest.files) {
-          if (typeof file?.path !== "string" || typeof file.private !== "boolean")
-            throw new Error("Invalid configuration manifest entry");
-          if (!(await Bun.file(join(artifact, file.path)).exists()))
-            throw new Error(`Missing configuration artifact: ${file.path}`);
-        }
-      }
-    }
-    if (process.env.STAGE_RELEASE_CACHE === "true") {
-      const paths = await Promise.all(
-        releasePackages.map((_, index) =>
-          realpath(outLink(smokePackages.length + index)),
-        ),
-      );
-      await Bun.write(join(temporary, "release-paths"), `${paths.join("\n")}\n`);
+    for (const name of ["farstep-desktop", "farstep-service"])
+      await run([join(packages, name, "bin", name), "--help"]);
+    const configs = join(packages, "ai-configs");
+    const manifest = await Bun.file(join(configs, "manifest.json")).json();
+    if (
+      manifest?.version !== 1 ||
+      !Array.isArray(manifest.files) ||
+      !manifest.files.length
+    )
+      throw new Error("Invalid configuration manifest");
+    for (const file of manifest.files) {
+      if (typeof file?.path !== "string" || typeof file.private !== "boolean")
+        throw new Error("Invalid configuration manifest entry");
+      if (!(await Bun.file(join(configs, file.path)).exists()))
+        throw new Error(`Missing configuration artifact: ${file.path}`);
     }
     break;
   }
