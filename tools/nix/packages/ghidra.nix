@@ -16,10 +16,35 @@ let
         inherit system;
         config = { };
       };
-  # Keep the distribution name that Binwalk's UEFI extractor installs
+  mavenCentral = "https://repo.maven.apache.org/maven2/";
   fixedGhidraPkgs = ghidraPkgs.extend (
     _: prev: {
+      # Keep the distribution name that Binwalk's UEFI extractor installs
       uefi-firmware-parser = prev.python3Packages.toPythonApplication prev.python3Packages.uefi-firmware;
+
+      # Maven Central can rate-limit CI; both hosts must match the pinned hash
+      fetchurl = prev.fetchurl // {
+        __functor =
+          _: args:
+          let
+            url = args.url or null;
+          in
+          prev.fetchurl (
+            if builtins.isString url && lib.hasPrefix mavenCentral url then
+              removeAttrs args [ "url" ]
+              // {
+                urls = [
+                  url
+                  (
+                    "https://maven-central.storage-download.googleapis.com/maven2/" + lib.removePrefix mavenCentral url
+                  )
+                ]
+                ++ (args.urls or [ ]);
+              }
+            else
+              args
+          );
+      };
     }
   );
   # Consume the upstream package selection without activating another user home
