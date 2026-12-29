@@ -52,7 +52,7 @@ objc2-foundation = { version = "=0.3.2", default-features = false }
 png = "=0.18.1"
 procfs = { version = "=0.18.0", default-features = false }
 process-wrap = { version = "=11.1.0", default-features = false }
-rmcp = { version = "=3.17.0", default-features = false }
+rmcp = { version = "=3.17.1", default-features = false }
 rustix = "=1.1.7"
 schemars = "=1.2.3"
 scopeguard = { version = "=1.2.0", default-features = false }
