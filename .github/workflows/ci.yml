@@ -30,16 +30,21 @@ jobs:
       matrix:
         task: [native-lint, native-tests]
         system: [x86_64-linux, aarch64-linux]
-        # Share one scarce hosted Mac across process, lint and native tests
-        include:
-          - task: native
-            system: aarch64-darwin
     uses: $/.github/workflows/nix.yml
     permissions:
       contents: read
     with:
       task: ${{ matrix.task }}
       system: ${{ matrix.system }}
+  macos-manual:
+    # Automatic runs share the macOS package runner
+    if: github.event_name == 'workflow_dispatch' && github.workflow == 'CI'
+    uses: $/.github/workflows/nix.yml
+    permissions:
+      contents: read
+    with:
+      task: native
+      system: aarch64-darwin
   windows:
     uses: $/.github/workflows/windows.yml
     permissions:

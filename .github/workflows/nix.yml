@@ -23,13 +23,15 @@ jobs:
     timeout-minutes: ${{ inputs.task == 'packages' && 180 || 90 }}
     permissions:
       contents: read
+    env:
+      MACOS_PACKAGES: ${{ inputs.task == 'packages' && inputs.system == 'aarch64-darwin' }}
     defaults:
       run:
         shell: bash
     steps:
       - uses: $/.github/actions/setup-bun
       - name: Run macOS process tests
-        if: inputs.task == 'native'
+        if: inputs.task == 'native' || env.MACOS_PACKAGES == 'true'
         run: |
           bun install --filter '@ai/runtime' --production --frozen-lockfile --ignore-scripts
           bun run test
@@ -41,13 +43,19 @@ jobs:
             extra-substituters = https://nix-community.cachix.org
             extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
       - name: Cache native Cargo dependencies
-        if: startsWith(inputs.task, 'native')
+        if: startsWith(inputs.task, 'native') || env.MACOS_PACKAGES == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cmd-format: nix develop .#native --no-update-lock-file --ignore-environment --keep HOME --keep CI --command {0}
-          key: ${{ inputs.task }}-${{ hashFiles('flake.lock') }}
+          key: ${{ env.MACOS_PACKAGES == 'true' && 'native' || inputs.task }}-${{ hashFiles('flake.lock') }}
           cache-bin: false
           save-if: ${{ github.ref == 'refs/heads/master' }}
+      - name: Run macOS native lint and tests
+        if: env.MACOS_PACKAGES == 'true'
+        env:
+          TASK: native
+          NIX_SYSTEM: ${{ inputs.system }}
+        run: bun --no-install .github/scripts/nix/nix.ts
       - name: Run the selected check
         env:
           TASK: ${{ inputs.task }}
