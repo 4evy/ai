@@ -20,7 +20,7 @@
         "@valibot/to-json-schema": "1.8.1",
         "dependency-graph": "1.0.0",
         "drizzle-orm": "0.45.4",
-        "effect": "4.2.2",
+        "effect": "4.2.3",
         "fast-json-stable-stringify": "2.1.0",
         "leven": "4.1.0",
         "mdast-util-from-markdown": "2.1.0",
@@ -141,7 +141,7 @@
 
     "ee-first": ["ee-first@1.1.1", "", {}, "sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow=="],
 
-    "effect": ["effect@4.2.2", "", {}, "sha512-iYBilUlMJY+NaRfUTB9XmljxG4Dm/q7NDTo6CP5qocYvB91+3XzcFtJnVxKHqU09HZ509TxPtQegXad6Uqnrpg=="],
+    "effect": ["effect@4.2.3", "", {}, "sha512-2PnV/2Esh4NoB315HaDO9XCQDoSOkIXjfcUXbdLfM+or8GG0qfKZD34Kk15t10nbotUvYfj1dbz2RgvWFs/XiA=="],
 
     "encodeurl": ["encodeurl@2.0.3", "", {}, "sha512-mIteYONiEfc4xWf2F1WXovh1c8npzS00vNeiUPdwFF+QlVJni+gNvpQltLMQhob8rew/bWWc/bGTuUr0EUGt0w=="],
 
