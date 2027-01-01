@@ -7,7 +7,7 @@
     "@oh-my-pi/pi-tui": "19.8.15",
     "@oh-my-pi/pi-utils": "19.8.15",
     "ipaddr.js": "2.5.0",
-    "katex": "0.19.4",
+    "katex": "0.19.8",
     "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
