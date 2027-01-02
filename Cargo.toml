@@ -22,7 +22,7 @@ license = "MIT"
 # Update transitive pins with cargo update
 apple-cf = { version = "=0.12.0", default-features = false }
 ashpd = { version = "=0.14.3", default-features = false }
-async-trait = "=0.1.95"
+async-trait = "=0.1.96"
 axuielement = "=0.11.0"
 backon = { version = "=1.7.1", default-features = false }
 base64 = "=0.23.1"
