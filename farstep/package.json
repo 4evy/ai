@@ -45,7 +45,7 @@
     "effect": "4.2.3",
     "fast-json-stable-stringify": "2.1.0",
     "leven": "4.1.0",
-    "plist": "6.0.2",
+    "plist": "6.0.5",
     "valibot": "1.6.0",
     "zx": "8.8.5"
   },

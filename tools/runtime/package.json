@@ -28,7 +28,7 @@
     "leven": "4.1.0",
     "ipaddr.js": "2.5.0",
     "diff": "10.0.1",
-    "plist": "6.0.2"
+    "plist": "6.0.5"
   },
   "private": true,
   "type": "module"

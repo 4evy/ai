@@ -530,9 +530,9 @@
     url = "https://registry.npmjs.org/pkce-challenge/-/pkce-challenge-5.0.2.tgz";
     hash = "sha512-vCc54+qyIfKC5e2UN28AZKElwqjLINgiIV3RKI8pDu93TjaAJoB3QrgMzEBouy8yOKsXVXdAinO1QArJf9x5WA==";
   };
-  "plist@6.0.2" = fetchurl {
-    url = "https://registry.npmjs.org/plist/-/plist-6.0.2.tgz";
-    hash = "sha512-aKZHkFibXSf4PM8QD33bb9yTkGGnQR90J1qxpnBwENJDrBH0AuD7S0BUk97Dwxles9V8El94exx0mG4pRxCxmA==";
+  "plist@6.0.5" = fetchurl {
+    url = "https://registry.npmjs.org/plist/-/plist-6.0.5.tgz";
+    hash = "sha512-8lkAnk20p8tA4oBz/yM+y54rqKHtJMhSIDP9hfy5PK8POU0Vy5k24lsLcdVqV5w2Gpfvk0CdZR7iD9ZJCo33aA==";
   };
   "proxy-addr@2.0.8" = fetchurl {
     url = "https://registry.npmjs.org/proxy-addr/-/proxy-addr-2.0.8.tgz";
